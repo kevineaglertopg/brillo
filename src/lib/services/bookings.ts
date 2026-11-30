@@ -163,21 +163,28 @@ export interface CardData {
  * Client confirms payment. The PSP holds the funds (or charges, if the booking is
  * too far ahead for a hold). Only then the job becomes visible to cleaners.
  */
-export async function authorizePayment(deps: Deps, userId: string, bookingId: string, card?: CardData) {
+export type PaymentMethod = 'card' | 'transfer';
+
+export async function authorizePayment(deps: Deps, userId: string, bookingId: string, card?: CardData, method: PaymentMethod = 'card') {
   const now = nowOf(deps);
+  const psp = method === 'transfer' ? deps.providers?.transfer : deps.payments;
+  if (!psp) throw new DomainError('Método de pago no disponible', 'invalid_input');
   const prep = await asService(deps.sql, async (tx) => {
     const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
     if (!b || b.client_id !== userId) throw new DomainError('Reserva no encontrada', 'forbidden');
     if (b.payment_state !== 'pending' || !['open', 'requested'].includes(b.status))
       throw new DomainError('Esta reserva ya tiene su pago garantizado', 'invalid_state');
-    const [existing] = await tx.query<{ state: string }>(`select state from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [bookingId]);
-    if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
+    const [existing] = await tx.query<{ id: string; state: string; provider: string }>(`select id, state, provider from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [bookingId]);
+    if (existing && existing.provider === 'transfer' && existing.state === 'pending') {
+      // the host changes their mind: drop the transfer that has not been confirmed yet
+      await tx.query(`update public.payments set state = 'failed', last_error = 'Reemplazado por otro método de pago', updated_at = now() where id = $1`, [existing.id]);
+    } else if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
     const settings = await loadSettings(tx);
     const [{ email }] = await tx.query<{ email: string }>('select email from public.user_directory where id = $1', [userId]);
     const key = `auth:${bookingId}:${randomUUID()}`;
     const [pay] = await tx.query<{ id: string }>(
       `insert into public.payments (booking_id, provider, amount, state, idempotency_key) values ($1, $2, $3, 'pending', $4) returning id`,
-      [bookingId, deps.payments.name, b.total, key],
+      [bookingId, psp.name, b.total, key],
     );
     const daysAhead = (new Date(b.starts_at).getTime() - now.getTime()) / 864e5;
     return { b, key, paymentRow: pay.id, email, holdOnly: daysAhead <= settings.authorizeDaysBefore };
@@ -185,7 +192,7 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
 
   let res;
   try {
-    res = await deps.payments.authorize({
+    res = await psp.authorize({
       bookingId,
       bookingCode: prep.b.code,
       amount: prep.b.total,
@@ -471,6 +478,25 @@ export async function systemTick(deps: Deps) {
   );
   out.expired = expired.length;
 
+  // transfers that never arrived: after 24 h, or 3 h before the job, release the slot
+  const stale = await asService(deps.sql, async (tx) => {
+    const rows = await tx.query<{ booking_id: string; client_id: string; code: string }>(
+      `update public.payments p set state = 'failed', last_error = 'Transferencia no recibida a tiempo', updated_at = now()
+         from public.bookings b
+        where b.id = p.booking_id and p.provider = 'transfer' and p.state = 'pending' and b.payment_state = 'pending'
+          and (p.created_at < $1::timestamptz - interval '24 hours' or b.starts_at < $1::timestamptz + interval '3 hours')
+        returning p.booking_id, b.client_id, b.code`,
+      [now.toISOString()],
+    );
+    for (const r of rows) {
+      await tx.query(`update public.bookings set status = 'cancelled', version = version + 1, updated_at = now() where id = $1 and status in ('open', 'requested')`, [r.booking_id]);
+      await tx.query('insert into public.booking_events (booking_id, text) values ($1, $2)', [r.booking_id, 'Reserva cancelada: no se recibió la transferencia a tiempo']);
+      await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [r.client_id, r.booking_id, `Cancelamos la reserva ${r.code} porque no recibimos la transferencia a tiempo. Si ya transferiste, escríbenos y te devolvemos el dinero.`]);
+    }
+    return rows;
+  });
+  out.expired += stale.length;
+
   await processPaymentOps(deps);
   return out;
 }
@@ -492,6 +518,16 @@ export async function processPaymentOps(deps: Deps) {
       let newState: string | null = null;
       const pid = pay?.provider_payment_id;
       const psp = (pay && deps.providers?.[pay.provider]) || deps.payments;
+      if (psp.manual && op.op === 'refund') {
+        // bank transfer refunds are done by a person: park them in the admin panel
+        await asService(deps.sql, async (tx) => {
+          await tx.query(`update public.payment_ops set status = 'manual', last_error = null, updated_at = now() where id = $1`, [op.id]);
+          for (const s of await staffIds(tx))
+            await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [s, op.booking_id, `Reembolso por transferencia pendiente: $${op.amount?.toLocaleString('es-CL')}.`]);
+        });
+        ok++;
+        continue;
+      }
       const needPid = () => {
         if (!pid) throw new PaymentError('La reserva no tiene un pago asociado', false);
         return pid;
@@ -507,7 +543,7 @@ export async function processPaymentOps(deps: Deps) {
           newState = (await psp.refund(needPid(), op.amount!, op.idempotency_key)).state;
           break;
         case 'charge_tip': {
-          const link = await psp.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
+          const link = await deps.payments.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
           ref = link.ref;
           await asService(deps.sql, async (tx) => {
             const [b] = await tx.query<BookingRow>('select client_id from public.bookings where id = $1', [op.booking_id]);
@@ -557,6 +593,46 @@ export async function markPayoutsPaid(deps: Deps, staffId: string, opIds: string
     for (const r of rows)
       await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [r.recipient_id, r.booking_id, `Te transferimos $${r.amount.toLocaleString('es-CL')} (ref. ${transferRef.trim()}).`]);
     await audit(tx, staffId, 'Pagos a limpiadores', `${rows.length} transferencias · ref ${transferRef}`);
+    return rows.length;
+  });
+}
+
+/** Staff confirms that a host's bank transfer arrived: the booking becomes visible to cleaners. */
+export async function confirmTransfer(deps: Deps, staffId: string, paymentId: string) {
+  return asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, staffId);
+    if (actor.role !== 'admin') throw new DomainError('Solo administradores pueden confirmar transferencias', 'forbidden');
+    const [pay] = await tx.query<{ booking_id: string; amount: number }>(
+      `update public.payments set state = 'captured', updated_at = now() where id = $1 and provider = 'transfer' and state = 'pending' returning booking_id, amount`,
+      [paymentId],
+    );
+    if (!pay) throw new DomainError('Esa transferencia ya no está pendiente', 'invalid_state');
+    const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [pay.booking_id]);
+    if (!b || b.payment_state !== 'pending' || !['open', 'requested'].includes(b.status))
+      throw new DomainError('La reserva ya no espera este pago (¿fue cancelada?). Si recibiste el dinero, devuélvelo.', 'invalid_state');
+    await markPaymentSecured(tx, b, 'captured', staffId);
+    await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [b.client_id, b.id, `Recibimos tu transferencia de $${pay.amount.toLocaleString('es-CL')}. Tu reserva ${b.code} ya está publicada.`]);
+    await audit(tx, staffId, 'Transferencia confirmada', `${b.code} · $${pay.amount}`);
+  });
+}
+
+/** Staff records that a refund by bank transfer was made to the host. */
+export async function markRefundsDone(deps: Deps, staffId: string, opIds: string[], transferRef: string) {
+  return asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, staffId);
+    if (actor.role !== 'admin') throw new DomainError('Solo administradores pueden registrar reembolsos', 'forbidden');
+    if (!transferRef.trim()) throw new DomainError('Indica el número de la transferencia', 'invalid_input');
+    const rows = await tx.query<{ amount: number; booking_id: string }>(
+      `update public.payment_ops set status = 'succeeded', provider_ref = $2, updated_at = now()
+        where id = any($1::uuid[]) and op = 'refund' and status = 'manual' returning amount, booking_id`,
+      [opIds, transferRef.trim()],
+    );
+    for (const r of rows) {
+      const [b] = await tx.query<{ client_id: string; code: string }>('select client_id, code from public.bookings where id = $1', [r.booking_id]);
+      await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [b.client_id, r.booking_id, `Te devolvimos $${r.amount.toLocaleString('es-CL')} por transferencia (reserva ${b.code}, ref. ${transferRef.trim()}).`]);
+      await tx.query(`update public.payments set state = 'partially_refunded', updated_at = now() where booking_id = $1 and kind = 'booking' and state = 'captured'`, [r.booking_id]);
+    }
+    await audit(tx, staffId, 'Reembolsos por transferencia', `${rows.length} · ref ${transferRef}`);
     return rows.length;
   });
 }

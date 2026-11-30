@@ -1,5 +1,6 @@
 import { MercadoPagoProvider } from './mercadopago';
 import { MockProvider } from './mock';
+import { TransferProvider } from './transfer';
 import type { PaymentProvider } from './types';
 
 let provider: PaymentProvider | null = null;
@@ -26,6 +27,7 @@ const registry: Record<string, PaymentProvider> = {};
 /** Every configured provider by name (existing payments are settled with the provider that created them). */
 export function getPaymentProviders(): Record<string, PaymentProvider> {
   if (!registry.mock) registry.mock = new MockProvider({ lenient: true });
+  if (!registry.transfer) registry.transfer = new TransferProvider();
   if (!registry.mercadopago && process.env.MP_ACCESS_TOKEN) {
     const site = process.env.NEXT_PUBLIC_SITE_URL;
     registry.mercadopago = new MercadoPagoProvider(process.env.MP_ACCESS_TOKEN, { siteUrl: site, notificationUrl: site ? `${site}/api/webhooks/mercadopago` : undefined });

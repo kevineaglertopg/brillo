@@ -35,10 +35,10 @@ export interface PlatformSettings {
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
   hourRate: 7500,
-  clientFeePct: 0.08,
-  recurringFeePct: 0.05,
+  clientFeePct: 0.1,
+  recurringFeePct: 0.08,
   byocFeePct: 0.04,
-  cleanerCommissionPct: 0.12,
+  cleanerCommissionPct: 0.1,
   urgencyPct: 0.2,
   urgentWithinHours: 24,
   cleanerEquipmentPct: 0.1,

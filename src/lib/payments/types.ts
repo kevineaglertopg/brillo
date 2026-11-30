@@ -38,6 +38,8 @@ export interface PaymentProvider {
   readonly needsCardForm: boolean;
   /** cleaner payouts happen automatically (split at source) instead of a manual transfer batch */
   readonly automaticPayouts: boolean;
+  /** money moves by bank transfer done by staff: refunds become manual tasks in the admin panel */
+  readonly manual?: boolean;
   authorize(input: AuthorizeInput): Promise<ProviderResult>;
   capture(providerPaymentId: string, amount: number, idempotencyKey: string): Promise<ProviderResult>;
   void(providerPaymentId: string, idempotencyKey: string): Promise<ProviderResult>;

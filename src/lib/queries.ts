@@ -153,6 +153,23 @@ export function adminOverview() {
         order by (c.verification_status = 'verified'), p.created_at desc`);
     const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
       `select a.action, a.detail, a.created_at, p.full_name from public.audit_log a left join public.profiles p on p.id = a.actor_id order by a.id desc limit 30`);
-    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows };
+    const transfers = await tx.query<{ id: string; amount: number; created_at: string; booking_id: string; booking_code: string; status: string; client_name: string }>(
+      `select p.id, p.amount, p.created_at, b.id booking_id, b.code booking_code, b.status, c.full_name client_name
+         from public.payments p join public.bookings b on b.id = p.booking_id join public.profiles c on c.id = b.client_id
+        where p.provider = 'transfer' and p.state = 'pending' order by p.created_at`);
+    const manualRefunds = await tx.query<{ id: string; amount: number; booking_id: string; booking_code: string; client_name: string; created_at: string }>(
+      `select o.id, o.amount, b.id booking_id, b.code booking_code, c.full_name client_name, o.created_at
+         from public.payment_ops o join public.bookings b on b.id = o.booking_id join public.profiles c on c.id = b.client_id
+        where o.op = 'refund' and o.status = 'manual' order by o.created_at`);
+    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows, transfers, manualRefunds };
   });
+}
+
+/** The host's own pending bank transfer for a booking (caller must check ownership). */
+export async function pendingTransfer(bookingId: string) {
+  const [row] = await asService(getSql(), (tx) =>
+    tx.query<{ amount: number; created_at: string }>(
+      `select amount, created_at from public.payments where booking_id = $1 and provider = 'transfer' and state = 'pending'`, [bookingId]),
+  );
+  return row ?? null;
 }

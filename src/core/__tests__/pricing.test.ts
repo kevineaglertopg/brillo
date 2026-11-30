@@ -14,9 +14,9 @@ describe('pricing', () => {
   it('quotes a standard marketplace turnover', () => {
     const q = quote({ property: depto, type: 'turnover', extras: [], equipmentBy: 'client', mode: 'market', recurrence: 'none', startsAt: inDays(3), now });
     expect(q.service).toBe(20500); // 2.75h * 7500 = 20625 -> 20500
-    expect(q.fee).toBe(1640); // 8%
-    expect(q.total).toBe(22140);
-    expect(q.cleanerPay).toBe(18040); // 88%
+    expect(q.fee).toBe(2050); // 10%
+    expect(q.total).toBe(22550);
+    expect(q.cleanerPay).toBe(18450); // 90%
     expect(q.commission + q.cleanerPay).toBe(q.service);
     expect(q.urgent).toBe(false);
   });
@@ -31,7 +31,7 @@ describe('pricing', () => {
 
   it('uses lower fees for recurring and BYOC bookings', () => {
     const base = { property: depto, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, startsAt: inDays(3), now };
-    expect(quote({ ...base, mode: 'market', recurrence: 'weekly' }).feePct).toBe(0.05);
+    expect(quote({ ...base, mode: 'market', recurrence: 'weekly' }).feePct).toBe(0.08);
     const byoc = quote({ ...base, mode: 'byoc', recurrence: 'none' });
     expect(byoc.feePct).toBe(0.04);
     expect(byoc.cleanerPay).toBe(byoc.service);

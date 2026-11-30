@@ -6,7 +6,7 @@ import { requireMe } from '@/lib/auth';
 import { getPaymentProvider } from '@/lib/payments';
 import { bookingDetail } from '@/lib/queries';
 import { formatChile } from '@/lib/services/time';
-import { payMockAction } from '../../actions';
+import { payMockAction, payTransferAction } from '../../actions';
 import { MercadoPagoCard } from './mp-card';
 
 export const metadata = { title: 'Pago en garantía' };
@@ -40,15 +40,28 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         )}
         <p className="text-xs text-slate-500">Brillo no almacena los datos de tu tarjeta. El pago lo procesa {provider.name === 'mercadopago' ? 'Mercado Pago' : 'el proveedor de pagos'}.</p>
       </section>
-      {provider.needsCardForm ? (
-        <MercadoPagoCard bookingId={id} amount={b.total} publicKey={process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? ''} />
-      ) : (
-        <form action={payMockAction} className="card space-y-3">
+      <section className="space-y-3">
+        <h2 className="font-semibold">Pagar con tarjeta</h2>
+        {provider.needsCardForm ? (
+          <MercadoPagoCard bookingId={id} amount={b.total} publicKey={process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? ''} />
+        ) : (
+          <form action={payMockAction} className="card space-y-3">
+            <input type="hidden" name="bookingId" value={id} />
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Entorno de prueba: el pago es simulado (no se usa ninguna tarjeta real).</p>
+            <button className="btn-primary w-full py-3">Autorizar {formatCLP(b.total)} (simulado)</button>
+          </form>
+        )}
+        <p className="text-xs text-slate-500">Recomendado: la reserva se publica al instante.</p>
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-semibold">O pagar por transferencia bancaria</h2>
+        <form action={payTransferAction} className="card space-y-2 text-sm">
           <input type="hidden" name="bookingId" value={id} />
-          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Entorno de prueba: el pago es simulado (no se usa ninguna tarjeta real).</p>
-          <button className="btn-primary w-full py-3">Autorizar {formatCLP(b.total)} (simulado)</button>
+          <p className="text-slate-600">Te mostraremos los datos de la cuenta. Publicamos la reserva cuando confirmemos que llegó el dinero (normalmente el mismo día hábil).</p>
+          <p className="text-xs text-slate-500">Si la transferencia no llega en 24 h, o 3 h antes del servicio, la reserva se cancela.</p>
+          <button className="btn w-full">Pagar por transferencia</button>
         </form>
-      )}
+      </section>
     </div>
   );
 }

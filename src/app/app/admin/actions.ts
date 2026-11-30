@@ -4,7 +4,7 @@ import { requireMe } from '@/lib/auth';
 import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { act, deps } from '@/lib/server';
-import { markPayoutsPaid, systemTick } from '@/lib/services/bookings';
+import { confirmTransfer, markPayoutsPaid, markRefundsDone, systemTick } from '@/lib/services/bookings';
 import { DomainError } from '@/core';
 
 export async function markPayoutsAction(formData: FormData) {
@@ -46,4 +46,15 @@ export async function runTickAction() {
     const r = await systemTick(deps());
     if (r.released + r.escalated + r.expired === 0) return;
   }, '/app/admin', 'Tareas programadas ejecutadas');
+}
+
+export async function confirmTransferAction(formData: FormData) {
+  const me = await requireMe('admin');
+  await act(() => confirmTransfer(deps(), me.id, String(formData.get('paymentId') ?? '')), '/app/admin', 'Transferencia confirmada: la reserva quedó publicada');
+}
+
+export async function markRefundsAction(formData: FormData) {
+  const me = await requireMe('admin');
+  const ids = formData.getAll('ids').map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  await act(() => markRefundsDone(deps(), me.id, ids, String(formData.get('ref') ?? '')), '/app/admin', 'Reembolso registrado y cliente notificado');
 }

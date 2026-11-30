@@ -4,9 +4,12 @@ vi.mock('server-only', () => ({}));
 
 import { asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
 import { MockProvider } from '../../src/lib/payments/mock';
+import { TransferProvider } from '../../src/lib/payments/transfer';
 import {
   addPhoto,
   authorizePayment,
+  confirmTransfer,
+  markRefundsDone,
   createBooking,
   markPayoutsPaid,
   performAction,
@@ -35,7 +38,7 @@ const setClockTo = (d: Date) => (clock = d.getTime());
 beforeAll(async () => {
   db = await createDb();
   provider = new MockProvider();
-  deps = { sql: pgliteSql(db), payments: provider, now: () => new Date(clock) };
+  deps = { sql: pgliteSql(db), payments: provider, providers: { mock: provider, transfer: new TransferProvider() }, now: () => new Date(clock) };
 
   host = await signUp(db, 'host@x.cl', { role: 'client', full_name: 'Sofía' });
   cleaner = await signUp(db, 'k1@x.cl', { role: 'cleaner', full_name: 'Marta' });
@@ -185,5 +188,54 @@ describe('booking lifecycle with escrow', () => {
     await expect(createBooking(deps, cleaner, { propertyId: propId, date: inDays(2), time: '11:00', type: 'turnover' })).rejects.toThrow(/anfitriones/);
     await expect(createBooking(deps, host, { propertyId: propId, date: inDays(2), time: '25:00', type: 'turnover' })).rejects.toThrow();
     await expect(createBooking(deps, host, { propertyId: propId, date: inDays(-1), time: '11:00', type: 'turnover' })).rejects.toThrow(/anticipación/);
+  });
+
+  it('bank transfer: pending until an admin confirms, refunds become manual tasks', async () => {
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: propId, date: inDays(2), time: '11:00', type: 'turnover' });
+    await authorizePayment(deps, host, b.id, undefined, 'transfer');
+    expect((await booking(b.id)).payment_state).toBe('pending');
+    await asUser(db, cleaner);
+    expect((await db.query('select id from public.bookings where id = $1', [b.id])).rows).toHaveLength(0);
+
+    const [pay] = await q<{ id: string; provider: string; state: string }>(`select id, provider, state from public.payments where booking_id = $1 and state = 'pending'`, [b.id]);
+    expect(pay.provider).toBe('transfer');
+    await expect(confirmTransfer(deps, support, pay.id)).rejects.toThrow(/administradores/);
+    await confirmTransfer(deps, admin, pay.id);
+    expect((await booking(b.id)).payment_state).toBe('captured');
+    await expect(confirmTransfer(deps, admin, pay.id)).rejects.toThrow(/pendiente/);
+
+    // full lifecycle, then a 50 % refund settled by Support
+    await performAction(deps, cleaner, b.id, { type: 'accept' });
+    const startsAt = chileToUtc(inDays(2), '11:00');
+    setClockTo(new Date(startsAt.getTime() - 20 * 60e3));
+    await performAction(deps, cleaner, b.id, { type: 'check_in' });
+    for (const t of await q<{ id: string }>('select id from public.booking_tasks where booking_id = $1', [b.id])) await setTaskDone(deps, cleaner, b.id, t.id, true);
+    await addPhoto(deps, cleaner, b.id, 'after', `${b.id}/a.jpg`);
+    setClockTo(new Date(startsAt.getTime() + 3 * 3600e3));
+    await performAction(deps, cleaner, b.id, { type: 'submit' });
+    await performAction(deps, host, b.id, { type: 'open_dispute', reason: 'quality', detail: 'Quedó polvo en todo el living', refundPct: 50 });
+    await performAction(deps, support, b.id, { type: 'resolve', refundPct: 50, note: 'Las fotos muestran polvo; reembolso del 50 %.' });
+
+    const [refund] = await q<{ id: string; status: string; amount: number }>(`select id, status, amount from public.payment_ops where booking_id = $1 and op = 'refund'`, [b.id]);
+    expect(refund).toMatchObject({ status: 'manual', amount: Math.round(b.price.total * 0.5) });
+    expect(await markRefundsDone(deps, admin, [refund.id], 'TRF-99')).toBe(1);
+    const notes = await q<{ text: string }>('select text from public.notifications where user_id = $1 and booking_id = $2 order by id desc limit 1', [host, b.id]);
+    expect(notes[0].text).toMatch(/Te devolvimos/);
+  });
+
+  it('a transfer that never arrives releases the booking; the host can switch to card', async () => {
+    setClockTo(new Date());
+    const a = await createBooking(deps, host, { propertyId: propId, date: inDays(9), time: '11:00', type: 'turnover' });
+    await authorizePayment(deps, host, a.id, undefined, 'transfer');
+    await authorizePayment(deps, host, a.id); // changes mind: card
+    expect((await booking(a.id)).payment_state).toBe('captured');
+
+    const c = await createBooking(deps, host, { propertyId: propId, date: inDays(9), time: '15:00', type: 'turnover' });
+    await authorizePayment(deps, host, c.id, undefined, 'transfer');
+    setClockTo(new Date(Date.now() + 25 * 3600e3));
+    await q(`update public.payments set created_at = now() - interval '25 hours' where booking_id = $1`, [c.id]);
+    await systemTick(deps);
+    expect((await booking(c.id)).status).toBe('cancelled');
   });
 });

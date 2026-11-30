@@ -4,7 +4,7 @@ import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { adminOverview } from '@/lib/queries';
 import { formatChile } from '@/lib/services/time';
-import { markPayoutsAction, runTickAction, updateCleanerAction } from './actions';
+import { confirmTransferAction, markPayoutsAction, markRefundsAction, runTickAction, updateCleanerAction } from './actions';
 
 export const metadata = { title: 'Administración' };
 
@@ -34,6 +34,50 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
         <Stat label="Retenido en garantía" value={formatCLP(o.rev.held)} hint="En el proveedor de pagos" />
         <Stat label="Por pagar a limpiadores" value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} />
       </div>
+
+      {(o.transfers.length > 0 || o.manualRefunds.length > 0) && (
+        <section className="card border-amber-300">
+          <h2 className="font-semibold">Transferencias bancarias</h2>
+          <p className="muted mt-1 text-xs">Revisa la cuenta del banco. Confirma solo cuando el dinero haya llegado con el código de la reserva en el comentario.</p>
+          {o.transfers.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {o.transfers.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
+                  <div className="min-w-40 flex-1">
+                    <Link href={`/app/reservas/${t.booking_id}`} className="font-semibold underline">{t.booking_code}</Link> · {t.client_name}
+                    <div className="text-xs text-slate-500">Por recibir desde {formatChile(t.created_at)}{t.status === 'cancelled' && ' · reserva cancelada: si llega el dinero, devuélvelo'}</div>
+                  </div>
+                  <div className="font-bold tabular-nums">{formatCLP(t.amount)}</div>
+                  <form action={confirmTransferAction}>
+                    <input type="hidden" name="paymentId" value={t.id} />
+                    <button className="btn btn-sm">Confirmar recibida</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          {o.manualRefunds.length > 0 && (
+            <>
+              <h3 className="mt-4 text-sm font-semibold">Reembolsos por transferencia pendientes</h3>
+              <ul className="mt-2 space-y-2">
+                {o.manualRefunds.map((r) => (
+                  <li key={r.id}>
+                    <form action={markRefundsAction} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
+                      <input type="hidden" name="ids" value={r.id} />
+                      <div className="min-w-40 flex-1">
+                        <Link href={`/app/reservas/${r.booking_id}`} className="font-semibold underline">{r.booking_code}</Link> · devolver a {r.client_name}
+                      </div>
+                      <div className="font-bold tabular-nums">{formatCLP(r.amount)}</div>
+                      <input name="ref" className="input w-44" placeholder="N° de transferencia" required />
+                      <button className="btn btn-sm">Marcar devuelto</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">

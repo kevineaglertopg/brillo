@@ -50,6 +50,13 @@ export async function payMockAction(formData: FormData) {
   await act(() => authorizePayment(deps(), me.id, id), page(id), 'Pago retenido en garantía. Ya estamos buscando limpiador.');
 }
 
+/** Host chooses to pay by bank transfer: the booking waits until an admin confirms the money arrived. */
+export async function payTransferAction(formData: FormData) {
+  const me = await requireMe('client');
+  const id = str(formData, 'bookingId');
+  await act(() => authorizePayment(deps(), me.id, id, undefined, 'transfer'), page(id), 'Te mostramos los datos para transferir. Publicaremos la reserva apenas confirmemos el pago.');
+}
+
 export async function bookingAction(formData: FormData) {
   const me = await requireMe();
   const id = str(formData, 'bookingId');

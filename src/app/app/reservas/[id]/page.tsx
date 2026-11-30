@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { Badge, Flash, PAYMENT, StatusBadge, Stars, flashFrom } from '@/components/ui';
 import { DEFAULT_SETTINGS, computeSettlement, formatCLP, type BookingStatus } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
-import { bookingDetail } from '@/lib/queries';
+import { bookingDetail, pendingTransfer } from '@/lib/queries';
+import { transferDetails } from '@/lib/payments/transfer';
 import { loadSettings } from '@/lib/services/bookings';
 import { formatChile } from '@/lib/services/time';
 import { photoUrls } from '@/lib/storage';
@@ -38,6 +39,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const isCleaner = b.cleaner_id === me.id;
   const isStaff = me.role === 'support' || me.role === 'admin';
   const unpaid = b.payment_state === 'pending';
+  const transfer = isClientOf(b, me.id) && unpaid ? await pendingTransfer(b.id) : null;
   const done = d.tasks.filter((t) => t.done).length;
   const progress = d.tasks.length ? Math.round((100 * done) / d.tasks.length) : 0;
 
@@ -74,7 +76,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
-          <ActionPanel d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} />
+          {transfer && <TransferPanel id={b.id} code={b.code} amount={transfer.amount} />}
+          <ActionPanel transferPending={!!transfer} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} />
 
           {d.access && (isCleaner || isClient || isStaff) && (
             <section className="card border-indigo-200 bg-indigo-50/50">
@@ -267,6 +270,31 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   );
 }
 
+function isClientOf(b: Record<string, any>, uid: string) {
+  return b.client_id === uid;
+}
+
+function TransferPanel({ id, code, amount }: { id: string; code: string; amount: number }) {
+  const t = transferDetails();
+  const rows: [string, string][] = [
+    ['Banco', t.bank], ['Tipo de cuenta', t.accountType], ['Número', t.accountNumber], ['Titular', t.holder], ['RUT', t.rut], ['Correo', t.email],
+    ['Monto exacto', formatCLP(amount)], ['Comentario / asunto', code],
+  ];
+  return (
+    <section className="card border-amber-300 bg-amber-50">
+      <h2 className="font-semibold">Transfiere para confirmar tu reserva</h2>
+      <p className="mt-1 text-sm text-slate-700">Usa el código <b>{code}</b> en el comentario de la transferencia. Publicamos la reserva apenas confirmemos el pago.</p>
+      {t.demo && <p className="mt-2 text-xs font-semibold text-amber-800">Datos de ejemplo (demostración): no transfieras dinero real.</p>}
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd className="font-semibold">{v}</dd></div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-slate-600">¿Prefieres tarjeta? <Link href={`/app/reservas/${id}/pagar`} className="underline">Paga con tarjeta</Link> y anulamos la transferencia pendiente.</p>
+    </section>
+  );
+}
+
 function Row({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3">
@@ -285,8 +313,8 @@ function Hidden({ id, type }: { id: string; type: string }) {
   );
 }
 
-function ActionPanel({ d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct }: {
-  d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number;
+function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct }: {
+  transferPending: boolean; d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number;
 }) {
   const { b } = d;
   const hoursLeft = (new Date(b.starts_at).getTime() - Date.now()) / 3_600_000;
@@ -295,7 +323,7 @@ function ActionPanel({ d, me, isClient, isCleaner, isStaff, reviewHours, freeCan
 
   // ── client ──
   if (isClient) {
-    if (b.payment_state === 'pending' && ['open', 'requested'].includes(b.status))
+    if (b.payment_state === 'pending' && !transferPending && ['open', 'requested'].includes(b.status))
       panels.push(
         <Panel key="pay" title="Falta garantizar el pago" tone="amber">
           <p className="text-sm">Los limpiadores verán tu reserva cuando el pago quede retenido en garantía.</p>

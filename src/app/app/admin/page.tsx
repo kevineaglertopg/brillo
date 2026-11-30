@@ -1,0 +1,122 @@
+import Link from 'next/link';
+import { Badge, Flash, Stat, flashFrom } from '@/components/ui';
+import { formatCLP } from '@/core/pricing';
+import { requireMe } from '@/lib/auth';
+import { adminOverview } from '@/lib/queries';
+import { formatChile } from '@/lib/services/time';
+import { markPayoutsAction, runTickAction, updateCleanerAction } from './actions';
+
+export const metadata = { title: 'Administración' };
+
+export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requireMe('admin');
+  const o = await adminOverview();
+  const byCleaner = Object.values(
+    o.payouts.reduce<Record<string, { name: string; rut: string | null; total: number; ids: string[]; codes: string[] }>>((acc, p) => {
+      acc[p.recipient_id] ??= { name: p.full_name, rut: p.rut, total: 0, ids: [], codes: [] };
+      acc[p.recipient_id].total += p.amount;
+      acc[p.recipient_id].ids.push(p.id);
+      acc[p.recipient_id].codes.push(p.booking_code);
+      return acc;
+    }, {}),
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="h1">Administración</h1>
+        <form action={runTickAction}><button className="btn btn-sm">Ejecutar tareas programadas ahora</button></form>
+      </div>
+      <Flash {...await flashFrom(searchParams)} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Completadas" value={o.kpi.completed} hint={`GMV ${formatCLP(o.kpi.gmv)}`} />
+        <Stat label="Ingresos netos Brillo" value={formatCLP(o.rev.revenue)} />
+        <Stat label="Retenido en garantía" value={formatCLP(o.rev.held)} hint="En el proveedor de pagos" />
+        <Stat label="Por pagar a limpiadores" value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} />
+      </div>
+
+      <section className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Pagos a limpiadores pendientes</h2>
+          {o.payouts.length > 0 && <Link href="/api/admin/payouts.csv" className="btn btn-sm">Descargar CSV para el banco</Link>}
+        </div>
+        <p className="muted mt-1 text-xs">Se generan cuando se libera un pago. Transfiere desde la cuenta del proveedor y registra el número de operación.</p>
+        {byCleaner.length ? (
+          <div className="mt-3 space-y-2">
+            {byCleaner.map((c) => (
+              <form key={c.ids[0]} action={markPayoutsAction} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
+                {c.ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
+                <div className="min-w-40 flex-1">
+                  <div className="font-semibold">{c.name}</div>
+                  <div className="text-xs text-slate-500">RUT {c.rut ?? '⚠️ falta'} · {c.codes.join(', ')}</div>
+                </div>
+                <div className="font-bold tabular-nums">{formatCLP(c.total)}</div>
+                <input name="ref" className="input w-44" placeholder="N° de transferencia" required />
+                <button className="btn btn-sm">Marcar pagado</button>
+              </form>
+            ))}
+          </div>
+        ) : <p className="muted mt-2 text-sm">No hay pagos pendientes.</p>}
+      </section>
+
+      {o.failedOps.length > 0 && (
+        <section className="card border-red-200">
+          <h2 className="font-semibold text-red-800">Operaciones de pago con problemas</h2>
+          <ul className="mt-2 space-y-1 text-sm">
+            {o.failedOps.map((f) => (
+              <li key={f.id}><Link href={`/app/reservas/${f.booking_id}`} className="font-semibold underline">{f.booking_code}</Link> · {f.op} {f.amount ? formatCLP(f.amount) : ''} · <span className="text-red-700">{f.last_error}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card">
+        <h2 className="font-semibold">Limpiadores</h2>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+              <tr><th className="py-2">Nombre</th><th>Estado</th><th>Verificación</th><th>Trabajos</th><th>Faltas</th><th /></tr>
+            </thead>
+            <tbody>
+              {o.cleaners.map((c) => (
+                <tr key={c.user_id} className="border-t border-slate-100 align-top">
+                  <td className="py-2"><b>{c.full_name || '—'}</b><br /><span className="text-xs text-slate-500">{c.email}</span></td>
+                  <td>
+                    <Badge className={c.verification_status === 'verified' ? 'bg-green-100 text-green-800' : c.verification_status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{c.verification_status}</Badge>
+                    {c.suspended && <Badge className="ml-1 bg-red-100 text-red-800">suspendido</Badge>}
+                  </td>
+                  <td colSpan={3} className="py-2">
+                    <form action={updateCleanerAction} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <input type="hidden" name="userId" value={c.user_id} />
+                      {([['id_verified', 'Cédula'], ['selfie_verified', 'Selfie'], ['background_checked', 'Antecedentes'], ['payout_ready', 'Cuenta/RUT']] as const).map(([k, l]) => (
+                        <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={c[k]} />{l}</label>
+                      ))}
+                      <span className="text-slate-500">· {c.jobs_completed} trabajos · {c.penalties} faltas · {Number(c.rating_avg).toFixed(1)}★</span>
+                      <select name="decision" className="input w-auto py-1 text-xs" defaultValue="">
+                        <option value="">Guardar checks</option>
+                        <option value="verify">Aprobar</option>
+                        <option value="reject">Rechazar</option>
+                        <option value={c.suspended ? 'unsuspend' : 'suspend'}>{c.suspended ? 'Reactivar' : 'Suspender'}</option>
+                      </select>
+                      <button className="btn btn-sm">Aplicar</button>
+                    </form>
+                  </td>
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="font-semibold">Auditoría</h2>
+        <ul className="mt-2 space-y-1 text-xs">
+          {o.audit.map((a, i) => (
+            <li key={i}><span className="text-slate-500">{formatChile(a.created_at)}</span> · <b>{a.full_name ?? 'Sistema'}</b> · {a.action} <span className="text-slate-500">{a.detail}</span></li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

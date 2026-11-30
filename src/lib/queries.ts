@@ -1,0 +1,158 @@
+import 'server-only';
+import type { BookingStatus } from '@/core/types';
+import { getSql } from './db/postgres';
+import { asService, asUser } from './db/sql';
+
+/** All reads run as the user, so Postgres RLS decides what they can see. */
+const userQuery = <T,>(uid: string, text: string, params: unknown[] = []) => asUser(getSql(), uid, (tx) => tx.query<T>(text, params));
+
+export interface BookingListItem {
+  id: string;
+  code: string;
+  status: BookingStatus;
+  payment_state: string;
+  starts_at: string;
+  cleaning_type: string;
+  comuna: string;
+  total: number;
+  cleaner_pay: number;
+  bonus: number;
+  property_name: string;
+  cleaner_name: string | null;
+  client_name: string | null;
+  review_deadline: string | null;
+  mode: string;
+}
+
+const LIST_SELECT = `
+  select b.id, b.code, b.status, b.payment_state, b.starts_at, b.cleaning_type, b.comuna, b.total, b.cleaner_pay, b.bonus,
+         b.review_deadline, b.mode, p.name property_name, k.full_name cleaner_name, c.full_name client_name
+    from public.bookings b
+    join public.properties p on p.id = b.property_id
+    left join public.profiles k on k.id = b.cleaner_id
+    left join public.profiles c on c.id = b.client_id`;
+
+export function myBookings(uid: string, role: string) {
+  const where = role === 'client' ? 'b.client_id = $1' : role === 'cleaner' ? 'b.cleaner_id = $1' : 'true or $1 is null';
+  return userQuery<BookingListItem>(uid, `${LIST_SELECT} where ${where} order by b.starts_at desc limit 200`, [uid]);
+}
+
+export function openJobs(uid: string) {
+  return userQuery<BookingListItem & { sqm: number; beds: number; baths: number; extras: string[]; duration: number }>(
+    uid,
+    `select b.id, b.code, b.status, b.payment_state, b.starts_at, b.cleaning_type, b.comuna, b.total, b.cleaner_pay, b.bonus, b.review_deadline, b.mode,
+            p.name property_name, null cleaner_name, c.full_name client_name, p.sqm, p.beds, p.baths, b.extras,
+            (b.price->>'durationHours')::float duration
+       from public.bookings b join public.properties p on p.id = b.property_id left join public.profiles c on c.id = b.client_id
+      where b.status = 'open' and b.starts_at > now() - interval '12 hours'
+      order by (b.bonus > 0) desc, b.starts_at limit 100`,
+  );
+}
+
+export function myRequests(uid: string) {
+  return userQuery<BookingListItem>(uid, `${LIST_SELECT} where b.status = 'requested' and b.cleaner_id = $1 and b.payment_state in ('authorized','captured') order by b.starts_at`, [uid]);
+}
+
+export function myProperties(uid: string) {
+  return userQuery<{ id: string; name: string; comuna: string; kind: string; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
+    uid,
+    `select p.*, a.address, a.instructions, (select count(*)::int from public.bookings b where b.property_id = p.id) bookings
+       from public.properties p left join public.property_access a on a.property_id = p.id
+      where p.owner_id = $1 and not p.archived order by p.created_at`,
+    [uid],
+  );
+}
+
+export async function bookingDetail(uid: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return asUser(getSql(), uid, async (tx) => {
+    const [b] = await tx.query<Record<string, any>>(
+      `select b.*, p.name property_name, p.kind, p.sqm, p.beds, p.baths, p.notes property_notes, p.owner_id,
+              k.full_name cleaner_name, c.full_name client_name,
+              cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs
+         from public.bookings b join public.properties p on p.id = b.property_id
+         left join public.profiles k on k.id = b.cleaner_id
+         left join public.profiles c on c.id = b.client_id
+         left join public.cleaner_profiles cp on cp.user_id = b.cleaner_id
+        where b.id = $1`,
+      [id],
+    );
+    if (!b) return null;
+    const [access] = await tx.query<{ address: string; instructions: string }>('select address, instructions from public.property_access where property_id = $1', [b.property_id]);
+    const tasks = await tx.query<{ id: string; zone: string; label: string; done: boolean }>('select id, zone, label, done from public.booking_tasks where booking_id = $1 order by position', [id]);
+    const photos = await tx.query<{ id: string; kind: string; storage_path: string; created_at: string }>('select id, kind, storage_path, created_at from public.booking_photos where booking_id = $1 order by created_at', [id]);
+    const events = await tx.query<{ text: string; created_at: string }>('select text, created_at from public.booking_events where booking_id = $1 order by id', [id]);
+    const messages = await tx.query<{ id: number; author_id: string; body: string; created_at: string; author: string }>(
+      'select m.id, m.author_id, m.body, m.created_at, p.full_name author from public.booking_messages m join public.profiles p on p.id = m.author_id where booking_id = $1 order by m.id', [id]);
+    const thread = await tx.query<{ author_role: string; kind: string; refund_pct: number | null; body: string; created_at: string }>(
+      'select author_role, kind, refund_pct, body, created_at from public.dispute_messages where booking_id = $1 order by id', [id]);
+    const ledger = await tx.query<{ type: string; amount: number; description: string; created_at: string }>(
+      'select type, amount, description, created_at from public.ledger_entries where booking_id = $1 order by id', [id]);
+    const [review] = await tx.query<{ rating: number; comment: string }>('select rating, comment from public.reviews where booking_id = $1', [id]);
+    return { b, access: access ?? null, tasks, photos, events, messages, thread, ledger, review: review ?? null };
+  });
+}
+
+export function notificationsFor(uid: string) {
+  return userQuery<{ id: number; text: string; booking_id: string | null; read_at: string | null; created_at: string }>(
+    uid, 'select id, text, booking_id, read_at, created_at from public.notifications where user_id = $1 order by id desc limit 100', [uid]);
+}
+
+export function markAllRead(uid: string) {
+  return userQuery(uid, 'update public.notifications set read_at = now() where user_id = $1 and read_at is null', [uid]);
+}
+
+export function disputeQueue(uid: string) {
+  return userQuery<BookingListItem & { dispute: any }>(uid, `${LIST_SELECT.replace('b.mode,', 'b.mode, b.dispute,')} where b.status = 'disputed' order by (b.dispute->>'escalated')::boolean desc, b.updated_at`);
+}
+
+export function verifiedCleaners(uid: string, comuna?: string) {
+  return userQuery<{ user_id: string; full_name: string; rating_avg: string; rating_count: number; jobs_completed: number; comunas: string[]; bio: string; invited_by: string | null }>(
+    uid,
+    `select c.user_id, p.full_name, c.rating_avg, c.rating_count, c.jobs_completed, c.comunas, c.bio, c.invited_by
+       from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
+      where c.verification_status = 'verified' and not p.suspended and ($2::text is null or $2 = any(c.comunas))
+        and (c.invited_by is null or c.invited_by = $1)
+      order by c.rating_avg desc, c.jobs_completed desc limit 50`,
+    [uid, comuna ?? null],
+  );
+}
+
+export function cleanerProfile(uid: string) {
+  return userQuery<Record<string, any>>(uid, 'select c.*, pp.phone, pp.rut from public.cleaner_profiles c left join public.profile_private pp on pp.user_id = c.user_id where c.user_id = $1', [uid]).then((r) => r[0] ?? null);
+}
+
+/** Admin-only aggregates (caller must already be checked as admin/support). */
+export function adminOverview() {
+  return asService(getSql(), async (tx) => {
+    const [kpi] = await tx.query<Record<string, number>>(
+      `select
+         count(*) filter (where status in ('open','requested') and payment_state in ('authorized','captured'))::int open_jobs,
+         count(*) filter (where status in ('accepted','in_progress'))::int active,
+         count(*) filter (where status = 'submitted')::int in_review,
+         count(*) filter (where status = 'disputed')::int disputes,
+         count(*) filter (where status = 'completed')::int completed,
+         coalesce(sum(total) filter (where status = 'completed'), 0)::int gmv
+       from public.bookings`);
+    const [rev] = await tx.query<{ revenue: number; held: number }>(
+      `select coalesce(sum(amount) filter (where type = 'platform_revenue'), 0)::int - coalesce(sum(amount) filter (where type = 'platform_bonus_cost'), 0)::int revenue,
+              (select coalesce(sum(total),0)::int from public.bookings where payment_state = 'authorized' and status not in ('cancelled','completed','refunded')) held
+         from public.ledger_entries`);
+    const payouts = await tx.query<{ id: string; amount: number; recipient_id: string; full_name: string; rut: string | null; booking_code: string; created_at: string }>(
+      `select o.id, o.amount, o.recipient_id, p.full_name, pp.rut, b.code booking_code, o.created_at
+         from public.payment_ops o join public.profiles p on p.id = o.recipient_id
+         left join public.profile_private pp on pp.user_id = o.recipient_id
+         join public.bookings b on b.id = o.booking_id
+        where o.op = 'payout' and o.status = 'pending' order by p.full_name, o.created_at`);
+    const failedOps = await tx.query<{ id: string; op: string; amount: number | null; last_error: string; booking_code: string; booking_id: string }>(
+      `select o.id, o.op, o.amount, o.last_error, b.code booking_code, b.id booking_id from public.payment_ops o join public.bookings b on b.id = o.booking_id
+        where o.status = 'failed' or (o.status = 'pending' and o.attempts > 0) order by o.updated_at desc limit 50`);
+    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; penalties: number; jobs_completed: number; rating_avg: string; suspended: boolean }>(
+      `select c.user_id, p.full_name, u.email, c.verification_status, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.penalties, c.jobs_completed, c.rating_avg, p.suspended
+         from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join auth.users u on u.id = c.user_id
+        order by (c.verification_status = 'verified'), p.created_at desc`);
+    const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
+      `select a.action, a.detail, a.created_at, p.full_name from public.audit_log a left join public.profiles p on p.id = a.actor_id order by a.id desc limit 30`);
+    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows };
+  });
+}

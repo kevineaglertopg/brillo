@@ -16,7 +16,7 @@ export function getPaymentProvider(): PaymentProvider {
   } else {
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_PAYMENTS !== 'true')
       throw new Error('El proveedor de pagos simulado no está permitido en producción');
-    provider = new MockProvider();
+    provider = new MockProvider({ lenient: true });
   }
   return provider;
 }

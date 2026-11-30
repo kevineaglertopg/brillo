@@ -22,6 +22,9 @@ export class MockProvider implements PaymentProvider {
   failNext = 0;
   calls: string[] = [];
 
+  /** lenient: unknown payment ids (e.g. created by the dev seed in another process) are treated as held. */
+  constructor(private opts: { lenient?: boolean } = {}) {}
+
   private once(key: string, fn: () => ProviderResult): ProviderResult {
     const prev = this.seen.get(key);
     if (prev) return prev;
@@ -35,7 +38,11 @@ export class MockProvider implements PaymentProvider {
   }
 
   private get(id: string) {
-    const p = this.payments.get(id);
+    let p = this.payments.get(id);
+    if (!p && this.opts.lenient && id.startsWith('mock_')) {
+      p = { id, amount: Number.MAX_SAFE_INTEGER, captured: 0, refunded: 0, state: 'authorized' };
+      this.payments.set(id, p);
+    }
     if (!p) throw new PaymentError('Pago no encontrado', false);
     return p;
   }
@@ -58,6 +65,7 @@ export class MockProvider implements PaymentProvider {
     return this.once(key, () => {
       const p = this.get(id);
       if (p.state !== 'authorized') throw new PaymentError(`No se puede capturar en estado ${p.state}`, false);
+      if (p.amount === Number.MAX_SAFE_INTEGER) p.amount = amount; // lenient placeholder
       if (amount > p.amount) throw new PaymentError('Monto mayor al autorizado', false);
       p.captured = amount;
       p.state = amount < p.amount ? 'partially_refunded' : 'captured';

@@ -9,26 +9,7 @@ import path from 'node:path';
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '../../supabase/migrations');
 
-const SUPABASE_STUB = `
-  create role anon nologin;
-  create role authenticated nologin;
-  create role service_role nologin bypassrls;
-  create schema auth;
-  create table auth.users (
-    id uuid primary key default gen_random_uuid(),
-    email text unique,
-    raw_user_meta_data jsonb not null default '{}'
-  );
-  create function auth.uid() returns uuid language sql stable as $$
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-  $$;
-  grant usage on schema public, auth to anon, authenticated, service_role;
-  grant select on auth.users to service_role;
-  grant execute on function auth.uid() to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-`;
+const SUPABASE_STUB = readFileSync(path.resolve(import.meta.dirname, '../../supabase/dev/auth-stub.sql'), 'utf8');
 
 export async function createDb() {
   const db = new PGlite();
@@ -67,19 +48,4 @@ export async function asSuper(db: Db) {
   await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
 }
 
-import type { Sql } from '../../src/lib/db/sql';
-
-/** Adapt PGlite to the app's Sql interface (same code path as production). */
-export function pgliteSql(db: Db): Sql {
-  const wrapTx = (tx: { query: Db['query'] }): Sql => {
-    const self: Sql = {
-      query: async (text, params = []) => (await tx.query<any>(text, params as any[])).rows,
-      transaction: (fn) => fn(self),
-    };
-    return self;
-  };
-  return {
-    query: async (text, params = []) => (await db.query<any>(text, params as any[])).rows,
-    transaction: (fn) => db.transaction((tx) => fn(wrapTx(tx as any))),
-  };
-}
+export { pgliteSql } from '../../src/lib/db/pglite';

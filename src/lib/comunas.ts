@@ -1,0 +1,1 @@
+export const COMUNAS = ['Providencia', 'Las Condes', 'Ñuñoa', 'Santiago', 'Vitacura', 'Lo Barnechea', 'La Reina', 'Macul', 'San Miguel', 'Estación Central', 'Independencia', 'Recoleta', 'Viña del Mar', 'Valparaíso', 'Concón'];

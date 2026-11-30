@@ -1,0 +1,66 @@
+# Brillo — Minuta para revisión legal y tributaria (Chile)
+
+> Preparada para reunión con abogado(a) y contador(a). No es asesoría legal: resume el modelo de negocio, cómo está construido el flujo de dinero y las preguntas que necesitamos resolver antes del lanzamiento.
+
+## 1. Qué es Brillo
+
+Marketplace web que conecta **anfitriones de arriendo de corto plazo (Airbnb) y administradores de propiedades** con **limpiadores independientes** en Santiago. El anfitrión reserva una limpieza con precio fijo; un limpiador verificado la acepta, la ejecuta siguiendo un checklist por ambiente y sube fotos; el anfitrión aprueba y recién entonces se libera el pago.
+
+Competencia directa identificada: Tasky (modelo distinto).
+
+## 2. Flujo del dinero (como está implementado)
+
+| Paso | Qué pasa con el dinero | Quién lo tiene |
+|---|---|---|
+| Reserva confirmada (≤ 5 días antes) | Se **autoriza** la tarjeta por el total (no se cobra) | Emisor de la tarjeta / proveedor de pagos (PSP) |
+| Reserva confirmada (> 5 días antes) | Se **cobra** el total y queda pendiente de liquidación | PSP (cuenta de Brillo en el PSP) |
+| Limpiador envía checklist + fotos | Empieza ventana de revisión de **24 h** | Igual |
+| Cliente aprueba o vence la ventana | Se **captura** el total. Se registra: pago al limpiador (88 % del servicio + bonos + propinas), ingreso Brillo (tarifa 8 % + comisión 12 %) | PSP → transferencia al limpiador |
+| Reclamo | Negociación de % de reembolso → acuerdo o decisión de Soporte. Se captura solo la parte no reembolsada (o se anula la autorización si es 100 %) | PSP |
+| Cancelación ≥ 24 h | Se anula la autorización / reembolso 100 % | — |
+| Cancelación < 24 h con limpiador asignado | Se cobra 50 %; el limpiador recibe 50 % de su pago | PSP |
+
+Pagos a limpiadores: hoy es un **lote de transferencias bancarias** aprobado por un administrador (con CSV para el banco). Alternativa: modelo "split" del PSP en que cada limpiador tiene su propia cuenta y el PSP le paga directo.
+
+Brillo **no** mantiene saldos ni billeteras de usuarios, ni almacena datos de tarjetas.
+
+## 3. Preguntas para el abogado
+
+### 3.1 Custodia de fondos y regulación financiera
+1. ¿El esquema "autorización y captura vía PSP" + "mandato de cobro" (Brillo cobra por cuenta del limpiador y le transfiere) puede considerarse **captación de dineros del público** (Ley General de Bancos, art. 39) o actividad regulada por la **Ley 20.950** (medios de pago con provisión de fondos) o la **Ley Fintec 21.521**?
+2. Para reservas a más de 5 días, el dinero se cobra y queda en la cuenta de Brillo en el PSP hasta el servicio. ¿Conviene en cambio (a) solo autorizar al acercarse la fecha (requiere tarjeta guardada), o (b) usar el modelo split del PSP para que el dinero nunca pase por la cuenta de Brillo?
+3. ¿Qué debe decir el contrato de **mandato** con el limpiador? (alcance, plazos de rendición, comisión, facultad de Brillo para decidir reclamos).
+4. ¿Hay obligaciones ante la **UAF** (prevención de lavado de activos) para este tipo de intermediación?
+
+### 3.2 Ley 21.431 — trabajadores de plataformas digitales
+La plataforma: fija el precio, asigna trabajos por comuna, registra calificaciones, aplica "faltas" por cancelaciones tardías y puede suspender cuentas.
+5. Con estas funciones, ¿los limpiadores califican como **trabajadores independientes de plataforma** o hay riesgo de **dependencia**? ¿Qué funciones conviene ajustar (p. ej. permitir que el limpiador fije su tarifa, eliminar penalizaciones automáticas)?
+6. Obligaciones concretas si son independientes: contrato escrito con contenido mínimo, información de tarifas, cotizaciones previsionales y **seguro de accidentes (Ley 16.744)**, derecho a desconexión, protección de datos, canal de reclamos, no discriminación algorítmica.
+
+### 3.3 Protección al consumidor (Ley 19.496 y Ley 21.398)
+7. Muchos anfitriones son personas naturales → consumidores. ¿Son válidas: la liberación automática a las 24 h, el cobro del 50 % por cancelación tardía, y que Soporte de Brillo decida los reclamos? ¿Riesgo de **cláusulas abusivas** (art. 16)?
+8. ¿Aplica **derecho a retracto** en contratación electrónica de servicios? ¿Cómo excluirlo correctamente?
+9. Información obligatoria de precio total, plazos de reembolso y canal de atención.
+
+### 3.4 Datos personales (Ley 21.719, vigente desde diciembre de 2026)
+Tratamos: RUT, cédula, selfie, **certificado de antecedentes**, fotos dentro de viviendas, direcciones y **códigos de acceso**.
+10. Base de licitud y consentimiento para verificación de identidad y antecedentes (¿son datos sensibles?). Plazos de conservación.
+11. ¿Necesitamos delegado de protección de datos, registro de actividades, evaluación de impacto?
+12. Transferencia internacional (base de datos en EE.UU., Supabase/AWS us-west-2). ¿Conviene región São Paulo?
+
+### 3.5 Responsabilidad
+13. Daños a la propiedad o hurtos: límite de responsabilidad de Brillo, seguro de responsabilidad civil, procedimiento.
+14. Estructura societaria recomendada (SpA) y términos y condiciones (hay borrador en `/terminos`).
+
+## 4. Preguntas para el contador
+
+15. **IVA**: ¿Brillo emite boleta/factura solo por su tarifa (8 %) y comisión (12 %), o por el total?
+16. Limpiadores personas naturales: ¿emiten **boleta de honorarios** al anfitrión o a Brillo? ¿Quién retiene (15,25 % en 2026)? ¿Brillo puede emitir boletas de prestación de servicios de terceros por cuenta del limpiador?
+17. Tratamiento contable del dinero en tránsito (cobrado, no liquidado) y de los reembolsos parciales.
+18. Propinas: ¿son renta del limpiador? ¿Cómo documentarlas?
+
+## 5. Decisiones que dependen de estas respuestas
+
+- Proveedor de pagos y modelo (autorización/captura con mandato vs. split con cuenta por limpiador): **Mercado Pago** es la primera opción; también Kushki, Transbank Webpay Plus Mall, Flow. El código ya está desacoplado del proveedor.
+- Si se debe evitar cualquier cobro anticipado, el límite de 5 días se puede convertir en "solo se puede reservar hasta 5 días antes" o "se autoriza el día X con tarjeta guardada".
+- Ajustes al sistema de faltas/suspensiones según Ley 21.431.

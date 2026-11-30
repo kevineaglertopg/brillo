@@ -1,0 +1,37 @@
+# Brillo
+
+Marketplace de limpieza para anfitriones de Airbnb y administradores de propiedades en Chile, con **pago retenido en garantía** hasta que el cliente aprueba el trabajo.
+
+- **Anfitriones**: registran propiedades, reservan con precio fijo, ven checklist + fotos, aprueban o reclaman.
+- **Limpiadores**: verificación, trabajos disponibles por comuna, check-in, checklist por ambiente, fotos, pago asegurado.
+- **Soporte**: cola de casos, negociación de reembolsos, resolución con evidencias, reasignación con bono.
+- **Administración**: verificación de limpiadores, pagos a limpiadores (CSV para el banco), auditoría, métricas.
+
+## Correr en local (sin cuentas externas)
+
+```bash
+npm install
+npm run devdb      # Postgres embebido con migraciones y datos de demo (puerto 54329)
+npm run dev        # en otra terminal → http://localhost:3000
+```
+
+`.env.development` activa el **modo demo**: login con un clic (anfitriona, administrador de propiedades, limpiadoras, soporte, admin) y pagos simulados. `npm run devdb -- --reset` reinicia los datos.
+
+## Pruebas
+
+```bash
+npm test           # 46 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio
+npm run typecheck
+npm run build
+```
+
+## Producción
+
+1. **Supabase**: crea el proyecto, aplica `supabase/migrations/*` (`supabase db push`), activa Auth por correo.
+2. **Mercado Pago**: credenciales de producción, `PAYMENT_PROVIDER=mercadopago`, webhook a `/api/webhooks/mercadopago` con secreto.
+3. **Vercel**: variables de `.env.example`. El cron (`vercel.json`) llama `/api/cron/tick` cada 5 min con `CRON_SECRET`. En el plan Hobby de Vercel los cron son diarios: usa `pg_cron` + `pg_net` en Supabase o un cron externo para llamar al endpoint.
+4. Revisión legal y tributaria antes de lanzar: ver [`docs/legal-brief-es.md`](docs/legal-brief-es.md).
+
+## Arquitectura
+
+Ver [`docs/architecture.md`](docs/architecture.md).

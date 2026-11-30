@@ -1,0 +1,558 @@
+/**
+ * Booking application service: the only code path that changes bookings.
+ * It loads state, runs the pure domain state machine, and persists the result
+ * atomically (apply_booking_transition). Payment instructions go to an outbox
+ * (payment_ops) and are executed after commit, with retries.
+ */
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+  DEFAULT_SETTINGS,
+  DomainError,
+  EXTRAS,
+  SYSTEM,
+  buildChecklist,
+  dueSystemAction,
+  quote,
+  transition,
+  type Actor,
+  type BookingAction,
+  type BookingState,
+  type PlatformSettings,
+  type TransitionResult,
+} from '@/core';
+import { asService, asUser, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
+import { PaymentError, type PaymentProvider } from '@/lib/payments/types';
+import { chileToUtc } from './time';
+
+export interface Deps {
+  sql: Sql;
+  payments: PaymentProvider;
+  now?: () => Date;
+}
+const nowOf = (d: Deps) => (d.now ? d.now() : new Date());
+
+// ───────────────────────── helpers ─────────────────────────
+
+export async function loadSettings(tx: Sql): Promise<PlatformSettings> {
+  const [row] = await tx.query<{ settings: Partial<PlatformSettings> }>('select settings from public.platform_settings where id = 1');
+  return { ...DEFAULT_SETTINGS, ...(row?.settings ?? {}) };
+}
+
+export type BookingRow = Record<string, any> & { id: string; version: number; client_id: string; cleaner_id: string | null };
+
+export function rowToState(r: BookingRow): BookingState {
+  const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
+  return {
+    id: r.id,
+    clientId: r.client_id,
+    cleanerId: r.cleaner_id,
+    mode: r.mode,
+    status: r.status,
+    payment: r.payment_state,
+    startsAt: iso(r.starts_at)!,
+    price: r.price,
+    bonus: r.bonus,
+    tip: r.tip,
+    submittedAt: iso(r.submitted_at),
+    reviewDeadline: iso(r.review_deadline),
+    dispute: r.dispute ?? null,
+  };
+}
+
+async function getActor(tx: Sql, userId: string): Promise<Actor> {
+  const [u] = await tx.query<{ role: Actor['role']; suspended: boolean; verification_status: string | null; invited_by: string | null }>(
+    `select p.role, p.suspended, c.verification_status, c.invited_by
+       from public.profiles p left join public.cleaner_profiles c on c.user_id = p.id where p.id = $1`,
+    [userId],
+  );
+  if (!u) throw new DomainError('Usuario no encontrado', 'forbidden');
+  if (u.suspended) throw new DomainError('Tu cuenta está suspendida. Contacta a Soporte.', 'forbidden');
+  return { id: userId, role: u.role, verified: u.verification_status === 'verified', invitedBy: u.invited_by };
+}
+
+async function staffIds(tx: Sql): Promise<string[]> {
+  const rows = await tx.query<{ id: string }>(`select id from public.profiles where role in ('support', 'admin') and not suspended`);
+  return rows.map((r) => r.id);
+}
+
+async function audit(tx: Sql, actorId: string | null, action: string, detail = '') {
+  await tx.query('insert into public.audit_log (actor_id, action, detail) values ($1, $2, $3)', [actorId, action, detail.slice(0, 500)]);
+}
+
+// ───────────────────────── create ─────────────────────────
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const CreateBookingInput = z.object({
+  propertyId: z.string().uuid(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: hhmm,
+  deadline: hhmm.optional(),
+  type: z.enum(['turnover', 'deep']),
+  extras: z.array(z.enum(Object.keys(EXTRAS) as [keyof typeof EXTRAS, ...(keyof typeof EXTRAS)[]])).max(10).default([]),
+  equipmentBy: z.enum(['client', 'cleaner']).optional(),
+  mode: z.enum(['market', 'direct', 'byoc']).default('market'),
+  cleanerId: z.string().uuid().optional(),
+  recurrence: z.enum(['none', 'weekly', 'biweekly', 'monthly']).default('none'),
+  notes: z.string().max(2000).default(''),
+});
+export type CreateBookingInput = z.input<typeof CreateBookingInput>;
+
+export async function createBooking(deps: Deps, userId: string, raw: CreateBookingInput) {
+  const input = CreateBookingInput.parse(raw);
+  const now = nowOf(deps);
+  return asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, userId);
+    if (actor.role !== 'client') throw new DomainError('Solo los anfitriones pueden crear reservas', 'forbidden');
+    const [p] = await tx.query(`select * from public.properties where id = $1 and owner_id = $2 and not archived`, [input.propertyId, userId]);
+    if (!p) throw new DomainError('Propiedad no encontrada', 'forbidden');
+
+    const startsAt = chileToUtc(input.date, input.time);
+    const hoursAhead = (startsAt.getTime() - now.getTime()) / 3_600_000;
+    if (hoursAhead < 2) throw new DomainError('La limpieza debe programarse con al menos 2 horas de anticipación', 'invalid_input');
+    if (hoursAhead > 24 * 120) throw new DomainError('Solo puedes reservar hasta 120 días en adelante', 'invalid_input');
+    const deadlineAt = input.deadline ? chileToUtc(input.date, input.deadline) : null;
+    if (deadlineAt && deadlineAt <= startsAt) throw new DomainError('La hora límite debe ser posterior al inicio', 'invalid_input');
+
+    let status: 'open' | 'requested' = 'open';
+    if (input.mode !== 'market') {
+      if (!input.cleanerId) throw new DomainError('Elige un limpiador', 'invalid_input');
+      const [c] = await tx.query<{ verification_status: string; invited_by: string | null }>(
+        `select c.verification_status, c.invited_by from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
+          where c.user_id = $1 and not p.suspended`,
+        [input.cleanerId],
+      );
+      if (!c || c.verification_status !== 'verified') throw new DomainError('Ese limpiador no está disponible', 'invalid_input');
+      if (input.mode === 'byoc' && c.invited_by !== userId) throw new DomainError('Ese limpiador no fue invitado por ti', 'invalid_input');
+      if (input.mode === 'direct' && c.invited_by && c.invited_by !== userId) throw new DomainError('Ese limpiador no está disponible', 'invalid_input');
+      status = 'requested';
+    }
+
+    const settings = await loadSettings(tx);
+    const equipmentBy = input.equipmentBy ?? p.equipment_by;
+    const spec = { sqm: p.sqm, beds: p.beds, baths: p.baths };
+    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now }, settings);
+
+    const [b] = await tx.query<{ id: string; code: string }>(
+      `insert into public.bookings (property_id, client_id, cleaner_id, mode, recurrence, cleaning_type, extras, equipment_by, comuna,
+          starts_at, deadline_at, notes, status, payment_state, price, total, cleaner_pay)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending',$14,$15,$16) returning id, code`,
+      [p.id, userId, status === 'requested' ? input.cleanerId : null, input.mode, input.recurrence, input.type, input.extras, equipmentBy,
+        p.comuna, startsAt.toISOString(), deadlineAt?.toISOString() ?? null, input.notes, status, JSON.stringify(price), price.total, price.cleanerPay],
+    );
+    const tasks = buildChecklist(spec, input.type, input.extras);
+    for (const [i, t] of tasks.entries())
+      await tx.query('insert into public.booking_tasks (booking_id, position, zone, label) values ($1,$2,$3,$4)', [b.id, i, t.zone, t.label]);
+    await tx.query('insert into public.booking_events (booking_id, actor_id, text) values ($1,$2,$3)', [b.id, userId, 'Reserva creada; esperando garantía de pago']);
+    return { id: b.id, code: b.code, price };
+  });
+}
+
+// ───────────────────────── payment authorization (checkout) ─────────────────────────
+
+export interface CardData {
+  token: string;
+  paymentMethodId: string;
+  issuerId?: string;
+}
+
+/**
+ * Client confirms payment. The PSP holds the funds (or charges, if the booking is
+ * too far ahead for a hold). Only then the job becomes visible to cleaners.
+ */
+export async function authorizePayment(deps: Deps, userId: string, bookingId: string, card?: CardData) {
+  const now = nowOf(deps);
+  const prep = await asService(deps.sql, async (tx) => {
+    const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
+    if (!b || b.client_id !== userId) throw new DomainError('Reserva no encontrada', 'forbidden');
+    if (b.payment_state !== 'pending' || !['open', 'requested'].includes(b.status))
+      throw new DomainError('Esta reserva ya tiene su pago garantizado', 'invalid_state');
+    const [existing] = await tx.query<{ state: string }>(`select state from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [bookingId]);
+    if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
+    const settings = await loadSettings(tx);
+    const [{ email }] = await tx.query<{ email: string }>('select email from auth.users where id = $1', [userId]);
+    const key = `auth:${bookingId}:${randomUUID()}`;
+    const [pay] = await tx.query<{ id: string }>(
+      `insert into public.payments (booking_id, provider, amount, state, idempotency_key) values ($1, $2, $3, 'pending', $4) returning id`,
+      [bookingId, deps.payments.name, b.total, key],
+    );
+    const daysAhead = (new Date(b.starts_at).getTime() - now.getTime()) / 864e5;
+    return { b, key, paymentRow: pay.id, email, holdOnly: daysAhead <= settings.authorizeDaysBefore };
+  });
+
+  let res;
+  try {
+    res = await deps.payments.authorize({
+      bookingId,
+      bookingCode: prep.b.code,
+      amount: prep.b.total,
+      description: `Brillo · limpieza ${prep.b.code}`,
+      payerEmail: prep.email,
+      holdOnly: prep.holdOnly,
+      platformFee: prep.b.total - prep.b.cleaner_pay,
+      idempotencyKey: prep.key,
+      cardToken: card?.token,
+      paymentMethodId: card?.paymentMethodId,
+      issuerId: card?.issuerId,
+    });
+  } catch (e) {
+    await asService(deps.sql, (tx) =>
+      tx.query(`update public.payments set state = 'failed', last_error = $2, updated_at = now() where id = $1`, [prep.paymentRow, (e as Error).message.slice(0, 500)]),
+    );
+    throw e instanceof PaymentError ? new DomainError(e.message, 'invalid_input') : e;
+  }
+
+  return asService(deps.sql, async (tx) => {
+    await tx.query(`update public.payments set provider_payment_id = $2, state = $3, raw = $4, updated_at = now() where id = $1`, [
+      prep.paymentRow, res.providerPaymentId, res.state, JSON.stringify(res.raw ?? null),
+    ]);
+    if (res.state !== 'authorized' && res.state !== 'captured') {
+      return { state: res.state }; // e.g. pending review at the PSP; the webhook will finish it
+    }
+    await markPaymentSecured(tx, prep.b, res.state, userId);
+    return { state: res.state };
+  });
+}
+
+/** Booking payment is held/charged: update booking and tell cleaners about the job. */
+export async function markPaymentSecured(tx: Sql, b: BookingRow, state: 'authorized' | 'captured', actorId: string | null) {
+  const notes: { user_id: string; text: string }[] = [];
+  if (b.status === 'requested' && b.cleaner_id) {
+    notes.push({ user_id: b.cleaner_id, text: `Tienes una solicitud directa de limpieza (${b.code}). Acéptala o recházala.` });
+  } else if (b.status === 'open') {
+    const cleaners = await tx.query<{ user_id: string }>(
+      `select c.user_id from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
+        where c.verification_status = 'verified' and not p.suspended and $1 = any(c.comunas)
+          and (c.invited_by is null or c.invited_by = $2) limit 200`,
+      [b.comuna, b.client_id],
+    );
+    for (const c of cleaners) notes.push({ user_id: c.user_id, text: `Nuevo trabajo disponible en ${b.comuna} (${b.code}).` });
+  }
+  await tx.query(`select public.apply_booking_transition($1, $2, $3, $4, '[]', '[]', $5, $6)`, [
+    b.id, b.version, actorId, JSON.stringify({ payment_state: state }),
+    JSON.stringify([state === 'authorized' ? 'Pago retenido en garantía por el proveedor de pagos' : 'Pago cobrado y retenido hasta completar el servicio']),
+    JSON.stringify(notes),
+  ]);
+}
+
+// ───────────────────────── actions ─────────────────────────
+
+/** Actions a user can request from the UI. Evidence and conflicts are computed server-side. */
+export type UserAction =
+  | { type: 'accept' }
+  | { type: 'decline' }
+  | { type: 'check_in' }
+  | { type: 'submit' }
+  | { type: 'approve'; rating?: number; comment?: string; tip?: number }
+  | { type: 'open_dispute'; reason: 'incomplete' | 'quality' | 'damage' | 'no_show' | 'late' | 'other'; detail: string; refundPct: number }
+  | { type: 'propose'; refundPct: number; message?: string }
+  | { type: 'accept_proposal' }
+  | { type: 'withdraw_dispute' }
+  | { type: 'escalate' }
+  | { type: 'resolve'; refundPct: number; note: string }
+  | { type: 'reassign'; note: string }
+  | { type: 'cancel'; reason?: string };
+
+const ACTION_TYPES = ['accept', 'decline', 'check_in', 'submit', 'approve', 'open_dispute', 'propose', 'accept_proposal', 'withdraw_dispute', 'escalate', 'resolve', 'reassign', 'cancel'] as const;
+export const UserActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('accept') }),
+  z.object({ type: z.literal('decline') }),
+  z.object({ type: z.literal('check_in') }),
+  z.object({ type: z.literal('submit') }),
+  z.object({ type: z.literal('approve'), rating: z.number().int().min(1).max(5).optional(), comment: z.string().max(1000).optional(), tip: z.number().int().min(0).max(100000).optional() }),
+  z.object({ type: z.literal('open_dispute'), reason: z.enum(['incomplete', 'quality', 'damage', 'no_show', 'late', 'other']), detail: z.string().min(10).max(2000), refundPct: z.number().int().min(1).max(100) }),
+  z.object({ type: z.literal('propose'), refundPct: z.number().int().min(0).max(100), message: z.string().max(2000).optional() }),
+  z.object({ type: z.literal('accept_proposal') }),
+  z.object({ type: z.literal('withdraw_dispute') }),
+  z.object({ type: z.literal('escalate') }),
+  z.object({ type: z.literal('resolve'), refundPct: z.number().int().min(0).max(100), note: z.string().min(10).max(2000) }),
+  z.object({ type: z.literal('reassign'), note: z.string().min(3).max(2000) }),
+  z.object({ type: z.literal('cancel'), reason: z.string().max(500).optional() }),
+]);
+void ACTION_TYPES;
+
+export async function performAction(deps: Deps, userId: string, bookingId: string, rawAction: UserAction) {
+  const action = UserActionSchema.parse(rawAction) as UserAction;
+  const now = nowOf(deps);
+  const result = await asService(deps.sql, async (tx) => {
+    const [row] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
+    if (!row) throw new DomainError('Reserva no encontrada', 'forbidden');
+    const actor = await getActor(tx, userId);
+    const settings = await loadSettings(tx);
+    const state = rowToState(row);
+
+    let domainAction: BookingAction;
+    switch (action.type) {
+      case 'accept': {
+        const [c] = await tx.query<{ n: number }>(
+          `select count(*)::int n from public.bookings where cleaner_id = $1 and id <> $2
+             and status in ('accepted', 'in_progress')
+             and tstzrange(starts_at, coalesce(deadline_at, starts_at + make_interval(mins => ((price->>'durationHours')::numeric * 60)::int)))
+              && tstzrange($3::timestamptz, $4::timestamptz)`,
+          [userId, bookingId, row.starts_at, new Date(new Date(row.starts_at).getTime() + row.price.durationHours * 3_600_000).toISOString()],
+        );
+        domainAction = { type: 'accept', hasScheduleConflict: c.n > 0 };
+        break;
+      }
+      case 'submit': {
+        const [t] = await tx.query<{ total: number; done: number }>(
+          'select count(*)::int total, count(*) filter (where done)::int done from public.booking_tasks where booking_id = $1', [bookingId]);
+        const [ph] = await tx.query<{ n: number }>(`select count(*)::int n from public.booking_photos where booking_id = $1 and kind = 'after'`, [bookingId]);
+        domainAction = { type: 'submit', evidence: { tasksDone: t.done, tasksTotal: t.total, afterPhotos: ph.n } };
+        break;
+      }
+      case 'approve':
+        domainAction = { type: 'approve', rating: action.rating, tip: action.tip };
+        break;
+      default:
+        domainAction = action as BookingAction;
+    }
+
+    const r = transition(state, domainAction, actor, now, settings);
+    await persist(tx, row, r, actor, { checkedIn: action.type === 'check_in' ? now : undefined });
+
+    if (action.type === 'approve' && action.rating && row.cleaner_id)
+      await tx.query('insert into public.reviews (booking_id, client_id, cleaner_id, rating, comment) values ($1,$2,$3,$4,$5)', [
+        bookingId, userId, row.cleaner_id, action.rating, action.comment ?? '',
+      ]);
+    await disputeThread(tx, row, action, actor);
+    if (['resolve', 'reassign'].includes(action.type)) await audit(tx, userId, `Soporte: ${action.type}`, `${row.code} ${JSON.stringify(action)}`);
+    return r;
+  }).catch((e) => {
+    if (isVersionConflict(e)) throw new VersionConflictError();
+    throw e;
+  });
+
+  if (result.effects.payments.length || result.effects.ledger.length) await processPaymentOps(deps).catch(() => undefined);
+  return result.next;
+}
+
+async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Actor, extra: { checkedIn?: Date }) {
+  const { next, effects } = r;
+  const patch: Record<string, unknown> = {
+    status: next.status,
+    payment_state: next.payment,
+    cleaner_id: next.cleanerId,
+    mode: next.mode,
+    bonus: next.bonus,
+    tip: next.tip,
+    submitted_at: next.submittedAt,
+    review_deadline: next.reviewDeadline,
+    dispute: next.dispute,
+  };
+  if (extra.checkedIn) patch.checked_in_at = extra.checkedIn.toISOString();
+
+  // payouts to the cleaner who did (or reserved) the work
+  const payee = row.cleaner_id;
+  const ops: { kind: string; amount?: number; recipient_id?: string }[] = effects.payments.map((p) => ({ ...p }));
+  if (payee)
+    for (const l of effects.ledger)
+      if (l.type === 'cleaner_payout' || l.type === 'tip') ops.push({ kind: 'payout', amount: l.amount, recipient_id: payee });
+
+  const staff = effects.notify.some((n) => n.to === 'staff') ? await staffIds(tx) : [];
+  const notes: { user_id: string; text: string }[] = [];
+  for (const n of effects.notify) {
+    const targets =
+      n.to === 'client' ? [row.client_id] : n.to === 'cleaner' ? [next.cleanerId ?? row.cleaner_id] : n.to === 'staff' ? staff : [n.to];
+    for (const t of targets) if (t && t !== actor.id) notes.push({ user_id: t, text: n.text });
+  }
+
+  await tx.query(`select public.apply_booking_transition($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
+    row.id, row.version, actor.id === 'system' ? null : actor.id, JSON.stringify(patch), JSON.stringify(effects.ledger),
+    JSON.stringify(ops), JSON.stringify(effects.events), JSON.stringify(notes), effects.penalize ?? null,
+  ]);
+}
+
+async function disputeThread(tx: Sql, row: BookingRow, a: UserAction, actor: Actor) {
+  const role = actor.role === 'client' ? 'client' : actor.role === 'cleaner' ? 'cleaner' : 'support';
+  const add = (kind: string, pct: number | null, body: string) =>
+    tx.query('insert into public.dispute_messages (booking_id, author_id, author_role, kind, refund_pct, body) values ($1,$2,$3,$4,$5,$6)', [row.id, actor.id, role, kind, pct, body]);
+  if (a.type === 'open_dispute') await add('proposal', a.refundPct, a.detail);
+  if (a.type === 'propose') await add('proposal', a.refundPct, a.message ?? '');
+  if (a.type === 'escalate') await add('escalate', null, 'Se solicitó revisión de Soporte');
+  if (a.type === 'resolve') await add('resolution', a.refundPct, a.note);
+  if (a.type === 'accept_proposal') await add('resolution', row.dispute?.proposal?.refundPct ?? null, 'Propuesta aceptada');
+}
+
+// ───────────────────────── checklist, photos, chat ─────────────────────────
+
+export async function setTaskDone(deps: Deps, userId: string, bookingId: string, taskId: string, done: boolean) {
+  return asService(deps.sql, async (tx) => {
+    const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
+    if (!b || b.cleaner_id !== userId) throw new DomainError('No tienes permiso sobre esta reserva', 'forbidden');
+    if (b.status !== 'in_progress') throw new DomainError('Haz check-in antes de marcar tareas', 'invalid_state');
+    const r = await tx.query('update public.booking_tasks set done = $3, done_at = case when $3 then now() end where id = $1 and booking_id = $2 returning id', [taskId, bookingId, done]);
+    if (!r.length) throw new DomainError('Tarea no encontrada', 'invalid_input');
+  });
+}
+
+export async function addPhoto(deps: Deps, userId: string, bookingId: string, kind: 'before' | 'after' | 'issue', storagePath: string) {
+  if (!storagePath.startsWith(`${bookingId}/`) || storagePath.includes('..')) throw new DomainError('Ruta de archivo inválida', 'invalid_input');
+  return asService(deps.sql, async (tx) => {
+    const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
+    if (!b) throw new DomainError('Reserva no encontrada', 'forbidden');
+    const cleanerOk = b.cleaner_id === userId && kind !== 'issue' && ['accepted', 'in_progress'].includes(b.status);
+    const clientOk = b.client_id === userId && kind === 'issue' && ['submitted', 'disputed'].includes(b.status);
+    if (!cleanerOk && !clientOk) throw new DomainError('No puedes subir fotos en este momento', 'forbidden');
+    const [{ n }] = await tx.query<{ n: number }>('select count(*)::int n from public.booking_photos where booking_id = $1', [bookingId]);
+    if (n >= 40) throw new DomainError('Máximo 40 fotos por reserva', 'invalid_input');
+    await tx.query('insert into public.booking_photos (booking_id, kind, storage_path, uploaded_by) values ($1,$2,$3,$4)', [bookingId, kind, storagePath, userId]);
+  });
+}
+
+export async function postMessage(deps: Deps, userId: string, bookingId: string, body: string) {
+  const text = body.trim();
+  if (!text || text.length > 2000) throw new DomainError('Mensaje inválido', 'invalid_input');
+  // RLS decides who may write here
+  return asUser(deps.sql, userId, (tx) =>
+    tx.query('insert into public.booking_messages (booking_id, author_id, body) values ($1,$2,$3)', [bookingId, userId, text]),
+  ).catch(() => {
+    throw new DomainError('No puedes escribir en esta reserva', 'forbidden');
+  });
+}
+
+export async function postDisputeMessage(deps: Deps, userId: string, bookingId: string, body: string) {
+  const text = body.trim();
+  if (text.length < 2 || text.length > 2000) throw new DomainError('Mensaje inválido', 'invalid_input');
+  return asService(deps.sql, async (tx) => {
+    const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
+    const actor = await getActor(tx, userId);
+    const staff = actor.role === 'support' || actor.role === 'admin';
+    if (!b || b.status !== 'disputed' || !(staff || b.client_id === userId || b.cleaner_id === userId)) throw new DomainError('No puedes escribir en este caso', 'forbidden');
+    const role = staff ? 'support' : b.client_id === userId ? 'client' : 'cleaner';
+    await tx.query(`insert into public.dispute_messages (booking_id, author_id, author_role, kind, body) values ($1,$2,$3,'message',$4)`, [bookingId, userId, role, text]);
+  });
+}
+
+// ───────────────────────── background work ─────────────────────────
+
+/** Run by the cron endpoint every few minutes. */
+export async function systemTick(deps: Deps) {
+  const now = nowOf(deps);
+  const out = { released: 0, escalated: 0, expired: 0, conflicts: 0 };
+  const candidates = await asService(deps.sql, (tx) =>
+    tx.query<BookingRow>(
+      `select * from public.bookings
+        where (status = 'submitted' and review_deadline <= $1)
+           or (status = 'disputed' and coalesce((dispute->>'escalated')::boolean, false) = false)
+        limit 200`,
+      [now.toISOString()],
+    ),
+  );
+  for (const row of candidates) {
+    try {
+      await asService(deps.sql, async (tx) => {
+        const settings = await loadSettings(tx);
+        const action = dueSystemAction(rowToState(row), now, settings);
+        if (!action) return;
+        const r = transition(rowToState(row), action, SYSTEM, now, settings);
+        await persist(tx, row, r, SYSTEM, {});
+        if (action.type === 'auto_release') out.released++;
+        else out.escalated++;
+      });
+    } catch (e) {
+      if (isVersionConflict(e)) out.conflicts++;
+      else throw e;
+    }
+  }
+
+  // unpaid bookings expire after 2 hours
+  const expired = await asService(deps.sql, (tx) =>
+    tx.query(
+      `update public.bookings set status = 'cancelled', version = version + 1, updated_at = now()
+        where status in ('open', 'requested') and payment_state = 'pending' and created_at < $1::timestamptz - interval '2 hours'
+          and not exists (select 1 from public.payments p where p.booking_id = bookings.id and p.state = 'pending')
+        returning id`,
+      [now.toISOString()],
+    ),
+  );
+  out.expired = expired.length;
+
+  await processPaymentOps(deps);
+  return out;
+}
+
+/** Execute pending PSP instructions from the outbox. Safe to run concurrently. */
+export async function processPaymentOps(deps: Deps) {
+  const ops = await asService(deps.sql, (tx) =>
+    tx.query<{ id: string; booking_id: string; op: string; amount: number | null; attempts: number; idempotency_key: string; recipient_id: string | null }>(
+      'select * from public.claim_payment_ops($1, $2)', [20, deps.payments.automaticPayouts],
+    ),
+  );
+  let ok = 0, failed = 0;
+  for (const op of ops) {
+    try {
+      const [pay] = await asService(deps.sql, (tx) =>
+        tx.query<{ id: string; provider_payment_id: string | null }>(`select id, provider_payment_id from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [op.booking_id]),
+      );
+      let ref: string | null = null;
+      let newState: string | null = null;
+      const pid = pay?.provider_payment_id;
+      const needPid = () => {
+        if (!pid) throw new PaymentError('La reserva no tiene un pago asociado', false);
+        return pid;
+      };
+      switch (op.op) {
+        case 'capture':
+          newState = (await deps.payments.capture(needPid(), op.amount!, op.idempotency_key)).state;
+          break;
+        case 'void':
+          newState = (await deps.payments.void(needPid(), op.idempotency_key)).state;
+          break;
+        case 'refund':
+          newState = (await deps.payments.refund(needPid(), op.amount!, op.idempotency_key)).state;
+          break;
+        case 'charge_tip': {
+          const link = await deps.payments.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
+          ref = link.ref;
+          await asService(deps.sql, async (tx) => {
+            const [b] = await tx.query<BookingRow>('select client_id from public.bookings where id = $1', [op.booking_id]);
+            await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [b.client_id, op.booking_id, `Completa tu propina aquí: ${link.url}`]);
+          });
+          break;
+        }
+        case 'payout':
+          // automatic-payout providers pay the cleaner as part of the capture
+          break;
+        default:
+          throw new PaymentError(`Operación desconocida ${op.op}`, false);
+      }
+      await asService(deps.sql, async (tx) => {
+        await tx.query(`update public.payment_ops set status = 'succeeded', provider_ref = $2, last_error = null, updated_at = now() where id = $1`, [op.id, ref]);
+        if (newState && pay) await tx.query('update public.payments set state = $2, updated_at = now() where id = $1', [pay.id, newState]);
+      });
+      ok++;
+    } catch (e) {
+      const retryable = e instanceof PaymentError ? e.retryable : true;
+      const final = !retryable || op.attempts >= 8;
+      failed++;
+      await asService(deps.sql, async (tx) => {
+        await tx.query(`update public.payment_ops set status = $2, last_error = $3, updated_at = now() where id = $1`, [op.id, final ? 'failed' : 'pending', (e as Error).message.slice(0, 500)]);
+        if (final) {
+          for (const s of await staffIds(tx))
+            await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [s, op.booking_id, `Falló una operación de pago (${op.op}). Revisa el panel de pagos.`]);
+          await audit(tx, null, 'Pago fallido', `${op.op} ${op.booking_id}: ${(e as Error).message}`);
+        }
+      });
+    }
+  }
+  return { ok, failed };
+}
+
+/** Staff marks a batch of cleaner payouts as transferred (manual bank transfer). */
+export async function markPayoutsPaid(deps: Deps, staffId: string, opIds: string[], transferRef: string) {
+  return asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, staffId);
+    if (actor.role !== 'admin') throw new DomainError('Solo administradores pueden registrar transferencias', 'forbidden');
+    if (!transferRef.trim()) throw new DomainError('Indica el número de la transferencia', 'invalid_input');
+    const rows = await tx.query<{ recipient_id: string; amount: number; booking_id: string }>(
+      `update public.payment_ops set status = 'succeeded', provider_ref = $2, updated_at = now()
+        where id = any($1::uuid[]) and op = 'payout' and status = 'pending' returning recipient_id, amount, booking_id`,
+      [opIds, transferRef.trim()],
+    );
+    for (const r of rows)
+      await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [r.recipient_id, r.booking_id, `Te transferimos $${r.amount.toLocaleString('es-CL')} (ref. ${transferRef.trim()}).`]);
+    await audit(tx, staffId, 'Pagos a limpiadores', `${rows.length} transferencias · ref ${transferRef}`);
+    return rows.length;
+  });
+}

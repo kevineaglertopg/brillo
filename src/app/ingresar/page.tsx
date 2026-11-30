@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const demoUsers = dev
     ? await asService(getSql(), (tx) =>
         tx.query<{ id: string; full_name: string; role: string; email: string }>(
-          `select p.id, p.full_name, p.role, u.email from public.profiles p join auth.users u on u.id = p.id
+          `select p.id, p.full_name, p.role, u.email from public.profiles p join public.user_directory u on u.id = p.id
             order by array_position(array['client','cleaner','support','admin'], p.role), p.created_at`,
         ),
       )

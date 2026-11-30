@@ -8,12 +8,14 @@ import { getSql } from './db/postgres';
 export const DEV_COOKIE = 'brillo_dev_user';
 
 /**
- * AUTH_MODE=dev: one-click demo users (local development only, refuses to run on a
- * production deployment). Otherwise Supabase Auth.
+ * AUTH_MODE=dev: one-click demo users (local development, or a public demo with
+ * PUBLIC_DEMO=true). Otherwise Supabase Auth.
  */
 export function devAuth(): boolean {
   if (process.env.AUTH_MODE !== 'dev') return false;
-  if (process.env.VERCEL_ENV === 'production') throw new Error('AUTH_MODE=dev no puede usarse en producción');
+  // A public demo site (fake data, simulated payments) must opt in explicitly.
+  if (process.env.VERCEL_ENV === 'production' && process.env.PUBLIC_DEMO !== 'true')
+    throw new Error('AUTH_MODE=dev no puede usarse en producción');
   return true;
 }
 
@@ -40,7 +42,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
     tx.query<{ role: Me['role']; full_name: string; email: string; verification_status: string | null; suspended: boolean; unread: number }>(
       `select p.role, p.full_name, u.email, c.verification_status, p.suspended,
               (select count(*)::int from public.notifications n where n.user_id = p.id and n.read_at is null) unread
-         from public.profiles p join auth.users u on u.id = p.id
+         from public.profiles p join public.user_directory u on u.id = p.id
          left join public.cleaner_profiles c on c.user_id = p.id where p.id = $1`,
       [id],
     ),

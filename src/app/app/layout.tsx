@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui';
-import { requireMe } from '@/lib/auth';
+import { devAuth, requireMe } from '@/lib/auth';
 import { signOut } from '../ingresar/actions';
 import { NavLinks } from './nav-links';
 
@@ -39,6 +39,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const links = NAV[me.role].map(([href, label]) => ({ href, label }));
   return (
     <div className="min-h-dvh">
+      {devAuth() && (
+        <div className="bg-amber-400 px-4 py-1 text-center text-xs font-semibold text-amber-950">
+          Demostración: datos de prueba y pagos simulados. No ingreses información real.
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
           <Link href="/app"><Logo /></Link>

@@ -170,7 +170,7 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
     const [existing] = await tx.query<{ state: string }>(`select state from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [bookingId]);
     if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
     const settings = await loadSettings(tx);
-    const [{ email }] = await tx.query<{ email: string }>('select email from auth.users where id = $1', [userId]);
+    const [{ email }] = await tx.query<{ email: string }>('select email from public.user_directory where id = $1', [userId]);
     const key = `auth:${bookingId}:${randomUUID()}`;
     const [pay] = await tx.query<{ id: string }>(
       `insert into public.payments (booking_id, provider, amount, state, idempotency_key) values ($1, $2, $3, 'pending', $4) returning id`,

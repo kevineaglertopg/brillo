@@ -149,7 +149,7 @@ export function adminOverview() {
         where o.status = 'failed' or (o.status = 'pending' and o.attempts > 0) order by o.updated_at desc limit 50`);
     const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; penalties: number; jobs_completed: number; rating_avg: string; suspended: boolean }>(
       `select c.user_id, p.full_name, u.email, c.verification_status, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.penalties, c.jobs_completed, c.rating_avg, p.suspended
-         from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join auth.users u on u.id = c.user_id
+         from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join public.user_directory u on u.id = c.user_id
         order by (c.verification_status = 'verified'), p.created_at desc`);
     const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
       `select a.action, a.detail, a.created_at, p.full_name from public.audit_log a left join public.profiles p on p.id = a.actor_id order by a.id desc limit 30`);

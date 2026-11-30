@@ -3,12 +3,12 @@ import { redirect } from 'next/navigation';
 import { DomainError } from '@/core';
 import { getSql } from './db/postgres';
 import { VersionConflictError } from './db/sql';
-import { getPaymentProvider } from './payments';
+import { getPaymentProvider, getPaymentProviders } from './payments';
 import type { Deps } from './services/bookings';
 import { ZodError } from 'zod';
 
 export function deps(): Deps {
-  return { sql: getSql(), payments: getPaymentProvider() };
+  return { sql: getSql(), payments: getPaymentProvider(), providers: getPaymentProviders() };
 }
 
 /** Turn expected errors into a user-facing message; rethrow everything else. */

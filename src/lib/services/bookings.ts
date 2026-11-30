@@ -27,7 +27,10 @@ import { chileToUtc } from './time';
 
 export interface Deps {
   sql: Sql;
+  /** provider for NEW payments */
   payments: PaymentProvider;
+  /** providers by name, for operations on existing payments (each payment keeps the provider it was created with) */
+  providers?: Record<string, PaymentProvider>;
   now?: () => Date;
 }
 const nowOf = (d: Deps) => (d.now ? d.now() : new Date());
@@ -483,27 +486,28 @@ export async function processPaymentOps(deps: Deps) {
   for (const op of ops) {
     try {
       const [pay] = await asService(deps.sql, (tx) =>
-        tx.query<{ id: string; provider_payment_id: string | null }>(`select id, provider_payment_id from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [op.booking_id]),
+        tx.query<{ id: string; provider_payment_id: string | null; provider: string }>(`select id, provider_payment_id, provider from public.payments where booking_id = $1 and kind = 'booking' and state <> 'failed'`, [op.booking_id]),
       );
       let ref: string | null = null;
       let newState: string | null = null;
       const pid = pay?.provider_payment_id;
+      const psp = (pay && deps.providers?.[pay.provider]) || deps.payments;
       const needPid = () => {
         if (!pid) throw new PaymentError('La reserva no tiene un pago asociado', false);
         return pid;
       };
       switch (op.op) {
         case 'capture':
-          newState = (await deps.payments.capture(needPid(), op.amount!, op.idempotency_key)).state;
+          newState = (await psp.capture(needPid(), op.amount!, op.idempotency_key)).state;
           break;
         case 'void':
-          newState = (await deps.payments.void(needPid(), op.idempotency_key)).state;
+          newState = (await psp.void(needPid(), op.idempotency_key)).state;
           break;
         case 'refund':
-          newState = (await deps.payments.refund(needPid(), op.amount!, op.idempotency_key)).state;
+          newState = (await psp.refund(needPid(), op.amount!, op.idempotency_key)).state;
           break;
         case 'charge_tip': {
-          const link = await deps.payments.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
+          const link = await psp.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
           ref = link.ref;
           await asService(deps.sql, async (tx) => {
             const [b] = await tx.query<BookingRow>('select client_id from public.bookings where id = $1', [op.booking_id]);

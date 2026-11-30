@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
-import { getPaymentProvider } from '@/lib/payments';
+import { getPaymentProviders } from '@/lib/payments';
 import { markPaymentSecured, type BookingRow } from '@/lib/services/bookings';
 
 /**
@@ -17,7 +17,8 @@ export async function POST(req: NextRequest) {
   if (!dataId || (body.type && body.type !== 'payment')) return NextResponse.json({ ignored: true });
   if (!verifySignature(req, dataId)) return NextResponse.json({ error: 'firma inválida' }, { status: 401 });
 
-  const provider = getPaymentProvider();
+  const provider = getPaymentProviders().mercadopago;
+  if (!provider) return NextResponse.json({ error: 'Mercado Pago no configurado' }, { status: 503 });
   const state = await provider.fetchState(dataId);
   await asService(getSql(), async (tx) => {
     const [pay] = await tx.query<{ id: string; booking_id: string; state: string }>(

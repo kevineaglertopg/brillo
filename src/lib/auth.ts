@@ -4,12 +4,15 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { asService } from './db/sql';
 import { getSql } from './db/postgres';
+import { DEMO_EMAILS } from './demo-users';
 
 export const DEV_COOKIE = 'brillo_dev_user';
 
 /**
- * AUTH_MODE=dev: one-click demo users (local development, or a public demo with
- * PUBLIC_DEMO=true). Otherwise Supabase Auth.
+ * Two ways to sign in, which can be enabled together:
+ * - demo logins (AUTH_MODE=dev): one-click demo users, for local development or a
+ *   public demo site that opts in with PUBLIC_DEMO=true;
+ * - real accounts with Supabase Auth (when NEXT_PUBLIC_SUPABASE_URL is set).
  */
 export function devAuth(): boolean {
   if (process.env.AUTH_MODE !== 'dev') return false;
@@ -19,8 +22,23 @@ export function devAuth(): boolean {
   return true;
 }
 
+export function supabaseAuth(): boolean {
+  return !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+}
+
 export const currentUserId = cache(async (): Promise<string | null> => {
-  if (devAuth()) return (await cookies()).get(DEV_COOKIE)?.value ?? null;
+  if (devAuth()) {
+    const demo = (await cookies()).get(DEV_COOKIE)?.value;
+    // The cookie is not signed: accept it only if it names one of the seeded demo accounts,
+    // so it can never be used to impersonate a real user.
+    if (demo && /^[0-9a-f-]{36}$/i.test(demo)) {
+      const [ok] = await asService(getSql(), (tx) =>
+        tx.query('select 1 from public.user_directory where id = $1::uuid and email = any($2::text[])', [demo, DEMO_EMAILS]),
+      );
+      if (ok) return demo;
+    }
+  }
+  if (!supabaseAuth()) return null;
   const { supabaseServer } = await import('./supabase/server');
   const { data } = await (await supabaseServer()).auth.getUser();
   return data.user?.id ?? null;

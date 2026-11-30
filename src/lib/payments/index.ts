@@ -21,6 +21,18 @@ export function getPaymentProvider(): PaymentProvider {
   return provider;
 }
 
+const registry: Record<string, PaymentProvider> = {};
+
+/** Every configured provider by name (existing payments are settled with the provider that created them). */
+export function getPaymentProviders(): Record<string, PaymentProvider> {
+  if (!registry.mock) registry.mock = new MockProvider({ lenient: true });
+  if (!registry.mercadopago && process.env.MP_ACCESS_TOKEN) {
+    const site = process.env.NEXT_PUBLIC_SITE_URL;
+    registry.mercadopago = new MercadoPagoProvider(process.env.MP_ACCESS_TOKEN, { siteUrl: site, notificationUrl: site ? `${site}/api/webhooks/mercadopago` : undefined });
+  }
+  return registry;
+}
+
 export function setPaymentProviderForTests(p: PaymentProvider) {
   provider = p;
 }

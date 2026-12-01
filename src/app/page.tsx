@@ -37,10 +37,10 @@ export default function Landing() {
             </div>
           </nav>
           <div className="mt-16 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-widest text-teal-300">Santiago · Airbnb y arriendos cortos</p>
-            <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-6xl">Limpiezas impecables entre cada huésped. Pagas solo cuando quedan bien.</h1>
+            <p className="text-sm font-semibold uppercase tracking-widest text-teal-300">Santiago · Airbnb, arriendos cortos y hogares</p>
+            <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-6xl">Limpiezas impecables para tu Airbnb o tu hogar. Pagas solo cuando quedan bien.</h1>
             <p className="mt-5 text-lg text-slate-300">
-              Limpiadores verificados, checklist por ambiente con fotos y pago retenido en garantía hasta que apruebas el trabajo. Para anfitriones y administradores de propiedades.
+              Limpiadores verificados, checklist por ambiente con fotos y pago retenido en garantía hasta que apruebas el trabajo. Para anfitriones, administradores de propiedades y también para tu hogar.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3 text-base">Reservar una limpieza</Link>
@@ -67,7 +67,7 @@ export default function Landing() {
       </section>
 
       <section className="border-y border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-3">
           <div>
             <h2 className="text-3xl font-bold tracking-tight">Para anfitriones</h2>
             <ul className="mt-5 space-y-3 text-slate-700">
@@ -75,6 +75,15 @@ export default function Landing() {
               <li>✓ Checklist por ambiente y fotos del antes y después en cada limpieza.</li>
               <li>✓ Códigos de acceso visibles solo para el limpiador asignado, solo cerca del servicio.</li>
               <li>✓ Varias propiedades, solicitudes directas a tus limpiadores favoritos y reservas recurrentes.</li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Para tu hogar</h2>
+            <ul className="mt-5 space-y-3 text-slate-700">
+              <li>✓ Limpieza regular o profunda de tu casa o departamento, cuando la necesites.</li>
+              <li>✓ Personas verificadas, con checklist por ambiente y fotos del resultado.</li>
+              <li>✓ Pagas solo cuando apruebas el trabajo; si algo no quedó bien, el pago sigue retenido.</li>
+              <li>✓ Precio fijo según el tamaño de tu hogar, sin cotizar.</li>
             </ul>
           </div>
           <div>

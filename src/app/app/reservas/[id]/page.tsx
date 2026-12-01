@@ -4,6 +4,7 @@ import { Badge, Flash, PAYMENT, StatusBadge, Stars, flashFrom } from '@/componen
 import { DEFAULT_SETTINGS, computeSettlement, formatCLP, type BookingStatus } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
 import { bookingDetail, pendingTransfer } from '@/lib/queries';
+import { cleaningLabel } from '@/core/types';
 import { transferDetails } from '@/lib/payments/transfer';
 import { loadSettings } from '@/lib/services/bookings';
 import { formatChile } from '@/lib/services/time';
@@ -208,7 +209,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         <aside className="space-y-5 lg:sticky lg:top-24">
           <section className="card space-y-2 text-sm">
             <h2 className="font-semibold">Detalle</h2>
-            <Row k="Tipo" v={b.cleaning_type === 'deep' ? 'Limpieza profunda' : 'Entre huéspedes'} />
+            <Row k="Tipo" v={`${cleaningLabel(b.cleaning_type, b.usage)}${b.usage === 'home' ? ' · Hogar' : ' · Arriendo corto'}`} />
             <Row k="Propiedad" v={`${b.kind} · ${b.beds}D/${b.baths}B · ${b.sqm} m² · ${b.comuna}`} />
             <Row k="Duración estimada" v={`${String(b.price.durationHours).replace('.', ',')} h`} />
             <Row k="Cliente" v={b.client_name} />

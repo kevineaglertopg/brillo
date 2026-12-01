@@ -56,4 +56,14 @@ describe('checklist', () => {
     expect(zones).toEqual(['Cocina', 'Baño 1', 'Baño 2', 'Dormitorio 1', 'Dormitorio 2', 'Dormitorio 3', 'Living', 'Extras']);
     expect(list.some((i) => i.label.includes('horno'))).toBe(true);
   });
+
+  it('uses a home checklist without guest turnover tasks or rental-only extras', () => {
+    const list = buildChecklist({ sqm: 80, beds: 2, baths: 1 }, 'turnover', ['restock', 'fridge'], 'home');
+    const labels = list.map((i) => i.label);
+    expect(labels).toContain('Hacer la cama y ordenar');
+    expect(labels).not.toContain('Cambiar y hacer la cama');
+    expect(labels).not.toContain('Reponer toallas y papel');
+    expect(labels).not.toContain('Reposición de amenities');
+    expect(labels).toContain('Limpieza de refrigerador');
+  });
 });

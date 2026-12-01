@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { EXTRAS, type ExtraKey, type PriceSnapshot } from '@/core/types';
+import { EXTRAS, RENTAL_ONLY_EXTRAS, type ExtraKey, type PriceSnapshot } from '@/core/types';
 import { formatCLP } from '@/core/pricing';
 
-interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string }
+interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' }
 interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; comunas: string[]; invited_by: string | null }
 
 export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty }: {
@@ -25,6 +25,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const prop = properties.find((p) => p.id === propertyId);
+  const home = prop?.usage === 'home';
+  useEffect(() => { if (home) setExtras((x) => x.filter((k) => !RENTAL_ONLY_EXTRAS.includes(k))); }, [home]);
   const [equipmentBy, setEquipmentBy] = useState(prop?.equipment_by ?? 'cleaner');
   useEffect(() => setEquipmentBy(prop?.equipment_by ?? 'cleaner'), [prop?.equipment_by]);
 
@@ -63,14 +65,14 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <label className="label">Fecha<input className="input" type="date" name="date" value={date} min={defaultDate} onChange={(e) => setDate(e.target.value)} required /></label>
             <label className="label">Hora de inicio<input className="input" type="time" name="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} required /></label>
-            <label className="label col-span-2 sm:col-span-1">Debe terminar antes de<input className="input" type="time" name="deadline" step={900} placeholder="Check-in del huésped" /></label>
+            <label className="label col-span-2 sm:col-span-1">Debe terminar antes de<input className="input" type="time" name="deadline" step={900} placeholder={home ? 'Opcional' : 'Check-in del huésped'} /></label>
           </div>
         </section>
 
         <section className="card space-y-4">
           <h2 className="font-semibold">Tipo de limpieza</h2>
           <div className="grid gap-2 sm:grid-cols-2">
-            {([['turnover', 'Entre huéspedes', 'Cocina, baños, camas, pisos y basura.'], ['deep', 'Profunda', 'Incluye horno, juntas, bajo camas. ~1,7× el tiempo.']] as const).map(([v, t, d]) => (
+            {([['turnover', home ? 'Limpieza regular' : 'Entre huéspedes', home ? 'Cocina, baños, dormitorios, living y pisos.' : 'Cocina, baños, camas, pisos y basura.'], ['deep', 'Profunda', 'Incluye horno, juntas, bajo camas. ~1,7× el tiempo.']] as const).map(([v, t, d]) => (
               <label key={v} className="flex cursor-pointer gap-3 rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="type" value={v} checked={type === v} onChange={() => setType(v)} />
                 <span><span className="block text-sm font-semibold">{t}</span><span className="text-xs text-slate-500">{d}</span></span>
@@ -80,7 +82,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
           <fieldset>
             <legend className="label mb-2">Extras</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {(Object.entries(EXTRAS) as [ExtraKey, { label: string; price: number }][]).map(([k, e]) => (
+              {(Object.entries(EXTRAS) as [ExtraKey, { label: string; price: number }][]).filter(([k]) => !(home && RENTAL_ONLY_EXTRAS.includes(k))).map(([k, e]) => (
                 <label key={k} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                   <input type="checkbox" name="extras" value={k} checked={extras.includes(k)} onChange={(ev) => setExtras((x) => (ev.target.checked ? [...x, k] : x.filter((y) => y !== k)))} />
                   <span className="flex-1">{e.label}</span>
@@ -96,7 +98,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             </select>
           </label>
           <label className="label">Instrucciones para esta limpieza
-            <textarea className="input min-h-20" name="notes" maxLength={2000} placeholder="Ej: el huésped deja la llave en la mesa; reponer 2 rollos de papel." />
+            <textarea className="input min-h-20" name="notes" maxLength={2000} placeholder={home ? 'Ej: hay un gato en casa; no mover los papeles del escritorio.' : 'Ej: el huésped deja la llave en la mesa; reponer 2 rollos de papel.'} />
           </label>
         </section>
 

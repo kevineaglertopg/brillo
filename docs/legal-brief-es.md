@@ -71,3 +71,9 @@ Además de la tarjeta (donde el PSP retiene los fondos), el anfitrión puede pag
 
 19. ¿Mantener fondos de clientes en la cuenta de la empresa bajo mandato de cobro es aceptable, o requiere una cuenta separada / un tercero (p. ej. Khipu, Fintoc, cuenta de custodia)?
 20. ¿Cómo se contabilizan estos fondos de terceros (pasivo) y qué respaldo documental se necesita?
+
+## 7. Limpieza de hogares (agregado)
+
+Además de propiedades de arriendo corto, Brillo ofrece limpiezas puntuales de viviendas particulares.
+
+21. Si una misma persona limpia el mismo hogar de forma regular (por ejemplo, semanal), ¿puede configurarse una relación de **trabajadora de casa particular (Ley 20.786)** con el hogar o con Brillo? ¿Cómo estructurar un plan recurrente para evitarlo, o cumplirlo si corresponde?

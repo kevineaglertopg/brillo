@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Badge, Empty, Flash, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
+import { cleaningLabel } from '@/core/types';
 import { requireMe } from '@/lib/auth';
 import { openJobs } from '@/lib/queries';
 import { formatChile } from '@/lib/services/time';
@@ -25,7 +26,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
             <article key={j.id} className="card flex flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold">{j.comuna}</h2>
+                  <h2 className="font-semibold">{j.comuna} {j.usage === 'home' ? <Badge className="ml-1 bg-violet-100 text-violet-800">Hogar</Badge> : <Badge className="ml-1 bg-sky-100 text-sky-800">Airbnb</Badge>}</h2>
                   <p className="text-xs text-slate-500">{formatChile(j.starts_at)}</p>
                 </div>
                 <div className="text-right">
@@ -34,7 +35,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
                 </div>
               </div>
               <p className="text-sm text-slate-600">
-                {j.cleaning_type === 'deep' ? 'Limpieza profunda' : 'Entre huéspedes'} · {j.beds}D/{j.baths}B · {j.sqm} m² · ~{String(j.duration).replace('.', ',')} h
+                {cleaningLabel(j.cleaning_type as 'turnover' | 'deep', j.usage)} · {j.beds}D/{j.baths}B · {j.sqm} m² · ~{String(j.duration).replace('.', ',')} h
                 {j.extras?.length > 0 && ` · ${j.extras.length} extra(s)`}
               </p>
               <p className="text-xs text-slate-500">La dirección exacta se muestra al aceptar.</p>

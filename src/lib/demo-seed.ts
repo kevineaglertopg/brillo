@@ -40,9 +40,9 @@ export async function seedDemo(sql: Sql) {
   await q(`update public.cleaner_profiles set verification_status = 'in_review', id_verified = true, comunas = $2 where user_id = $1`, [diego, ['Santiago', 'Ñuñoa']]);
   await q(`update public.profile_private set phone = '+56 9 5555 0001', rut = '12345678-5' where user_id = $1`, [marta]);
 
-  const prop = async (owner: string, name: string, comuna: string, sqm: number, beds: number, baths: number, address: string, instructions: string, notes = '', equipment = 'cleaner') => {
-    const [p] = await q(`insert into public.properties (owner_id, name, comuna, sqm, beds, baths, notes, equipment_by) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
-      [owner, name, comuna, sqm, beds, baths, notes, equipment]);
+  const prop = async (owner: string, name: string, comuna: string, sqm: number, beds: number, baths: number, address: string, instructions: string, notes = '', equipment = 'cleaner', usage = 'short_rental') => {
+    const [p] = await q(`insert into public.properties (owner_id, name, comuna, sqm, beds, baths, notes, equipment_by, usage, kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
+      [owner, name, comuna, sqm, beds, baths, notes, equipment, usage, usage === 'home' ? 'Casa' : 'Departamento']);
     await q('insert into public.property_access (property_id, address, instructions) values ($1,$2,$3)', [p.id, address, instructions]);
     return p.id as string;
   };
@@ -52,6 +52,7 @@ export async function seedDemo(sql: Sql) {
   const p4 = await prop(rodrigo, 'Andes 101 · Las Condes', 'Las Condes', 72, 2, 2, 'Apoquindo 4500, depto 101', 'Retirar llave en conserjería con carnet.');
   const p5 = await prop(rodrigo, 'Vitacura Suite', 'Vitacura', 90, 3, 2, 'Nueva Costanera 3900, depto 72', 'Portería. Avisar al llegar.', 'Terraza con muebles de madera.', 'client');
 
+  const home = await prop(sofia, 'Mi casa · La Reina', 'La Reina', 120, 3, 2, 'Pasaje Los Aromos 1234', 'Timbre en el portón; hay un gato en casa.', 'No usar cloro en el parquet.', 'client', 'home');
   const chileDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(d);
   const dayOffset = (n: number) => chileDate(new Date(Date.now() + n * 864e5));
   const svg = (label: string, hue: number) =>
@@ -122,6 +123,7 @@ export async function seedDemo(sql: Sql) {
   await book({ client: rodrigo, prop: p5, day: 5, stage: 'paid', type: 'deep', extras: ['balcony'] });
   await book({ client: sofia, prop: p1, day: 2, time: '10:00', cleaner: camila, stage: 'paid', direct: true });
   await book({ client: sofia, prop: p1, day: 6, stage: 'created' });
+  await book({ client: sofia, prop: home, day: 4, time: '09:30', stage: 'paid', extras: ['fridge'] });
 
   await q(`insert into public.booking_messages (booking_id, author_id, body)
            select id, client_id, 'Hola, el huésped sale a las 11:00. ¡Gracias!' from public.bookings where status = 'accepted' limit 1`);

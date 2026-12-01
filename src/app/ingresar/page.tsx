@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <fieldset className="grid grid-cols-2 gap-2">
                 <legend className="label mb-1">Quiero…</legend>
                 {[
-                  ['client', 'Contratar limpiezas', 'Anfitrión o administrador'],
+                  ['client', 'Contratar limpiezas', 'Para mi Airbnb o mi hogar'],
                   ['cleaner', 'Trabajar limpiando', 'Limpiador(a) independiente'],
                 ].map(([v, t, d]) => (
                   <label key={v} className="flex cursor-pointer flex-col rounded-xl border-2 border-slate-200 bg-white p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">

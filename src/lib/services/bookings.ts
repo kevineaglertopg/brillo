@@ -143,7 +143,7 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
       [p.id, userId, status === 'requested' ? input.cleanerId : null, input.mode, input.recurrence, input.type, input.extras, equipmentBy,
         p.comuna, startsAt.toISOString(), deadlineAt?.toISOString() ?? null, input.notes, status, JSON.stringify(price), price.total, price.cleanerPay],
     );
-    const tasks = buildChecklist(spec, input.type, input.extras);
+    const tasks = buildChecklist(spec, input.type, input.extras, p.usage);
     for (const [i, t] of tasks.entries())
       await tx.query('insert into public.booking_tasks (booking_id, position, zone, label) values ($1,$2,$3,$4)', [b.id, i, t.zone, t.label]);
     await tx.query('insert into public.booking_events (booking_id, actor_id, text) values ($1,$2,$3)', [b.id, userId, 'Reserva creada; esperando garantía de pago']);

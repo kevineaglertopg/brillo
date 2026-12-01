@@ -20,6 +20,17 @@ export const EXTRAS = {
 } as const;
 export type ExtraKey = keyof typeof EXTRAS;
 
+/** short_rental: Airbnb / arriendo corto (turnover between guests). home: a household's own home. */
+export type PropertyUsage = 'short_rental' | 'home';
+
+/** Extras that only make sense for short-term rentals */
+export const RENTAL_ONLY_EXTRAS: ExtraKey[] = ['restock'];
+
+export function cleaningLabel(type: CleaningType, usage: PropertyUsage = 'short_rental'): string {
+  if (type === 'deep') return 'Limpieza profunda';
+  return usage === 'home' ? 'Limpieza regular' : 'Entre huéspedes';
+}
+
 export interface PropertySpec {
   sqm: number;
   beds: number;

@@ -22,11 +22,12 @@ export interface BookingListItem {
   client_name: string | null;
   review_deadline: string | null;
   mode: string;
+  usage: 'short_rental' | 'home';
 }
 
 const LIST_SELECT = `
   select b.id, b.code, b.status, b.payment_state, b.starts_at, b.cleaning_type, b.comuna, b.total, b.cleaner_pay, b.bonus,
-         b.review_deadline, b.mode, p.name property_name, k.full_name cleaner_name, c.full_name client_name
+         b.review_deadline, b.mode, p.usage, p.name property_name, k.full_name cleaner_name, c.full_name client_name
     from public.bookings b
     join public.properties p on p.id = b.property_id
     left join public.profiles k on k.id = b.cleaner_id
@@ -41,7 +42,7 @@ export function openJobs(uid: string) {
   return userQuery<BookingListItem & { sqm: number; beds: number; baths: number; extras: string[]; duration: number }>(
     uid,
     `select b.id, b.code, b.status, b.payment_state, b.starts_at, b.cleaning_type, b.comuna, b.total, b.cleaner_pay, b.bonus, b.review_deadline, b.mode,
-            p.name property_name, null cleaner_name, c.full_name client_name, p.sqm, p.beds, p.baths, b.extras,
+            p.usage, p.name property_name, null cleaner_name, c.full_name client_name, p.sqm, p.beds, p.baths, b.extras,
             (b.price->>'durationHours')::float duration
        from public.bookings b join public.properties p on p.id = b.property_id left join public.profiles c on c.id = b.client_id
       where b.status = 'open' and b.starts_at > now() - interval '12 hours'
@@ -54,7 +55,7 @@ export function myRequests(uid: string) {
 }
 
 export function myProperties(uid: string) {
-  return userQuery<{ id: string; name: string; comuna: string; kind: string; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
+  return userQuery<{ id: string; name: string; comuna: string; kind: string; usage: 'short_rental' | 'home'; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
     uid,
     `select p.*, a.address, a.instructions, (select count(*)::int from public.bookings b where b.property_id = p.id) bookings
        from public.properties p left join public.property_access a on a.property_id = p.id
@@ -67,7 +68,7 @@ export async function bookingDetail(uid: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   return asUser(getSql(), uid, async (tx) => {
     const [b] = await tx.query<Record<string, any>>(
-      `select b.*, p.name property_name, p.kind, p.sqm, p.beds, p.baths, p.notes property_notes, p.owner_id,
+      `select b.*, p.name property_name, p.kind, p.usage, p.sqm, p.beds, p.baths, p.notes property_notes, p.owner_id,
               k.full_name cleaner_name, c.full_name client_name,
               cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs
          from public.bookings b join public.properties p on p.id = b.property_id

@@ -343,7 +343,6 @@ export function transition(
       if (note.length < 10) throw new DomainError('Explica la decisión a ambas partes (mínimo 10 caracteres)', 'invalid_input');
       close(action.refundPct, 'decisión de Soporte', action.refundPct >= 100 ? 'refunded' : 'completed');
       next.dispute!.resolution = { how: 'support', refundPct: action.refundPct, note, at: now.toISOString() };
-      if (action.refundPct >= 100 && b.cleanerId) fx.penalize = b.cleanerId;
       fx.events.push(`Soporte resolvió: reembolso del ${action.refundPct}%`);
       fx.notify.push({ to: 'client', text: `Soporte resolvió tu caso: reembolso del ${action.refundPct}%. ${note}` });
       fx.notify.push({ to: 'cleaner', text: `Soporte resolvió el caso: reembolso del ${action.refundPct}% al cliente. ${note}` });
@@ -354,7 +353,7 @@ export function transition(
       // e.g. no-show: keep the client's money held and find another cleaner with a bonus
       requireStatus(b, 'disputed', 'accepted');
       forbid(isStaff(actor), 'Solo Soporte puede reasignar');
-      if (b.cleanerId) fx.penalize = b.cleanerId;
+      if (b.cleanerId) fx.incident = { cleanerId: b.cleanerId, kind: 'no_show' };
       next.cleanerId = null;
       next.status = 'open';
       next.mode = 'market';
@@ -376,7 +375,7 @@ export function transition(
         next.status = 'open';
         next.mode = 'market';
         if (hoursLeft < s.freeCancelHours) {
-          fx.penalize = actor.id;
+          fx.incident = { cleanerId: actor.id, kind: 'late_cancel' };
           next.bonus = Math.max(b.bonus, Math.round(b.price.cleanerPay * s.lateCleanerCancelBonusPct));
         }
         fx.events.push(`El limpiador canceló${hoursLeft < s.freeCancelHours ? ' con poca anticipación' : ''}; buscando reemplazo`);

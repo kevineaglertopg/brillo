@@ -101,3 +101,20 @@ export async function flashFrom(searchParams: SP) {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   return { ok: one(sp.ok), error: one(sp.error) };
 }
+
+const USAGE_BADGE: Record<string, [string, string]> = {
+  short_rental: ['Airbnb', 'bg-sky-100 text-sky-800'],
+  home: ['Hogar', 'bg-violet-100 text-violet-800'],
+  office: ['Oficina', 'bg-emerald-100 text-emerald-800'],
+};
+export function UsageBadge({ usage }: { usage: string }) {
+  const [label, cls] = USAGE_BADGE[usage] ?? USAGE_BADGE.short_rental;
+  return <Badge className={`ml-1 ${cls}`}>{label}</Badge>;
+}
+
+/** Share of accepted jobs the cleaner completed (late cancellations and no-shows count against it). */
+export function Reliability({ pct }: { pct: number | null | undefined }) {
+  if (pct == null) return <span className="text-xs text-slate-500">Nuevo</span>;
+  const cls = pct >= 95 ? 'text-green-700' : pct >= 85 ? 'text-amber-700' : 'text-red-700';
+  return <span className={`text-xs font-semibold ${cls}`}>{pct}% cumplimiento</span>;
+}

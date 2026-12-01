@@ -66,4 +66,14 @@ describe('checklist', () => {
     expect(labels).not.toContain('Reposición de amenities');
     expect(labels).toContain('Limpieza de refrigerador');
   });
+
+  it('uses an office checklist with meeting rooms and no home or rental extras', () => {
+    const list = buildChecklist({ sqm: 150, beds: 2, baths: 2 }, 'turnover', ['sheets', 'restock', 'dishes'], 'office');
+    const zones = [...new Set(list.map((i) => i.zone))];
+    expect(zones).toEqual(['Puestos de trabajo', 'Sala 1', 'Sala 2', 'Cocina / comedor', 'Baño 1', 'Baño 2', 'Áreas comunes', 'Extras']);
+    const labels = list.map((i) => i.label);
+    expect(labels).toContain('Lavado de platos');
+    expect(labels).not.toContain('Cambio de ropa de cama');
+    expect(labels).not.toContain('Reposición de amenities');
+  });
 });

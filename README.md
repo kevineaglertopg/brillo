@@ -20,7 +20,7 @@ npm run dev        # en otra terminal → http://localhost:3000
 ## Pruebas
 
 ```bash
-npm test           # 46 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio
+npm test           # 59 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio, adaptador de Mercado Pago
 npm run typecheck
 npm run build
 ```
@@ -29,7 +29,7 @@ npm run build
 
 1. **Supabase**: crea el proyecto, aplica `supabase/migrations/*` (`supabase db push`), activa Auth por correo.
 2. **Mercado Pago**: credenciales de producción, `PAYMENT_PROVIDER=mercadopago`, webhook a `/api/webhooks/mercadopago` con secreto.
-3. **Vercel**: variables de `.env.example`. El cron (`vercel.json`) llama `/api/cron/tick` cada 5 min con `CRON_SECRET`. En el plan Hobby de Vercel los cron son diarios: usa `pg_cron` + `pg_net` en Supabase o un cron externo para llamar al endpoint.
+3. **Vercel**: variables de `.env.example`. Las tareas automáticas corren cada 5 min desde Supabase (`pg_cron`); ver [`docs/operations.md`](docs/operations.md).
 4. Revisión legal y tributaria antes de lanzar: ver [`docs/legal-brief-es.md`](docs/legal-brief-es.md).
 
 ## Arquitectura

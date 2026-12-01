@@ -20,14 +20,31 @@ export const EXTRAS = {
 } as const;
 export type ExtraKey = keyof typeof EXTRAS;
 
-/** short_rental: Airbnb / arriendo corto (turnover between guests). home: a household's own home. */
-export type PropertyUsage = 'short_rental' | 'home';
+/** short_rental: Airbnb / arriendo corto. home: a household's own home. office: offices and small commercial spaces. */
+export type PropertyUsage = 'short_rental' | 'home' | 'office';
 
-/** Extras that only make sense for short-term rentals */
+export const USAGE_LABEL: Record<PropertyUsage, string> = { short_rental: 'Airbnb', home: 'Hogar', office: 'Oficina' };
+
+/** Which extras make sense for each kind of property */
+const EXTRA_USAGES: Record<ExtraKey, PropertyUsage[]> = {
+  laundry: ['short_rental', 'home'],
+  sheets: ['short_rental', 'home'],
+  restock: ['short_rental'],
+  dishes: ['short_rental', 'home', 'office'],
+  fridge: ['short_rental', 'home', 'office'],
+  balcony: ['short_rental', 'home', 'office'],
+};
+
+export function extrasFor(usage: PropertyUsage): ExtraKey[] {
+  return (Object.keys(EXTRA_USAGES) as ExtraKey[]).filter((k) => EXTRA_USAGES[k].includes(usage));
+}
+
+/** @deprecated use extrasFor(usage) */
 export const RENTAL_ONLY_EXTRAS: ExtraKey[] = ['restock'];
 
 export function cleaningLabel(type: CleaningType, usage: PropertyUsage = 'short_rental'): string {
   if (type === 'deep') return 'Limpieza profunda';
+  if (usage === 'office') return 'Limpieza de oficina';
   return usage === 'home' ? 'Limpieza regular' : 'Entre huéspedes';
 }
 
@@ -170,6 +187,6 @@ export interface Effects {
   payments: PaymentOp[];
   notify: Notification[];
   events: string[];
-  /** cleaner who should receive a reliability penalty */
-  penalize?: string;
+  /** a commitment the cleaner did not keep: lowers their reliability index (no fines, no automatic suspension) */
+  incident?: { cleanerId: string; kind: 'late_cancel' | 'no_show' };
 }

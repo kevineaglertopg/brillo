@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   DomainError,
   EXTRAS,
+  extrasFor,
   SYSTEM,
   buildChecklist,
   dueSystemAction,
@@ -133,6 +134,8 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
 
     const settings = await loadSettings(tx);
     const equipmentBy = input.equipmentBy ?? p.equipment_by;
+    // extras that do not apply to this kind of property are dropped (and not charged)
+    input.extras = input.extras.filter((k) => extrasFor(p.usage).includes(k));
     const spec = { sqm: p.sqm, beds: p.beds, baths: p.baths };
     const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now }, settings);
 
@@ -369,7 +372,8 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
 
   await tx.query(`select public.apply_booking_transition($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
     row.id, row.version, actor.id === 'system' ? null : actor.id, JSON.stringify(patch), JSON.stringify(effects.ledger),
-    JSON.stringify(ops), JSON.stringify(effects.events), JSON.stringify(notes), effects.penalize ?? null,
+    JSON.stringify(ops), JSON.stringify(effects.events), JSON.stringify(notes),
+    effects.incident ? JSON.stringify({ cleaner_id: effects.incident.cleanerId, kind: effects.incident.kind }) : null,
   ]);
 }
 
@@ -634,5 +638,22 @@ export async function markRefundsDone(deps: Deps, staffId: string, opIds: string
     }
     await audit(tx, staffId, 'Reembolsos por transferencia', `${rows.length} · ref ${transferRef}`);
     return rows.length;
+  });
+}
+
+/** Support marks a cleaner's incident as justified (force majeure): it stops counting against their reliability. */
+export async function excuseIncident(deps: Deps, staffId: string, incidentId: number, note: string) {
+  return asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, staffId);
+    if (actor.role !== 'support' && actor.role !== 'admin') throw new DomainError('Solo Soporte puede justificar incidencias', 'forbidden');
+    const text = note.trim();
+    if (text.length < 3) throw new DomainError('Indica el motivo (por ejemplo: certificado médico)', 'invalid_input');
+    const [row] = await tx.query<{ cleaner_id: string }>(
+      'update public.cleaner_incidents set excused = true, note = $2 where id = $1 and not excused returning cleaner_id',
+      [incidentId, text.slice(0, 500)],
+    );
+    if (!row) throw new DomainError('Incidencia no encontrada o ya justificada', 'invalid_state');
+    await tx.query('insert into public.notifications (user_id, text) values ($1, $2)', [row.cleaner_id, `Soporte justificó tu cancelación (${text.slice(0, 120)}). No afecta tu índice de cumplimiento.`]);
+    await audit(tx, staffId, 'Incidencia justificada', `${incidentId}: ${text}`);
   });
 }

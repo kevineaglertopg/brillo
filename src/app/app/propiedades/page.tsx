@@ -24,7 +24,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate font-semibold">{p.name}</h2>
-                  <p className="text-xs text-slate-500">{p.usage === 'home' ? 'Hogar' : 'Arriendo corto'} · {p.kind} · {p.comuna} · {p.beds}D/{p.baths}B · {p.sqm} m²</p>
+                  <p className="text-xs text-slate-500">{p.usage === 'home' ? 'Hogar' : p.usage === 'office' ? 'Oficina' : 'Arriendo corto'} · {p.kind} · {p.comuna} · {p.beds}D/{p.baths}B · {p.sqm} m²</p>
                 </div>
               </div>
               <p className="truncate text-sm text-slate-600">📍 {p.address ?? 'Sin dirección'}</p>
@@ -44,9 +44,9 @@ export default async function Properties({ searchParams }: { searchParams: Promi
         <form action={savePropertyAction} className="card space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
           <h2 className="font-semibold">{editing ? 'Editar propiedad' : 'Agregar propiedad'}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
-          <fieldset className="grid grid-cols-2 gap-2">
+          <fieldset className="grid grid-cols-3 gap-2">
             <legend className="label mb-1">Uso</legend>
-            {([['short_rental', 'Arriendo corto', 'Airbnb, Booking…'], ['home', 'Vivienda particular', 'Mi casa o depto']] as const).map(([v, t, d]) => (
+            {([['short_rental', 'Arriendo corto', 'Airbnb, Booking…'], ['home', 'Vivienda', 'Mi casa o depto'], ['office', 'Oficina', 'Oficina o local']] as const).map(([v, t, d]) => (
               <label key={v} className="flex cursor-pointer flex-col rounded-xl border-2 border-slate-200 p-2 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="usage" value={v} defaultChecked={(editing?.usage ?? 'short_rental') === v} className="sr-only" />
                 <span className="text-sm font-semibold">{t}</span>
@@ -65,7 +65,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
           </div>
           <div className="grid grid-cols-3 gap-3">
             <label className="label">m²<input name="sqm" type="number" min={10} max={2000} className="input" required defaultValue={editing?.sqm ?? 50} /></label>
-            <label className="label">Dormitorios<input name="beds" type="number" min={0} max={20} className="input" required defaultValue={editing?.beds ?? 1} /></label>
+            <label className="label">Dormitorios / salas<input name="beds" type="number" min={0} max={20} className="input" required defaultValue={editing?.beds ?? 1} /></label>
             <label className="label">Baños<input name="baths" type="number" min={0} max={20} className="input" required defaultValue={editing?.baths ?? 1} /></label>
           </div>
           <label className="label">Dirección exacta<input name="address" className="input" required maxLength={300} defaultValue={editing?.address ?? ''} placeholder="Calle, número, depto" /></label>

@@ -18,7 +18,7 @@ const Property = z.object({
   instructions: z.string().trim().max(2000).default(''),
   notes: z.string().trim().max(2000).default(''),
   equipmentBy: z.enum(['client', 'cleaner']),
-  usage: z.enum(['short_rental', 'home']).default('short_rental'),
+  usage: z.enum(['short_rental', 'home', 'office']).default('short_rental'),
 });
 
 /** Properties are written with the user's identity: RLS guarantees ownership. */

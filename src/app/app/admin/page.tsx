@@ -119,7 +119,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <tr><th className="py-2">Nombre</th><th>Estado</th><th>Verificación</th><th>Trabajos</th><th>Faltas</th><th /></tr>
+              <tr><th className="py-2">Nombre</th><th>Estado</th><th>Verificación</th><th>Trabajos</th><th>Incidencias</th><th /></tr>
             </thead>
             <tbody>
               {o.cleaners.map((c) => (
@@ -135,7 +135,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                       {([['id_verified', 'Cédula'], ['selfie_verified', 'Selfie'], ['background_checked', 'Antecedentes'], ['payout_ready', 'Cuenta/RUT']] as const).map(([k, l]) => (
                         <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={c[k]} />{l}</label>
                       ))}
-                      <span className="text-slate-500">· {c.jobs_completed} trabajos · {c.penalties} faltas · {Number(c.rating_avg).toFixed(1)}★</span>
+                      <span className="text-slate-500">· {c.jobs_completed} trabajos · {c.reliability_pct == null ? 'sin historial' : `${c.reliability_pct}% cumplimiento`} · {c.incidents} incidencias · {Number(c.rating_avg).toFixed(1)}★</span>
                       <select name="decision" className="input w-auto py-1 text-xs" defaultValue="">
                         <option value="">Guardar checks</option>
                         <option value="verify">Aprobar</option>

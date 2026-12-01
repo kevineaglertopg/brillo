@@ -52,6 +52,7 @@ export async function seedDemo(sql: Sql) {
   const p4 = await prop(rodrigo, 'Andes 101 · Las Condes', 'Las Condes', 72, 2, 2, 'Apoquindo 4500, depto 101', 'Retirar llave en conserjería con carnet.');
   const p5 = await prop(rodrigo, 'Vitacura Suite', 'Vitacura', 90, 3, 2, 'Nueva Costanera 3900, depto 72', 'Portería. Avisar al llegar.', 'Terraza con muebles de madera.', 'client');
 
+  const office = await prop(rodrigo, 'Oficina Andes Stays · Las Condes', 'Las Condes', 140, 2, 2, 'El Golf 99, oficina 1201', 'Recepción del edificio; tarjeta de acceso en conserjería.', 'Entrar después de las 19:00. No mover documentos.', 'cleaner', 'office');
   const home = await prop(sofia, 'Mi casa · La Reina', 'La Reina', 120, 3, 2, 'Pasaje Los Aromos 1234', 'Timbre en el portón; hay un gato en casa.', 'No usar cloro en el parquet.', 'client', 'home');
   const chileDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(d);
   const dayOffset = (n: number) => chileDate(new Date(Date.now() + n * 864e5));
@@ -124,6 +125,11 @@ export async function seedDemo(sql: Sql) {
   await book({ client: sofia, prop: p1, day: 2, time: '10:00', cleaner: camila, stage: 'paid', direct: true });
   await book({ client: sofia, prop: p1, day: 6, stage: 'created' });
   await book({ client: sofia, prop: home, day: 4, time: '09:30', stage: 'paid', extras: ['fridge'] });
+  await book({ client: rodrigo, prop: office, day: 2, time: '19:30', stage: 'paid', extras: ['dishes'] });
+  // a late cancellation by Camila, to show the reliability index and the support view
+  const late = await book({ client: rodrigo, prop: p4, day: 2, time: '11:00', cleaner: camila, stage: 'accepted' });
+  clock = chileToUtc(dayOffset(2), '11:00').getTime() - 12 * 3600e3;
+  await performAction(deps, camila, late, { type: 'cancel' });
 
   await q(`insert into public.booking_messages (booking_id, author_id, body)
            select id, client_id, 'Hola, el huésped sale a las 11:00. ¡Gracias!' from public.bookings where status = 'accepted' limit 1`);

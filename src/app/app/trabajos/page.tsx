@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge, Empty, Flash, flashFrom } from '@/components/ui';
+import { Badge, Empty, Flash, UsageBadge, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { cleaningLabel } from '@/core/types';
 import { requireMe } from '@/lib/auth';
@@ -26,7 +26,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
             <article key={j.id} className="card flex flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold">{j.comuna} {j.usage === 'home' ? <Badge className="ml-1 bg-violet-100 text-violet-800">Hogar</Badge> : <Badge className="ml-1 bg-sky-100 text-sky-800">Airbnb</Badge>}</h2>
+                  <h2 className="font-semibold">{j.comuna} <UsageBadge usage={j.usage} /></h2>
                   <p className="text-xs text-slate-500">{formatChile(j.starts_at)}</p>
                 </div>
                 <div className="text-right">

@@ -14,7 +14,7 @@ export function BookingList({ items, perspective }: { items: BookingListItem[]; 
             <div className="min-w-0 sm:flex-1">
               <div className="truncate font-semibold">{b.property_name}</div>
               <div className="text-xs text-slate-500">
-                {b.code} · {formatChile(b.starts_at)} · {b.usage === 'home' ? 'Hogar · ' : ''}{cleaningLabel(b.cleaning_type as 'turnover' | 'deep', b.usage)} · {b.comuna}
+                {b.code} · {formatChile(b.starts_at)} · {b.usage === 'home' ? 'Hogar · ' : b.usage === 'office' ? 'Oficina · ' : ''}{cleaningLabel(b.cleaning_type as 'turnover' | 'deep', b.usage)} · {b.comuna}
               </div>
             </div>
             <div className="text-right font-semibold tabular-nums sm:order-last sm:w-24">

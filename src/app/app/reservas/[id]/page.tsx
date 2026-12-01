@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Flash, PAYMENT, StatusBadge, Stars, flashFrom } from '@/components/ui';
+import { Badge, Flash, PAYMENT, Reliability, StatusBadge, Stars, flashFrom } from '@/components/ui';
 import { DEFAULT_SETTINGS, computeSettlement, formatCLP, type BookingStatus } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
 import { bookingDetail, pendingTransfer } from '@/lib/queries';
@@ -209,11 +209,11 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         <aside className="space-y-5 lg:sticky lg:top-24">
           <section className="card space-y-2 text-sm">
             <h2 className="font-semibold">Detalle</h2>
-            <Row k="Tipo" v={`${cleaningLabel(b.cleaning_type, b.usage)}${b.usage === 'home' ? ' · Hogar' : ' · Arriendo corto'}`} />
+            <Row k="Tipo" v={`${cleaningLabel(b.cleaning_type, b.usage)}${b.usage === 'home' ? ' · Hogar' : b.usage === 'office' ? ' · Oficina' : ' · Arriendo corto'}`} />
             <Row k="Propiedad" v={`${b.kind} · ${b.beds}D/${b.baths}B · ${b.sqm} m² · ${b.comuna}`} />
             <Row k="Duración estimada" v={`${String(b.price.durationHours).replace('.', ',')} h`} />
             <Row k="Cliente" v={b.client_name} />
-            <Row k="Limpiador" v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />}</span> : b.mode === 'market' ? 'Buscando…' : '—'} />
+            <Row k="Limpiador" v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} /></span> : b.mode === 'market' ? 'Buscando…' : '—'} />
             {b.extras?.length > 0 && <Row k="Extras" v={b.extras.length} />}
           </section>
 
@@ -405,7 +405,7 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
             <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary">Hacer check-in</button></form>
             <form action={bookingAction}><Hidden id={b.id} type="cancel" /><button className="btn-danger">No puedo ir</button></form>
           </div>
-          {hoursLeft < freeCancelHours && <p className="mt-2 text-xs text-slate-500">Cancelar con menos de {freeCancelHours} h afecta tu reputación.</p>}
+          {<p className="mt-2 text-xs text-slate-500">Cancelar con más de {freeCancelHours} h de anticipación no tiene consecuencias. Con menos, el trabajo se republica con bono de urgencia y baja tu índice de cumplimiento (visible para los clientes). Si es por fuerza mayor, escribe a Soporte para justificarlo.</p>}
         </Panel>,
       );
     if (isCleaner && b.status === 'in_progress') {

@@ -67,7 +67,7 @@ export default async function Dashboard() {
         )}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Calificación" value={<span className="flex items-center gap-2">{Number(profile?.rating_avg ?? 0).toFixed(1)} <Stars value={Number(profile?.rating_avg ?? 0)} /></span>} hint={`${profile?.rating_count ?? 0} reseñas`} />
-          <Stat label="Trabajos completados" value={profile?.jobs_completed ?? 0} />
+          <Stat label="Cumplimiento" value={profile?.reliability_pct == null ? 'Nuevo' : `${profile.reliability_pct}%`} hint={`${profile?.jobs_completed ?? 0} trabajos completados`} />
           <Stat label="Ganado" value={formatCLP(earned)} />
           <Stat label="Disponibles cerca" value={jobs.length} />
         </div>

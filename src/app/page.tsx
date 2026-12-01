@@ -37,10 +37,10 @@ export default function Landing() {
             </div>
           </nav>
           <div className="mt-16 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-widest text-teal-300">Santiago · Airbnb, arriendos cortos y hogares</p>
+            <p className="text-sm font-semibold uppercase tracking-widest text-teal-300">Santiago · Airbnb, hogares y oficinas</p>
             <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] sm:text-6xl">Limpiezas impecables para tu Airbnb o tu hogar. Pagas solo cuando quedan bien.</h1>
             <p className="mt-5 text-lg text-slate-300">
-              Limpiadores verificados, checklist por ambiente con fotos y pago retenido en garantía hasta que apruebas el trabajo. Para anfitriones, administradores de propiedades y también para tu hogar.
+              Limpiadores verificados, checklist por ambiente con fotos y pago retenido en garantía hasta que apruebas el trabajo. Para anfitriones, administradores de propiedades, hogares y oficinas.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3 text-base">Reservar una limpieza</Link>
@@ -78,9 +78,9 @@ export default function Landing() {
             </ul>
           </div>
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">Para tu hogar</h2>
+            <h2 className="text-3xl font-bold tracking-tight">Para tu hogar u oficina</h2>
             <ul className="mt-5 space-y-3 text-slate-700">
-              <li>✓ Limpieza regular o profunda de tu casa o departamento, cuando la necesites.</li>
+              <li>✓ Limpieza regular o profunda de tu casa, departamento u oficina, cuando la necesites (también de tarde o fin de semana).</li>
               <li>✓ Personas verificadas, con checklist por ambiente y fotos del resultado.</li>
               <li>✓ Pagas solo cuando apruebas el trabajo; si algo no quedó bien, el pago sigue retenido.</li>
               <li>✓ Precio fijo según el tamaño de tu hogar, sin cotizar.</li>
@@ -93,6 +93,7 @@ export default function Landing() {
               <li>✓ El pago del cliente está asegurado antes de que salgas de tu casa.</li>
               <li>✓ Si el cliente no responde en {S.reviewHours} h, tu pago se libera automáticamente.</li>
               <li>✓ Compensación si el cliente cancela a última hora.</li>
+              <li>✓ Tú eliges qué trabajos tomar y puedes cancelar sin costo con 24 h de anticipación. Sin multas.</li>
             </ul>
           </div>
         </div>

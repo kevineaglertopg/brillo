@@ -155,7 +155,7 @@ describe('disputes', () => {
     expectErr(() => transition(b, { type: 'accept_proposal' }, client, at(77)), 'forbidden');
   });
 
-  it('a 100% refund voids the authorization and penalizes the cleaner when support decides', () => {
+  it('a 100% refund voids the authorization; quality issues are left to ratings, not incidents', () => {
     const { b, fx } = run(booking(), [
       ...toSubmitted,
       dispute,
@@ -165,7 +165,7 @@ describe('disputes', () => {
     expect(b.status).toBe('refunded');
     expect(b.payment).toBe('voided');
     expect(fx.at(-1)!.payments).toEqual([{ kind: 'void' }]);
-    expect(fx.at(-1)!.penalize).toBe('k1');
+    expect(fx.at(-1)!.incident).toBeUndefined();
   });
 
   it('negotiation is frozen once escalated, and only staff resolve', () => {
@@ -185,6 +185,7 @@ describe('disputes', () => {
     const { b } = run(booking(), [...toSubmitted, dispute, [{ type: 'reassign', note: 'No se presentó' }, support, 77]]);
     expect(b).toMatchObject({ status: 'open', cleanerId: null, dispute: null });
     expect(b.bonus).toBe(Math.round(b.price.cleanerPay * 0.15));
+    expect(run(booking(), [...toSubmitted, dispute, [{ type: 'reassign', note: 'No se presentó' }, support, 77]]).fx.at(-1)!.incident).toEqual({ cleanerId: 'k1', kind: 'no_show' });
     const done = run(b, [
       [{ type: 'accept' }, cleaner2, 78],
       [{ type: 'check_in' }, cleaner2, 79],
@@ -219,8 +220,14 @@ describe('cancellations', () => {
     const r = transition(b, { type: 'cancel' }, cleaner, at(60));
     expect(r.next).toMatchObject({ status: 'open', cleanerId: null });
     expect(r.next.bonus).toBeGreaterThan(0);
-    expect(r.effects.penalize).toBe('k1');
+    expect(r.effects.incident).toEqual({ cleanerId: 'k1', kind: 'late_cancel' });
     expect(r.effects.payments).toEqual([]);
+  });
+
+  it('early cleaner cancellations are free and leave no incident', () => {
+    const r = transition(booking({ status: 'accepted', cleanerId: 'k1' }), { type: 'cancel' }, cleaner, at(1));
+    expect(r.next).toMatchObject({ status: 'open', cleanerId: null, bonus: 0 });
+    expect(r.effects.incident).toBeUndefined();
   });
 
   it('cannot cancel once the work started', () => {

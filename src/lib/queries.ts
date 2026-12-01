@@ -22,7 +22,7 @@ export interface BookingListItem {
   client_name: string | null;
   review_deadline: string | null;
   mode: string;
-  usage: 'short_rental' | 'home';
+  usage: 'short_rental' | 'home' | 'office';
 }
 
 const LIST_SELECT = `
@@ -55,7 +55,7 @@ export function myRequests(uid: string) {
 }
 
 export function myProperties(uid: string) {
-  return userQuery<{ id: string; name: string; comuna: string; kind: string; usage: 'short_rental' | 'home'; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
+  return userQuery<{ id: string; name: string; comuna: string; kind: string; usage: 'short_rental' | 'home' | 'office'; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
     uid,
     `select p.*, a.address, a.instructions, (select count(*)::int from public.bookings b where b.property_id = p.id) bookings
        from public.properties p left join public.property_access a on a.property_id = p.id
@@ -70,7 +70,7 @@ export async function bookingDetail(uid: string, id: string) {
     const [b] = await tx.query<Record<string, any>>(
       `select b.*, p.name property_name, p.kind, p.usage, p.sqm, p.beds, p.baths, p.notes property_notes, p.owner_id,
               k.full_name cleaner_name, c.full_name client_name,
-              cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs
+              cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs, cp.reliability_pct cleaner_reliability
          from public.bookings b join public.properties p on p.id = b.property_id
          left join public.profiles k on k.id = b.cleaner_id
          left join public.profiles c on c.id = b.client_id
@@ -108,13 +108,13 @@ export function disputeQueue(uid: string) {
 }
 
 export function verifiedCleaners(uid: string, comuna?: string) {
-  return userQuery<{ user_id: string; full_name: string; rating_avg: string; rating_count: number; jobs_completed: number; comunas: string[]; bio: string; invited_by: string | null }>(
+  return userQuery<{ user_id: string; full_name: string; rating_avg: string; rating_count: number; jobs_completed: number; reliability_pct: number | null; comunas: string[]; bio: string; invited_by: string | null }>(
     uid,
-    `select c.user_id, p.full_name, c.rating_avg, c.rating_count, c.jobs_completed, c.comunas, c.bio, c.invited_by
+    `select c.user_id, p.full_name, c.rating_avg, c.rating_count, c.jobs_completed, c.reliability_pct, c.comunas, c.bio, c.invited_by
        from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
       where c.verification_status = 'verified' and not p.suspended and ($2::text is null or $2 = any(c.comunas))
         and (c.invited_by is null or c.invited_by = $1)
-      order by c.rating_avg desc, c.jobs_completed desc limit 50`,
+      order by coalesce(c.reliability_pct, 100) desc, c.rating_avg desc, c.jobs_completed desc limit 50`,
     [uid, comuna ?? null],
   );
 }
@@ -148,8 +148,9 @@ export function adminOverview() {
     const failedOps = await tx.query<{ id: string; op: string; amount: number | null; last_error: string; booking_code: string; booking_id: string }>(
       `select o.id, o.op, o.amount, o.last_error, b.code booking_code, b.id booking_id from public.payment_ops o join public.bookings b on b.id = o.booking_id
         where o.status = 'failed' or (o.status = 'pending' and o.attempts > 0) order by o.updated_at desc limit 50`);
-    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; penalties: number; jobs_completed: number; rating_avg: string; suspended: boolean }>(
-      `select c.user_id, p.full_name, u.email, c.verification_status, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.penalties, c.jobs_completed, c.rating_avg, p.suspended
+    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; incidents: number; reliability_pct: number | null; jobs_completed: number; rating_avg: string; suspended: boolean }>(
+      `select c.user_id, p.full_name, u.email, c.verification_status, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.jobs_completed, c.rating_avg, p.suspended, c.reliability_pct,
+              (select count(*)::int from public.cleaner_incidents i where i.cleaner_id = c.user_id and not i.excused) incidents
          from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join public.user_directory u on u.id = c.user_id
         order by (c.verification_status = 'verified'), p.created_at desc`);
     const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
@@ -173,4 +174,14 @@ export async function pendingTransfer(bookingId: string) {
       `select amount, created_at from public.payments where booking_id = $1 and provider = 'transfer' and state = 'pending'`, [bookingId]),
   );
   return row ?? null;
+}
+
+/** Recent cleaner incidents (late cancellations, no-shows) for support to review or excuse. */
+export function recentIncidents(uid: string) {
+  return userQuery<{ id: number; kind: string; excused: boolean; note: string; created_at: string; cleaner_name: string; booking_id: string | null; booking_code: string | null }>(
+    uid,
+    `select i.id, i.kind, i.excused, i.note, i.created_at, p.full_name cleaner_name, i.booking_id, b.code booking_code
+       from public.cleaner_incidents i join public.profiles p on p.id = i.cleaner_id left join public.bookings b on b.id = i.booking_id
+      order by i.created_at desc limit 30`,
+  );
 }

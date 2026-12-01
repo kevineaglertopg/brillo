@@ -36,14 +36,14 @@ export default function Terms() {
         <ul className="list-disc pl-6">
           <li>El Cliente puede cancelar sin costo hasta {S.freeCancelHours} horas antes del inicio, o en cualquier momento antes de que un Limpiador acepte. La retención se libera o el cobro se reembolsa al 100%.</li>
           <li>Si cancela con menos de {S.freeCancelHours} horas y ya hay un Limpiador asignado, se cobra el {pct(S.lateCancelPct)} del total, destinado principalmente a compensar al Limpiador.</li>
-          <li>Si el Limpiador cancela, Brillo busca un reemplazo sin costo adicional para el Cliente. Las cancelaciones tardías afectan la reputación del Limpiador.</li>
+          <li>Si el Limpiador cancela, Brillo busca un reemplazo sin costo adicional para el Cliente. El Limpiador puede cancelar sin consecuencias con al menos 24 horas de anticipación; las cancelaciones con menos anticipación o las inasistencias reducen su índice de cumplimiento, visible para los Clientes. Brillo no aplica multas ni descuentos por este motivo, y Soporte puede justificar cancelaciones por fuerza mayor.</li>
         </ul>
 
         <h2>5. Reclamos y reembolsos</h2>
         <p>Dentro del plazo de revisión, el Cliente puede reportar un problema indicando el motivo, una descripción, fotos y el porcentaje de reembolso que solicita. Mientras el reclamo está abierto, el pago permanece retenido. El Limpiador puede aceptar la propuesta, contraproponer o solicitar revisión de Soporte. Si no hay acuerdo en {S.autoEscalateHours} horas, el caso pasa automáticamente a Soporte, que decide en base a las evidencias (checklist, fotos con fecha, mensajes e historial) y comunica su decisión fundada a ambas partes. Esta instancia no reemplaza los derechos del Cliente ante el SERNAC ni ante los tribunales competentes.</p>
 
         <h2>6. Limpiadores</h2>
-        <p>Los Limpiadores prestan servicios de manera independiente, eligen libremente qué trabajos aceptar, sus horarios y sus comunas. Para operar deben verificar su identidad, presentar certificado de antecedentes y registrar una cuenta para recibir pagos y su RUT. Brillo les informa el monto que recibirán antes de aceptar cada trabajo. [Pendiente de revisión legal: obligaciones de la Ley 21.431, cotizaciones, seguro de accidentes y emisión de boletas de honorarios.]</p>
+        <p>Los Limpiadores prestan servicios de manera independiente, sin exclusividad: eligen libremente qué trabajos aceptar, sus horarios y sus comunas, y pueden prestar servicios a terceros fuera de la plataforma. Para operar deben verificar su identidad, presentar certificado de antecedentes y registrar una cuenta para recibir pagos y su RUT. Brillo les informa el monto que recibirán antes de aceptar cada trabajo. [Pendiente de revisión legal: obligaciones de la Ley 21.431, cotizaciones, seguro de accidentes y emisión de boletas de honorarios.]</p>
 
         <h2>7. Acceso a las propiedades</h2>
         <p>La dirección exacta y las instrucciones de acceso solo se muestran al Limpiador asignado, desde 48 horas antes del servicio y mientras la reserva esté activa. El Limpiador se obliga a usarlas exclusivamente para el servicio.</p>

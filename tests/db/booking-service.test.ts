@@ -9,6 +9,7 @@ import {
   addPhoto,
   authorizePayment,
   confirmTransfer,
+  excuseIncident,
   markRefundsDone,
   createBooking,
   markPayoutsPaid,
@@ -237,5 +238,40 @@ describe('booking lifecycle with escrow', () => {
     await q(`update public.payments set created_at = now() - interval '25 hours' where booking_id = $1`, [c.id]);
     await systemTick(deps);
     expect((await booking(c.id)).status).toBe('cancelled');
+  });
+
+  it('late cleaner cancellations lower reliability without fines; support can excuse them', async () => {
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: propId, date: inDays(3), time: '16:00', type: 'turnover' });
+    await authorizePayment(deps, host, b.id);
+    await performAction(deps, cleaner2, b.id, { type: 'accept' });
+    const before = (await q(`select reliability_pct, jobs_completed from public.cleaner_profiles where user_id = $1`, [cleaner2]))[0];
+    setClockTo(new Date(chileToUtc(inDays(3), '16:00').getTime() - 10 * 3600e3)); // 10 h before
+    await performAction(deps, cleaner2, b.id, { type: 'cancel' });
+    const row = await booking(b.id);
+    expect(row).toMatchObject({ status: 'open', cleaner_id: null });
+    expect(row.bonus).toBeGreaterThan(0); // paid by Brillo to attract a replacement
+    expect(await q('select 1 from public.ledger_entries where booking_id = $1', [b.id])).toHaveLength(0); // no charge to the cleaner
+    const [inc] = await q<{ id: number; kind: string }>('select id, kind from public.cleaner_incidents where booking_id = $1', [b.id]);
+    expect(inc.kind).toBe('late_cancel');
+    const after = (await q(`select reliability_pct from public.cleaner_profiles where user_id = $1`, [cleaner2]))[0];
+    expect(after.reliability_pct).toBe(Math.round((100 * before.jobs_completed) / (before.jobs_completed + 1)));
+
+    await expect(excuseIncident(deps, cleaner2, inc.id, 'certificado')).rejects.toThrow(/Soporte/);
+    await excuseIncident(deps, support, inc.id, 'Certificado médico');
+    expect((await q(`select reliability_pct from public.cleaner_profiles where user_id = $1`, [cleaner2]))[0].reliability_pct).toBe(100);
+  });
+
+  it('drops extras that do not apply to the property type', async () => {
+    await asUser(db, host);
+    const off = (await db.query<{ id: string }>(`insert into public.properties (owner_id, name, comuna, sqm, beds, baths, usage) values ($1, 'Oficina', 'Providencia', 150, 2, 2, 'office') returning id`, [host])).rows[0].id;
+    await db.query(`insert into public.property_access (property_id, address) values ($1, 'Av. Siempre Viva 742')`, [off]);
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: off, date: inDays(5), time: '19:00', type: 'turnover', extras: ['sheets', 'dishes'] });
+    const row = await booking(b.id);
+    expect(row.extras).toEqual(['dishes']);
+    expect(b.price.extras).toBe(2500);
+    const zones = (await q<{ zone: string }>('select distinct zone from public.booking_tasks where booking_id = $1', [b.id])).map((r) => r.zone);
+    expect(zones).toContain('Puestos de trabajo');
   });
 });

@@ -2,8 +2,14 @@ import Link from 'next/link';
 import { Flash, flashFrom } from '@/components/ui';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
-import { myProperties } from '@/lib/queries';
-import { archivePropertyAction, savePropertyAction } from './actions';
+import { formatCLP } from '@/core/pricing';
+import { myPlans, myProperties } from '@/lib/queries';
+import { transferDetails } from '@/lib/payments/transfer';
+import { loadSettings } from '@/lib/services/bookings';
+import { formatChile } from '@/lib/services/time';
+import { getSql } from '@/lib/db/postgres';
+import { asService } from '@/lib/db/sql';
+import { archivePropertyAction, cancelPlanAction, requestPlanAction, savePropertyAction } from './actions';
 
 export const metadata = { title: 'Propiedades' };
 
@@ -11,7 +17,9 @@ export const metadata = { title: 'Propiedades' };
 export default async function Properties({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('client');
   const sp = await searchParams;
-  const props = await myProperties(me.id);
+  const [props, plans, settings] = await Promise.all([myProperties(me.id), myPlans(me.id), asService(getSql(), loadSettings)]);
+  const planOf = (id: string) => plans.find((p) => p.property_id === id);
+  const bank = transferDetails();
   const editing = props.find((p) => p.id === sp.editar);
   return (
     <div className="space-y-5">
@@ -29,6 +37,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
               </div>
               <p className="truncate text-sm text-slate-600">📍 {p.address ?? 'Sin dirección'}</p>
               <p className="text-xs text-slate-500">{p.bookings} reservas · productos: {p.equipment_by === 'client' ? 'en la propiedad' : 'los trae el limpiador'}</p>
+              <PlanBox plan={planOf(p.id)} propertyId={p.id} price={settings.planMonthlyPrice} bank={bank} />
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
                 <Link href={`/app/reservas/nueva?propiedad=${p.id}`} className="btn-primary btn-sm">Programar limpieza</Link>
                 <Link href={`?editar=${p.id}`} className="btn btn-sm">Editar</Link>
@@ -87,5 +96,36 @@ export default async function Properties({ searchParams }: { searchParams: Promi
         </form>
       </div>
     </div>
+  );
+}
+
+type Plan = Awaited<ReturnType<typeof myPlans>>[number];
+
+/** Monthly plan per property: no client fee on any cleaning while the month is paid. */
+function PlanBox({ plan, propertyId, price, bank }: { plan?: Plan; propertyId: string; price: number; bank: ReturnType<typeof transferDetails> }) {
+  if (plan?.status === 'active')
+    return (
+      <div className="rounded-xl bg-green-50 p-3 text-xs text-green-800">
+        <b>Plan mensual activo</b> hasta el {formatChile(plan.current_period_end!, { day: 'numeric', month: 'long' })}: sin tarifa de servicio en cada limpieza.
+        {plan.cancel_at_period_end ? (
+          <span> No se renovará.</span>
+        ) : (
+          <form action={cancelPlanAction} className="mt-1"><input type="hidden" name="planId" value={plan.id} /><button className="underline">No renovar</button></form>
+        )}
+      </div>
+    );
+  if (plan?.status === 'pending')
+    return (
+      <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+        <b>Plan solicitado.</b> Transfiere {formatCLP(plan.monthly_price)} a {bank.holder} · {bank.bank} · {bank.accountType} {bank.accountNumber} · RUT {bank.rut}, con el código <b>{plan.code}</b> en el comentario. Lo activamos al recibirlo.
+        <form action={cancelPlanAction} className="mt-1"><input type="hidden" name="planId" value={plan.id} /><button className="underline">Retirar solicitud</button></form>
+      </div>
+    );
+  return (
+    <form action={requestPlanAction} className="rounded-xl border border-dashed border-slate-300 p-3 text-xs text-slate-600">
+      <input type="hidden" name="propertyId" value={propertyId} />
+      <b>Plan mensual {formatCLP(price)}</b>: limpiezas ilimitadas de esta propiedad sin tarifa de servicio. Conviene si limpias todas las semanas.
+      <button className="btn btn-sm mt-2 w-full">Activar plan mensual</button>
+    </form>
   );
 }

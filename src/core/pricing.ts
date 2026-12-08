@@ -28,6 +28,8 @@ export interface QuoteInput {
   recurrence: Recurrence;
   startsAt: Date;
   now: Date;
+  /** the property has an active monthly plan covering `startsAt`: no client fee */
+  planCovered?: boolean;
 }
 
 export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
@@ -48,7 +50,7 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
 
   const service = roundTo500(base + extras + urgency);
   const byoc = mode === 'byoc';
-  const feePct = byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
+  const feePct = input.planCovered ? 0 : byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
   const commissionPct = byoc ? 0 : s.cleanerCommissionPct;
   const fee = Math.round(service * feePct);
   const cleanerPay = Math.round(service * (1 - commissionPct));
@@ -66,6 +68,8 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
     commissionPct,
     total: service + fee,
     cleanerPay,
+    listCommissionPct: commissionPct,
+    ...(input.planCovered ? { planCovered: true } : {}),
   };
 }
 

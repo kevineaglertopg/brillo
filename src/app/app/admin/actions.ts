@@ -6,6 +6,7 @@ import { asService } from '@/lib/db/sql';
 import { act, deps } from '@/lib/server';
 import { confirmTransfer, markPayoutsPaid, markRefundsDone, systemTick } from '@/lib/services/bookings';
 import { DomainError } from '@/core';
+import { recordPlanPayment } from '@/lib/services/plans';
 
 export async function markPayoutsAction(formData: FormData) {
   const me = await requireMe('admin');
@@ -57,4 +58,9 @@ export async function markRefundsAction(formData: FormData) {
   const me = await requireMe('admin');
   const ids = formData.getAll('ids').map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   await act(() => markRefundsDone(deps(), me.id, ids, String(formData.get('ref') ?? '')), '/app/admin', 'Reembolso registrado y cliente notificado');
+}
+
+export async function recordPlanPaymentAction(formData: FormData) {
+  const me = await requireMe('admin');
+  await act(() => recordPlanPayment(deps(), me.id, String(formData.get('planId') ?? ''), String(formData.get('ref') ?? '')), '/app/admin', 'Pago del plan registrado y cliente notificado');
 }

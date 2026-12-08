@@ -231,6 +231,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <>
                 <Row k={isCleaner || me.role === 'cleaner' ? 'Tu pago' : 'Pago al limpiador (sin reclamos)'} v={<b>{formatCLP(b.cleaner_pay + b.bonus)}</b>} />
                 {b.bonus > 0 && <Row k="Incluye bono" v={formatCLP(b.bonus)} />}
+                {b.price.commissionReason && <Row k="Comisión reducida" v={`${Math.round(b.price.commissionPct * 100)}% · ${b.price.commissionReason}`} />}
               </>
             )}
             {b.tip > 0 && <Row k="Propina" v={formatCLP(b.tip)} />}

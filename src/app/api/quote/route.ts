@@ -5,6 +5,7 @@ import { currentUserId } from '@/lib/auth';
 import { getSql } from '@/lib/db/postgres';
 import { asUser } from '@/lib/db/sql';
 import { loadSettings } from '@/lib/services/bookings';
+import { planCovers } from '@/lib/services/plans';
 import { chileToUtc } from '@/lib/services/time';
 
 const Q = z.object({
@@ -30,7 +31,9 @@ export async function POST(req: NextRequest) {
         'select sqm, beds, baths, equipment_by, usage from public.properties where id = $1 and owner_id = $2', [i.propertyId, uid]);
       if (!p) return null;
       const settings = await loadSettings(tx);
-      return quote({ property: p, type: i.type, extras: i.extras.filter((k) => extrasFor(p.usage).includes(k)), equipmentBy: i.equipmentBy ?? p.equipment_by, mode: i.mode, recurrence: 'none', startsAt: chileToUtc(i.date, i.time), now: new Date() }, settings);
+      const startsAt = chileToUtc(i.date, i.time);
+      const planCovered = await planCovers(tx, i.propertyId, startsAt);
+      return quote({ property: p, type: i.type, extras: i.extras.filter((k) => extrasFor(p.usage).includes(k)), equipmentBy: i.equipmentBy ?? p.equipment_by, mode: i.mode, recurrence: 'none', startsAt, now: new Date(), planCovered }, settings);
     });
     if (!r) return NextResponse.json({ error: 'Propiedad no encontrada' }, { status: 404 });
     return NextResponse.json(r);

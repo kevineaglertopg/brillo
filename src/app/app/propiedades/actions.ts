@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { requireMe } from '@/lib/auth';
 import { getSql } from '@/lib/db/postgres';
 import { asUser } from '@/lib/db/sql';
-import { act } from '@/lib/server';
+import { act, deps } from '@/lib/server';
+import { cancelPlan, requestPlan } from '@/lib/services/plans';
 
 const Property = z.object({
   id: z.string().uuid().optional(),
@@ -55,4 +56,14 @@ export async function archivePropertyAction(formData: FormData) {
     '/app/propiedades',
     'Propiedad archivada',
   );
+}
+
+export async function requestPlanAction(formData: FormData) {
+  const me = await requireMe('client');
+  await act(() => requestPlan(deps(), me.id, String(formData.get('propertyId') ?? '')), '/app/propiedades', 'Plan solicitado: transfiere el monto con el código del plan y lo activamos');
+}
+
+export async function cancelPlanAction(formData: FormData) {
+  const me = await requireMe('client');
+  await act(() => cancelPlan(deps(), me.id, String(formData.get('planId') ?? '')), '/app/propiedades', 'Listo: el plan no se renovará');
 }

@@ -143,6 +143,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">
               🔒 No cobramos ahora: el proveedor de pagos retiene {formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.
             </p>
+            {q.planCovered && <p className="rounded-xl bg-green-50 p-3 text-xs text-green-800">✅ Esta propiedad tiene el plan mensual activo: no pagas tarifa de servicio.</p>}
+            <p className="text-xs text-slate-500">Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.</p>
           </>
         ) : (
           <p className="muted text-sm">Calculando…</p>

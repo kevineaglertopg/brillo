@@ -64,6 +64,42 @@ export function myProperties(uid: string) {
   );
 }
 
+export interface PlanSummary {
+  id: string;
+  code: string;
+  property_id: string;
+  status: 'pending' | 'active';
+  monthly_price: number;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+}
+
+/** The host's live monthly plans (one per property at most). */
+export function myPlans(uid: string) {
+  return userQuery<PlanSummary>(
+    uid,
+    `select id, code, property_id, status, monthly_price, current_period_end, cancel_at_period_end
+       from public.property_plans where client_id = $1 and status in ('pending', 'active')`,
+    [uid],
+  );
+}
+
+/** A cleaner's track record and payouts on their way, for the loyalty card in their profile. */
+export function cleanerEarnings(uid: string) {
+  return asService(getSql(), async (tx) => {
+    const [r] = await tx.query<{ jobs_completed: number; reliability_pct: number | null; rating_avg: string; rating_count: number }>(
+      'select jobs_completed, reliability_pct, rating_avg, rating_count from public.cleaner_profiles where user_id = $1', [uid]);
+    const pending = await tx.query<{ amount: number; created_at: string; booking_code: string }>(
+      `select o.amount, o.created_at, b.code booking_code from public.payment_ops o join public.bookings b on b.id = o.booking_id
+        where o.op = 'payout' and o.status = 'pending' and o.recipient_id = $1 order by o.created_at`, [uid]);
+    const [month] = await tx.query<{ saved: number }>(
+      `select coalesce(sum(((b.price->>'listCommissionPct')::numeric - (b.price->>'commissionPct')::numeric) * (b.price->>'service')::numeric), 0)::int saved
+         from public.bookings b where b.cleaner_id = $1 and b.status = 'completed' and b.updated_at > now() - interval '30 days'
+          and b.price ? 'listCommissionPct'`, [uid]);
+    return { record: r ?? null, pending, savedLast30: month?.saved ?? 0 };
+  });
+}
+
 export async function bookingDetail(uid: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   return asUser(getSql(), uid, async (tx) => {
@@ -163,7 +199,26 @@ export function adminOverview() {
       `select o.id, o.amount, b.id booking_id, b.code booking_code, c.full_name client_name, o.created_at
          from public.payment_ops o join public.bookings b on b.id = o.booking_id join public.profiles c on c.id = b.client_id
         where o.op = 'refund' and o.status = 'manual' order by o.created_at`);
-    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows, transfers, manualRefunds };
+    const plans = await tx.query<{ id: string; code: string; status: string; monthly_price: number; current_period_end: string | null; cancel_at_period_end: boolean; property_name: string; client_name: string; created_at: string }>(
+      `select pl.id, pl.code, pl.status, pl.monthly_price, pl.current_period_end, pl.cancel_at_period_end, pr.name property_name, u.full_name client_name, pl.created_at
+         from public.property_plans pl join public.properties pr on pr.id = pl.property_id join public.profiles u on u.id = pl.client_id
+        where pl.status in ('pending', 'active') order by pl.status desc, pl.current_period_end nulls first`);
+    const [planKpi] = await tx.query<{ active: number; mrr: number }>(
+      `select count(*)::int active, coalesce(sum(monthly_price), 0)::int mrr from public.property_plans where status = 'active'`);
+    const [s] = await tx.query<{ settings: Record<string, number> }>('select settings from public.platform_settings where id = 1');
+    const churnMinJobs = Number(s?.settings?.churnMinJobs ?? 3);
+    const churnAlertDays = Number(s?.settings?.churnAlertDays ?? 21);
+    // host–cleaner pairs that worked together repeatedly and then stopped booking: possible arrangement outside the app
+    const quietPairs = await tx.query<{ client_id: string; cleaner_id: string; client_name: string; cleaner_name: string; jobs: number; last_at: string }>(
+      `select b.client_id, b.cleaner_id, c.full_name client_name, k.full_name cleaner_name, count(*)::int jobs, max(b.starts_at) last_at
+         from public.bookings b join public.profiles c on c.id = b.client_id join public.profiles k on k.id = b.cleaner_id
+        where b.status = 'completed' and b.cleaner_id is not null
+        group by b.client_id, b.cleaner_id, c.full_name, k.full_name
+       having count(*) >= $1 and max(b.starts_at) < now() - make_interval(days => $2)
+          and not exists (select 1 from public.bookings x where x.client_id = b.client_id and x.created_at > now() - make_interval(days => $2))
+        order by count(*) desc limit 30`,
+      [churnMinJobs, churnAlertDays]);
+    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows, transfers, manualRefunds, plans, planKpi, quietPairs, churnAlertDays };
   });
 }
 

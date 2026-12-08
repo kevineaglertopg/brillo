@@ -96,6 +96,12 @@ export interface PriceSnapshot {
   total: number;
   /** what the cleaner receives: service - commission */
   cleanerPay: number;
+  /** commission before any loyalty discount (the cleaner's tier is applied when they accept) */
+  listCommissionPct?: number;
+  /** loyalty tier or reason that set the commission, e.g. "Oro" or "Cliente recurrente" */
+  commissionReason?: string;
+  /** the client fee is waived because the property has an active monthly plan */
+  planCovered?: boolean;
 }
 
 export type DisputeReason =

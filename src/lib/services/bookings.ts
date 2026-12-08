@@ -13,6 +13,7 @@ import {
   extrasFor,
   SYSTEM,
   buildChecklist,
+  commissionFor,
   dueSystemAction,
   quote,
   transition,
@@ -24,7 +25,8 @@ import {
 } from '@/core';
 import { asService, asUser, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
 import { PaymentError, type PaymentProvider } from '@/lib/payments/types';
-import { chileToUtc } from './time';
+import { chileToUtc, payoutDueAt, payoutPromise } from './time';
+import { expirePlans, planCovers } from './plans';
 
 export interface Deps {
   sql: Sql;
@@ -133,11 +135,12 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
     }
 
     const settings = await loadSettings(tx);
+    const planCovered = await planCovers(tx, p.id, startsAt);
     const equipmentBy = input.equipmentBy ?? p.equipment_by;
     // extras that do not apply to this kind of property are dropped (and not charged)
     input.extras = input.extras.filter((k) => extrasFor(p.usage).includes(k));
     const spec = { sqm: p.sqm, beds: p.beds, baths: p.baths };
-    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now }, settings);
+    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now, planCovered }, settings);
 
     const [b] = await tx.query<{ id: string; code: string }>(
       `insert into public.bookings (property_id, client_id, cleaner_id, mode, recurrence, cleaning_type, extras, equipment_by, comuna,
@@ -227,6 +230,18 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
   });
 }
 
+/** A job that was a direct request is now open: tell the comuna's cleaners. */
+async function notifyCleanersOfOpenJob(tx: Sql, b: BookingRow, text = `Nuevo trabajo disponible en ${b.comuna} (${b.code}).`) {
+  const cleaners = await tx.query<{ user_id: string }>(
+    `select c.user_id from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
+      where c.verification_status = 'verified' and not p.suspended and $1 = any(c.comunas)
+        and (c.invited_by is null or c.invited_by = $2) and c.user_id is distinct from $3 limit 200`,
+    [b.comuna, b.client_id, b.cleaner_id],
+  );
+  for (const c of cleaners)
+    await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [c.user_id, b.id, text]);
+}
+
 /** Booking payment is held/charged: update booking and tell cleaners about the job. */
 export async function markPaymentSecured(tx: Sql, b: BookingRow, state: 'authorized' | 'captured', actorId: string | null) {
   const notes: { user_id: string; text: string }[] = [];
@@ -304,7 +319,8 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
               && tstzrange($3::timestamptz, $4::timestamptz)`,
           [userId, bookingId, row.starts_at, new Date(new Date(row.starts_at).getTime() + row.price.durationHours * 3_600_000).toISOString()],
         );
-        domainAction = { type: 'accept', hasScheduleConflict: c.n > 0 };
+        const loyalty = actor.role === 'cleaner' ? commissionFor(await trackRecord(tx, userId, row.client_id), settings) : null;
+        domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason };
         break;
       }
       case 'submit': {
@@ -322,7 +338,7 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
     }
 
     const r = transition(state, domainAction, actor, now, settings);
-    await persist(tx, row, r, actor, { checkedIn: action.type === 'check_in' ? now : undefined });
+    await persist(tx, row, r, actor, { checkedIn: action.type === 'check_in' ? now : undefined, now, settings });
 
     if (action.type === 'approve' && action.rating && row.cleaner_id)
       await tx.query('insert into public.reviews (booking_id, client_id, cleaner_id, rating, comment) values ($1,$2,$3,$4,$5)', [
@@ -340,7 +356,24 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
   return result.next;
 }
 
-async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Actor, extra: { checkedIn?: Date }) {
+/** What a cleaner has earned on the platform: drives their loyalty commission. */
+export async function trackRecord(tx: Sql, cleanerId: string, clientId: string) {
+  const [r] = await tx.query<{ jobs_completed: number; reliability_pct: number | null; rating_avg: string; rating_count: number; with_client: number }>(
+    `select c.jobs_completed, c.reliability_pct, c.rating_avg, c.rating_count,
+            (select count(*)::int from public.bookings b where b.cleaner_id = c.user_id and b.client_id = $2 and b.status = 'completed') with_client
+       from public.cleaner_profiles c where c.user_id = $1`,
+    [cleanerId, clientId],
+  );
+  return {
+    jobsCompleted: r?.jobs_completed ?? 0,
+    reliabilityPct: r?.reliability_pct ?? null,
+    ratingAvg: Number(r?.rating_avg ?? 0),
+    ratingCount: r?.rating_count ?? 0,
+    jobsWithClient: r?.with_client ?? 0,
+  };
+}
+
+async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Actor, extra: { checkedIn?: Date; now: Date; settings: PlatformSettings }) {
   const { next, effects } = r;
   const patch: Record<string, unknown> = {
     status: next.status,
@@ -369,12 +402,22 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
       n.to === 'client' ? [row.client_id] : n.to === 'cleaner' ? [next.cleanerId ?? row.cleaner_id] : n.to === 'staff' ? staff : [n.to];
     for (const t of targets) if (t && t !== actor.id) notes.push({ user_id: t, text: n.text });
   }
+  // same-day payout promise, stated in the cleaner's release notification
+  if (payee && ops.some((o) => o.kind === 'payout')) {
+    const promise = `Te lo transferimos ${payoutPromise(payoutDueAt(extra.now, extra.settings.payoutCutoffHour), extra.now)}.`;
+    const note = notes.find((n) => n.user_id === payee);
+    if (note) note.text = `${note.text} ${promise}`;
+    else notes.push({ user_id: payee, text: `Tienes un pago liberado. ${promise}` });
+  }
 
   await tx.query(`select public.apply_booking_transition($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
     row.id, row.version, actor.id === 'system' ? null : actor.id, JSON.stringify(patch), JSON.stringify(effects.ledger),
     JSON.stringify(ops), JSON.stringify(effects.events), JSON.stringify(notes),
     effects.incident ? JSON.stringify({ cleaner_id: effects.incident.cleanerId, kind: effects.incident.kind }) : null,
   ]);
+  // loyalty commission: the cleaner's side of the price changes on accept / when they leave the job
+  if (JSON.stringify(next.price) !== JSON.stringify(row.price))
+    await tx.query('update public.bookings set price = $2, cleaner_pay = $3 where id = $1', [row.id, JSON.stringify(next.price), next.price.cleanerPay]);
 }
 
 async function disputeThread(tx: Sql, row: BookingRow, a: UserAction, actor: Actor) {
@@ -443,12 +486,13 @@ export async function postDisputeMessage(deps: Deps, userId: string, bookingId: 
 /** Run by the cron endpoint every few minutes. */
 export async function systemTick(deps: Deps) {
   const now = nowOf(deps);
-  const out = { released: 0, escalated: 0, expired: 0, conflicts: 0 };
+  const out = { released: 0, escalated: 0, expired: 0, conflicts: 0, replacements: 0 };
   const candidates = await asService(deps.sql, (tx) =>
     tx.query<BookingRow>(
       `select * from public.bookings
         where (status = 'submitted' and review_deadline <= $1)
            or (status = 'disputed' and coalesce((dispute->>'escalated')::boolean, false) = false)
+           or (status in ('open', 'requested') and payment_state in ('authorized', 'captured') and starts_at <= $1::timestamptz + interval '2 days')
         limit 200`,
       [now.toISOString()],
     ),
@@ -460,9 +504,14 @@ export async function systemTick(deps: Deps) {
         const action = dueSystemAction(rowToState(row), now, settings);
         if (!action) return;
         const r = transition(rowToState(row), action, SYSTEM, now, settings);
-        await persist(tx, row, r, SYSTEM, {});
+        await persist(tx, row, r, SYSTEM, { now, settings });
         if (action.type === 'auto_release') out.released++;
-        else out.escalated++;
+        else if (action.type === 'escalate') out.escalated++;
+        else if (action.type === 'expire_unfilled') out.expired++;
+        else out.replacements++;
+        if (action.type === 'release_request') await notifyCleanersOfOpenJob(tx, row);
+        if (action.type === 'boost_replacement')
+          await notifyCleanersOfOpenJob(tx, row, `Turno urgente en ${row.comuna} (${row.code}) con bono de ${r.next.bonus.toLocaleString('es-CL')} CLP.`);
       });
     } catch (e) {
       if (isVersionConflict(e)) out.conflicts++;
@@ -500,6 +549,8 @@ export async function systemTick(deps: Deps) {
     return rows;
   });
   out.expired += stale.length;
+
+  await expirePlans(deps.sql, now).catch((e) => console.error('plans', e));
 
   await processPaymentOps(deps);
   return out;

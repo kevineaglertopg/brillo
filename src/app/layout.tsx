@@ -1,10 +1,24 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://naki.cl';
+const DESCRIPTION =
+  'Marketplace de limpieza para anfitriones de Airbnb, administradores de propiedades y hogares en Chile. Limpiadores verificados, checklist con fotos y pago retenido en garantía hasta que apruebes el trabajo.';
+
 export const metadata: Metadata = {
-  title: { default: 'Brillo · Limpieza de propiedades con pago en garantía', template: '%s · Brillo' },
-  description:
-    'Marketplace de limpieza para anfitriones de Airbnb, administradores de propiedades y hogares en Chile. Limpiadores verificados, checklist con fotos y pago retenido en garantía hasta que apruebes el trabajo.',
+  metadataBase: new URL(SITE_URL),
+  applicationName: 'Naki',
+  title: { default: 'Naki · Limpieza de propiedades con pago en garantía', template: '%s · Naki' },
+  description: DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    locale: 'es_CL',
+    siteName: 'Naki',
+    url: '/',
+    title: 'Naki · Limpieza de propiedades con pago en garantía',
+    description: DESCRIPTION,
+  },
+  twitter: { card: 'summary', site: '@nakichile' },
 };
 
 export const viewport: Viewport = { themeColor: '#0a1020', width: 'device-width', initialScale: 1 };

@@ -35,7 +35,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             {steps.map(([t, ok]) => <li key={t} className="flex items-center gap-2"><span>{ok ? '✅' : '⬜'}</span>{t}</li>)}
           </ul>
           <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            La verificación la hace el equipo de Brillo. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@brillo.cl). La integración con un proveedor de verificación de identidad está planificada.
+            La verificación la hace el equipo de Naki. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@naki.cl). La integración con un proveedor de verificación de identidad está planificada.
           </p>
         </section>
         <form action={saveCleanerProfileAction} className="card space-y-3">

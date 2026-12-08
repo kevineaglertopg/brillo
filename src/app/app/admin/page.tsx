@@ -30,7 +30,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <Flash {...await flashFrom(searchParams)} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Completadas" value={o.kpi.completed} hint={`GMV ${formatCLP(o.kpi.gmv)}`} />
-        <Stat label="Ingresos netos Brillo" value={formatCLP(o.rev.revenue)} />
+        <Stat label="Ingresos netos Naki" value={formatCLP(o.rev.revenue)} />
         <Stat label="Retenido en garantía" value={formatCLP(o.rev.held)} hint="En el proveedor de pagos" />
         <Stat label="Por pagar a limpiadores" value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} />
       </div>

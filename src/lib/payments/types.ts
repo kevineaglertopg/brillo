@@ -1,9 +1,9 @@
 /**
  * Payment provider abstraction.
  *
- * Legal design (see docs/legal-brief-es.md): Brillo must not custody client
+ * Legal design (see docs/legal-brief-es.md): Naki must not custody client
  * funds itself. The PSP authorizes (holds) the client's card for the booking,
- * and Brillo only instructs it to capture / void / refund according to the
+ * and Naki only instructs it to capture / void / refund according to the
  * booking outcome. Card authorizations expire (~7 days), so bookings further
  * ahead are charged immediately and settled with refunds instead.
  */
@@ -17,7 +17,7 @@ export interface AuthorizeInput {
   payerEmail: string;
   /** true: hold only (capture later). false: charge now (booking too far ahead for a hold). */
   holdOnly: boolean;
-  /** Brillo's expected share, for providers that split at the source */
+  /** Naki's expected share, for providers that split at the source */
   platformFee: number;
   idempotencyKey: string;
   /** card token from the provider's client-side form (Mercado Pago Card Payment Brick) */

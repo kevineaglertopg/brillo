@@ -138,7 +138,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <Line label={`Servicio (${q.durationHours.toString().replace('.', ',')} h estimadas)`} value={q.base} />
             {q.extras > 0 && <Line label="Extras" value={q.extras} />}
             {q.urgent && <Line label="Recargo por urgencia (< 24 h)" value={q.urgency} />}
-            <Line label={`Tarifa de servicio Brillo (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
+            <Line label={`Tarifa de servicio Naki (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
             <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 text-lg font-bold"><span>Total</span><span>{formatCLP(q.total)}</span></div>
             <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">
               🔒 No cobramos ahora: el proveedor de pagos retiene {formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.

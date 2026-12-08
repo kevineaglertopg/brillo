@@ -7,9 +7,9 @@
  * audit events). It never talks to a database or a payment provider.
  *
  * Money flow ("garantía"):
- *   1. The client's payment is AUTHORIZED by the PSP (held on their card); Brillo does not custody it.
+ *   1. The client's payment is AUTHORIZED by the PSP (held on their card); Naki does not custody it.
  *   2. The cleaner submits checklist + photos -> a review window starts (default 24 h).
- *   3. Client approves, or the window ends -> CAPTURE: cleaner receives cleanerPay (+bonus), Brillo its fee+commission.
+ *   3. Client approves, or the window ends -> CAPTURE: cleaner receives cleanerPay (+bonus), Naki its fee+commission.
  *   4. Client disputes -> parties negotiate a refund % -> agreement or support decision ->
  *      capture the non-refunded part (void if 100 % refund).
  */
@@ -108,9 +108,9 @@ function settlementEffects(
   if (s.cleanerPayout > 0)
     ledger.push({ type: 'cleaner_payout', amount: s.cleanerPayout, party: 'cleaner', description: `Pago a la limpiadora (${label})` });
   if (s.platformNet > 0)
-    ledger.push({ type: 'platform_revenue', amount: s.platformNet, party: 'platform', description: 'Tarifa y comisión de Brillo' });
+    ledger.push({ type: 'platform_revenue', amount: s.platformNet, party: 'platform', description: 'Tarifa y comisión de Naki' });
   else if (s.platformNet < 0)
-    ledger.push({ type: 'platform_bonus_cost', amount: -s.platformNet, party: 'platform', description: 'Bono de urgencia financiado por Brillo' });
+    ledger.push({ type: 'platform_bonus_cost', amount: -s.platformNet, party: 'platform', description: 'Bono de urgencia financiado por Naki' });
 
   return { ledger, payments: paymentOps(b, s.captured, s.refund), payout: s.cleanerPayout, refund: s.refund };
 }

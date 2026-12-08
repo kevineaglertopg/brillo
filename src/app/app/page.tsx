@@ -101,7 +101,7 @@ export default async function Dashboard() {
         <Stat label="Casos abiertos" value={k.disputes} hint={`${cases.filter((c) => c.dispute?.escalated).length} escalados a Soporte`} />
         <Stat label="Buscando limpiador" value={k.open_jobs} />
         <Stat label="En garantía ahora" value={formatCLP(overview.rev.held)} hint="Retenido por el proveedor de pagos" />
-        <Stat label="Ingresos Brillo" value={formatCLP(overview.rev.revenue)} hint={`GMV ${formatCLP(k.gmv)}`} />
+        <Stat label="Ingresos Naki" value={formatCLP(overview.rev.revenue)} hint={`GMV ${formatCLP(k.gmv)}`} />
       </div>
       <section>
         <h2 className="mb-2 font-semibold">Casos</h2>

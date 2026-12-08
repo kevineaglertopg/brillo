@@ -16,7 +16,7 @@ const steps = [
 ] as const;
 
 const faqs = [
-  ['¿Brillo se queda con mi dinero?', 'No. El pago queda retenido por el procesador de pagos (no en una cuenta de Brillo) y solo se cobra cuando el trabajo se completa. Si cancelas a tiempo, la retención se libera completa.'],
+  ['¿Naki se queda con mi dinero?', 'No. El pago queda retenido por el procesador de pagos (no en una cuenta de Naki) y solo se cobra cuando el trabajo se completa. Si cancelas a tiempo, la retención se libera completa.'],
   ['¿Y si la limpieza quedó mal?', `Tienes ${S.reviewHours} horas para reportarlo con fotos. Propones un reembolso, el limpiador puede aceptar o contraproponer, y si no hay acuerdo en ${S.autoEscalateHours} h, Soporte revisa las evidencias y decide.`],
   ['¿Quiénes son los limpiadores?', 'Personas que verificaron identidad, selfie y antecedentes, y registraron su cuenta para recibir pagos. Reciben el 88% del valor del servicio y el 100% de las propinas.'],
   ['¿Puedo traer a mi propio limpiador?', `Sí. Con "trae tu limpiador" pagas solo ${Math.round(S.byocFeePct * 100)}% de tarifa y tu limpiador recibe el 100% del servicio, con el mismo checklist, fotos y garantía.`],
@@ -114,8 +114,9 @@ export default function Landing() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-6 text-sm text-slate-500 sm:px-6">
           <Logo />
-          <span>© {new Date().getFullYear()} Brillo SpA (en formación)</span>
+          <span>© {new Date().getFullYear()} Naki SpA (en formación)</span>
           <span className="flex-1" />
+          <a href="https://instagram.com/nakichile" target="_blank" rel="noopener noreferrer">@nakichile</a>
           <Link href="/terminos">Términos</Link>
           <Link href="/privacidad">Privacidad</Link>
         </div>

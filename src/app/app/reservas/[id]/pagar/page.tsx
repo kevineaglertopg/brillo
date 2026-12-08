@@ -38,7 +38,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         ) : (
           <p>Como faltan más de 5 días, el proveedor de pagos <b>cobra ahora</b> y retiene el monto hasta que el servicio se complete. Si cancelas con más de 24 h, se reembolsa el 100%. Si hay un reclamo, el reembolso se hace desde ese cobro.</p>
         )}
-        <p className="text-xs text-slate-500">Brillo no almacena los datos de tu tarjeta. El pago lo procesa {provider.name === 'mercadopago' ? 'Mercado Pago' : 'el proveedor de pagos'}.</p>
+        <p className="text-xs text-slate-500">Naki no almacena los datos de tu tarjeta. El pago lo procesa {provider.name === 'mercadopago' ? 'Mercado Pago' : 'el proveedor de pagos'}.</p>
       </section>
       <section className="space-y-3">
         <h2 className="font-semibold">Pagar con tarjeta</h2>

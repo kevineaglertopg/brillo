@@ -1,5 +1,6 @@
 import 'server-only';
-import type { BookingStatus } from '@/core/types';
+import type { BookingStatus, ClientLevel } from '@/core/types';
+import { loadSettings, regularCleaner } from './services/bookings';
 import { getSql } from './db/postgres';
 import { asService, asUser } from './db/sql';
 
@@ -64,24 +65,14 @@ export function myProperties(uid: string) {
   );
 }
 
-export interface PlanSummary {
-  id: string;
-  code: string;
-  property_id: string;
-  status: 'pending' | 'active';
-  monthly_price: number;
-  current_period_end: string | null;
-  cancel_at_period_end: boolean;
-}
-
-/** The host's live monthly plans (one per property at most). */
-export function myPlans(uid: string) {
-  return userQuery<PlanSummary>(
-    uid,
-    `select id, code, property_id, status, monthly_price, current_period_end, cancel_at_period_end
-       from public.property_plans where client_id = $1 and status in ('pending', 'active')`,
-    [uid],
-  );
+/** Client's level, prepay flag and, for Plus/Pro, their fixed cleaner ("limpiadora fija"). */
+export function clientPerks(uid: string) {
+  return asService(getSql(), async (tx) => {
+    const [p] = await tx.query<{ client_level: ClientLevel; prepay_enabled: boolean }>('select client_level, prepay_enabled from public.profiles where id = $1', [uid]);
+    const level = p?.client_level ?? 'basic';
+    const fixedCleanerId = level === 'basic' ? null : await regularCleaner(tx, uid);
+    return { level, prepayEnabled: p?.prepay_enabled ?? false, fixedCleanerId, settings: await loadSettings(tx) };
+  });
 }
 
 /** A cleaner's track record and payouts on their way, for the loyalty card in their profile. */
@@ -140,7 +131,7 @@ export function markAllRead(uid: string) {
 }
 
 export function disputeQueue(uid: string) {
-  return userQuery<BookingListItem & { dispute: any }>(uid, `${LIST_SELECT.replace('b.mode,', 'b.mode, b.dispute,')} where b.status = 'disputed' order by (b.dispute->>'escalated')::boolean desc, b.updated_at`);
+  return userQuery<BookingListItem & { dispute: any }>(uid, `${LIST_SELECT.replace('b.mode,', 'b.mode, b.dispute,')} where b.status = 'disputed' order by (b.dispute->>'escalated')::boolean desc, (b.client_level = 'pro') desc, b.updated_at`);
 }
 
 export function verifiedCleaners(uid: string, comuna?: string) {
@@ -199,12 +190,10 @@ export function adminOverview() {
       `select o.id, o.amount, b.id booking_id, b.code booking_code, c.full_name client_name, o.created_at
          from public.payment_ops o join public.bookings b on b.id = o.booking_id join public.profiles c on c.id = b.client_id
         where o.op = 'refund' and o.status = 'manual' order by o.created_at`);
-    const plans = await tx.query<{ id: string; code: string; status: string; monthly_price: number; current_period_end: string | null; cancel_at_period_end: boolean; property_name: string; client_name: string; created_at: string }>(
-      `select pl.id, pl.code, pl.status, pl.monthly_price, pl.current_period_end, pl.cancel_at_period_end, pr.name property_name, u.full_name client_name, pl.created_at
-         from public.property_plans pl join public.properties pr on pr.id = pl.property_id join public.profiles u on u.id = pl.client_id
-        where pl.status in ('pending', 'active') order by pl.status desc, pl.current_period_end nulls first`);
-    const [planKpi] = await tx.query<{ active: number; mrr: number }>(
-      `select count(*)::int active, coalesce(sum(monthly_price), 0)::int mrr from public.property_plans where status = 'active'`);
+    const [levels] = await tx.query<{ plus: number; pro: number }>(
+      `select count(*) filter (where client_level = 'plus')::int plus, count(*) filter (where client_level = 'pro')::int pro from public.profiles where role = 'client'`);
+    const prepayAccounts = await tx.query<{ id: string; full_name: string; email: string; client_level: string }>(
+      `select p.id, p.full_name, u.email, p.client_level from public.profiles p join public.user_directory u on u.id = p.id where p.prepay_enabled order by p.full_name`);
     const [s] = await tx.query<{ settings: Record<string, number> }>('select settings from public.platform_settings where id = 1');
     const churnMinJobs = Number(s?.settings?.churnMinJobs ?? 3);
     const churnAlertDays = Number(s?.settings?.churnAlertDays ?? 21);
@@ -218,7 +207,7 @@ export function adminOverview() {
           and not exists (select 1 from public.bookings x where x.client_id = b.client_id and x.created_at > now() - make_interval(days => $2))
         order by count(*) desc limit 30`,
       [churnMinJobs, churnAlertDays]);
-    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows, transfers, manualRefunds, plans, planKpi, quietPairs, churnAlertDays };
+    return { kpi, rev, payouts, failedOps, cleaners, audit: auditRows, transfers, manualRefunds, levels, prepayAccounts, quietPairs, churnAlertDays };
   });
 }
 

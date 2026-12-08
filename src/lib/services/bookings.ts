@@ -15,6 +15,10 @@ import {
   buildChecklist,
   commissionFor,
   dueSystemAction,
+  levelUpMessage,
+  nextClientLevel,
+  withPrepay,
+  type ClientLevel,
   quote,
   transition,
   type Actor,
@@ -26,7 +30,7 @@ import {
 import { asService, asUser, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
 import { PaymentError, type PaymentProvider } from '@/lib/payments/types';
 import { chileToUtc, payoutDueAt, payoutPromise } from './time';
-import { expirePlans, planCovers } from './plans';
+
 
 export interface Deps {
   sql: Sql;
@@ -63,6 +67,7 @@ export function rowToState(r: BookingRow): BookingState {
     submittedAt: iso(r.submitted_at),
     reviewDeadline: iso(r.review_deadline),
     dispute: r.dispute ?? null,
+    clientLevel: r.client_level ?? 'basic',
   };
 }
 
@@ -135,19 +140,19 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
     }
 
     const settings = await loadSettings(tx);
-    const planCovered = await planCovers(tx, p.id, startsAt);
+    const [{ client_level: clientLevel }] = await tx.query<{ client_level: ClientLevel }>('select client_level from public.profiles where id = $1', [userId]);
     const equipmentBy = input.equipmentBy ?? p.equipment_by;
     // extras that do not apply to this kind of property are dropped (and not charged)
     input.extras = input.extras.filter((k) => extrasFor(p.usage).includes(k));
     const spec = { sqm: p.sqm, beds: p.beds, baths: p.baths };
-    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now, planCovered }, settings);
+    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now }, settings);
 
     const [b] = await tx.query<{ id: string; code: string }>(
       `insert into public.bookings (property_id, client_id, cleaner_id, mode, recurrence, cleaning_type, extras, equipment_by, comuna,
-          starts_at, deadline_at, notes, status, payment_state, price, total, cleaner_pay)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending',$14,$15,$16) returning id, code`,
+          starts_at, deadline_at, notes, status, payment_state, price, total, cleaner_pay, client_level)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending',$14,$15,$16,$17) returning id, code`,
       [p.id, userId, status === 'requested' ? input.cleanerId : null, input.mode, input.recurrence, input.type, input.extras, equipmentBy,
-        p.comuna, startsAt.toISOString(), deadlineAt?.toISOString() ?? null, input.notes, status, JSON.stringify(price), price.total, price.cleanerPay],
+        p.comuna, startsAt.toISOString(), deadlineAt?.toISOString() ?? null, input.notes, status, JSON.stringify(price), price.total, price.cleanerPay, clientLevel],
     );
     const tasks = buildChecklist(spec, input.type, input.extras, p.usage);
     for (const [i, t] of tasks.entries())
@@ -186,6 +191,14 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
       await tx.query(`update public.payments set state = 'failed', last_error = 'Reemplazado por otro método de pago', updated_at = now() where id = $1`, [existing.id]);
     } else if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
     const settings = await loadSettings(tx);
+    // prepay by transfer lowers the client fee for enabled accounts; any other method pays the list fee
+    const [{ prepay_enabled: prepayEnabled }] = await tx.query<{ prepay_enabled: boolean }>('select prepay_enabled from public.profiles where id = $1', [userId]);
+    const repriced = withPrepay(b.price, method === 'transfer' && prepayEnabled, settings);
+    if (repriced.total !== b.total) {
+      await tx.query('update public.bookings set price = $2, total = $3 where id = $1', [bookingId, JSON.stringify(repriced), repriced.total]);
+      b.price = repriced;
+      b.total = repriced.total;
+    }
     const [{ email }] = await tx.query<{ email: string }>('select email from public.user_directory where id = $1', [userId]);
     const key = `auth:${bookingId}:${randomUUID()}`;
     const [pay] = await tx.query<{ id: string }>(
@@ -356,6 +369,41 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
   return result.next;
 }
 
+/**
+ * Recompute a client's usage level after a completed turn (or from the cron).
+ * Moving up sends a thank-you notification; moving down is silent.
+ */
+export async function refreshClientLevel(tx: Sql, clientId: string, s: PlatformSettings, now: Date): Promise<ClientLevel> {
+  const [u] = await tx.query<{ client_level: ClientLevel; prepay_enabled: boolean; recent: number; keep: number }>(
+    `select p.client_level, p.prepay_enabled,
+            (select count(*)::int from public.bookings b where b.client_id = p.id and b.status = 'completed' and b.starts_at > $2::timestamptz - make_interval(days => $3)) recent,
+            (select count(*)::int from public.bookings b where b.client_id = p.id and b.status = 'completed' and b.starts_at > $2::timestamptz - make_interval(days => $4)) keep
+       from public.profiles p where p.id = $1`,
+    [clientId, now.toISOString(), s.clientLevelWindowDays, s.clientLevelKeepDays],
+  );
+  if (!u) return 'basic';
+  const level = nextClientLevel(u.client_level, { recentTurns: u.recent, keepTurns: u.keep, prepayEnabled: u.prepay_enabled }, s);
+  if (level === u.client_level) return level;
+  await tx.query('update public.profiles set client_level = $2, client_level_since = $3 where id = $1', [clientId, level, now.toISOString()]);
+  const rank = { basic: 0, plus: 1, pro: 2 };
+  const msg = rank[level] > rank[u.client_level] ? levelUpMessage(level) : null;
+  if (msg) await tx.query('insert into public.notifications (user_id, text) values ($1, $2)', [clientId, msg]);
+  return level;
+}
+
+/** The cleaner a Plus/Pro client has worked with most in the last 60 days, if still available: their "limpiadora fija". */
+export async function regularCleaner(tx: Sql, clientId: string): Promise<string | null> {
+  const [r] = await tx.query<{ cleaner_id: string }>(
+    `select b.cleaner_id from public.bookings b
+       join public.cleaner_profiles c on c.user_id = b.cleaner_id join public.profiles k on k.id = b.cleaner_id
+      where b.client_id = $1 and b.status = 'completed' and b.starts_at > now() - interval '60 days'
+        and c.verification_status = 'verified' and not k.suspended and (c.invited_by is null or c.invited_by = $1)
+      group by b.cleaner_id order by count(*) desc, max(b.starts_at) desc limit 1`,
+    [clientId],
+  );
+  return r?.cleaner_id ?? null;
+}
+
 /** What a cleaner has earned on the platform: drives their loyalty commission. */
 export async function trackRecord(tx: Sql, cleanerId: string, clientId: string) {
   const [r] = await tx.query<{ jobs_completed: number; reliability_pct: number | null; rating_avg: string; rating_count: number; with_client: number }>(
@@ -400,7 +448,9 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
   for (const n of effects.notify) {
     const targets =
       n.to === 'client' ? [row.client_id] : n.to === 'cleaner' ? [next.cleanerId ?? row.cleaner_id] : n.to === 'staff' ? staff : [n.to];
-    for (const t of targets) if (t && t !== actor.id) notes.push({ user_id: t, text: n.text });
+    // priority support: staff see Pro clients' cases flagged
+    const text = n.to === 'staff' && row.client_level === 'pro' && !n.text.startsWith('[Cliente Pro]') ? `[Cliente Pro] ${n.text}` : n.text;
+    for (const t of targets) if (t && t !== actor.id) notes.push({ user_id: t, text });
   }
   // same-day payout promise, stated in the cleaner's release notification
   if (payee && ops.some((o) => o.kind === 'payout')) {
@@ -415,6 +465,14 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
     JSON.stringify(ops), JSON.stringify(effects.events), JSON.stringify(notes),
     effects.incident ? JSON.stringify({ cleaner_id: effects.incident.cleanerId, kind: effects.incident.kind }) : null,
   ]);
+  if (next.status === 'completed' && row.status !== 'completed') {
+    const level = await refreshClientLevel(tx, row.client_id, extra.settings, extra.now);
+    if (level === 'pro') {
+      const [{ n }] = await tx.query<{ n: number }>(`select count(*)::int n from public.booking_photos where booking_id = $1 and kind = 'after'`, [row.id]);
+      await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [
+        row.client_id, row.id, `Reporte del turno ${row.code}: checklist completo y ${n} foto${n === 1 ? '' : 's'} del resultado. Ábrelo para verlas.`]);
+    }
+  }
   // loyalty commission: the cleaner's side of the price changes on accept / when they leave the job
   if (JSON.stringify(next.price) !== JSON.stringify(row.price))
     await tx.query('update public.bookings set price = $2, cleaner_pay = $3 where id = $1', [row.id, JSON.stringify(next.price), next.price.cleanerPay]);
@@ -550,7 +608,9 @@ export async function systemTick(deps: Deps) {
   });
   out.expired += stale.length;
 
-  await expirePlans(deps.sql, now).catch((e) => console.error('plans', e));
+  // client levels: quiet downgrades for clients who stopped booking
+  const leveled = await asService(deps.sql, (tx) => tx.query<{ id: string }>(`select id from public.profiles where role = 'client' and client_level <> 'basic' limit 500`));
+  for (const c of leveled) await asService(deps.sql, async (tx) => refreshClientLevel(tx, c.id, await loadSettings(tx), now));
 
   await processPaymentOps(deps);
   return out;

@@ -7,7 +7,7 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { loadSettings } from '@/lib/services/bookings';
 import { formatChile, payoutDueAt, payoutPromise } from '@/lib/services/time';
-import { confirmTransferAction, markPayoutsAction, markRefundsAction, recordPlanPaymentAction, runTickAction, updateCleanerAction } from './actions';
+import { confirmTransferAction, markPayoutsAction, markRefundsAction, runTickAction, setPrepayAction, updateCleanerAction } from './actions';
 
 export const metadata = { title: 'Administración' };
 
@@ -28,7 +28,6 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
     }, {}),
   ).sort((a, b) => a.due.getTime() - b.due.getTime());
   const overdue = byCleaner.filter((c) => c.due < now).length;
-  const expiringSoon = (end: string | null) => !!end && new Date(end).getTime() - now.getTime() < settings.planRenewalNoticeDays * 864e5;
 
   return (
     <div className="space-y-6">
@@ -115,38 +114,28 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Planes mensuales por propiedad</h2>
-          <span className="text-xs text-slate-500">{o.planKpi.active} activos · {formatCLP(o.planKpi.mrr)}/mes</span>
+          <h2 className="font-semibold">Clientes frecuentes y prepago</h2>
+          <span className="text-xs text-slate-500">{o.levels.plus} Plus · {o.levels.pro} Pro</span>
         </div>
-        <p className="muted mt-1 text-xs">Registra cada transferencia recibida con el código del plan: activa el plan o lo extiende {settings.planPeriodDays} días.</p>
-        {o.plans.length ? (
-          <ul className="mt-3 space-y-2">
-            {o.plans.map((p) => (
-              <li key={p.id}>
-                <form action={recordPlanPaymentAction} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
-                  <input type="hidden" name="planId" value={p.id} />
-                  <div className="min-w-40 flex-1">
-                    <div className="font-semibold">{p.code} · {p.property_name}</div>
-                    <div className="text-xs text-slate-500">
-                      {p.client_name} · {p.status === 'pending' ? `solicitado el ${formatChile(p.created_at)}` : `activo hasta ${formatChile(p.current_period_end!, { day: 'numeric', month: 'short' })}`}
-                      {p.cancel_at_period_end && ' · no renovará'}
-                      {p.status === 'active' && !p.cancel_at_period_end && expiringSoon(p.current_period_end) && <b className="text-amber-700"> · por vencer</b>}
-                    </div>
-                  </div>
-                  <div className="font-bold tabular-nums">{formatCLP(p.monthly_price)}</div>
-                  <input name="ref" className="input w-44" placeholder="N° de transferencia" required />
-                  <button className="btn btn-sm">{p.status === 'pending' ? 'Activar' : 'Registrar renovación'}</button>
-                </form>
-              </li>
+        <p className="muted mt-1 text-xs">Los niveles se ganan solos (Plus desde {settings.clientPlusTurns} turnos en {settings.clientLevelWindowDays} días, Pro desde {settings.clientProTurns}) y no se publican. El prepago por transferencia baja la tarifa {Math.round(settings.prepayFeeDiscountPct * 100)} puntos: habilítalo solo para oficinas con factura o administradores que lo pidan.</p>
+        <form action={setPrepayAction} className="mt-3 flex flex-wrap items-center gap-2">
+          <input name="email" type="email" className="input w-64" placeholder="correo del cliente" required />
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="enabled" defaultChecked />Prepago habilitado</label>
+          <button className="btn btn-sm">Guardar</button>
+        </form>
+        {o.prepayAccounts.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {o.prepayAccounts.map((c) => (
+              <li key={c.id}><b>{c.full_name}</b> <span className="text-xs text-slate-500">{c.email} · nivel {c.client_level}</span></li>
             ))}
           </ul>
-        ) : <p className="muted mt-2 text-sm">No hay planes solicitados ni activos.</p>}
+        )}
       </section>
 
       {o.quietPairs.length > 0 && (
         <section className="card border-amber-300">
           <h2 className="font-semibold">Clientes que dejaron de reservar con su limpiadora habitual</h2>
-          <p className="muted mt-1 text-xs">Trabajaron juntos varias veces y el cliente no reserva hace más de {o.churnAlertDays} días: puede que estén acordando por fuera. Llama al cliente y ofrécele el plan mensual o la comisión reducida para su limpiadora.</p>
+          <p className="muted mt-1 text-xs">Trabajaron juntos varias veces y el cliente no reserva hace más de {o.churnAlertDays} días: puede que estén acordando por fuera. Llama al cliente para saber cómo le fue y recordarle la garantía y el reemplazo que tiene en la app.</p>
           <ul className="mt-2 space-y-1 text-sm">
             {o.quietPairs.map((q) => (
               <li key={`${q.client_id}-${q.cleaner_id}`}><b>{q.client_name}</b> con <b>{q.cleaner_name}</b> · {q.jobs} limpiezas · última {formatChile(q.last_at, { day: 'numeric', month: 'short' })}</li>

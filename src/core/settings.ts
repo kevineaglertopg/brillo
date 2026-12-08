@@ -40,13 +40,21 @@ export interface PlatformSettings {
   repeatClientCommissionPct: number;
   /** payouts released before this hour (Chile time) are transferred the same day; later ones by noon the next day */
   payoutCutoffHour: number;
-  /** monthly plan per property (CLP): while active, bookings for that property pay no client fee */
-  planMonthlyPrice: number;
-  planPeriodDays: number;
-  /** remind the host this many days before the plan period ends */
-  planRenewalNoticeDays: number;
-  /** replacement guarantee: a paid job with no cleaner this many hours before start gets a bigger bonus and staff is alerted */
+  /**
+   * Client levels earned by usage, free and not advertised: completed turns in the last
+   * `clientLevelWindowDays` days. A level is kept while the client still reaches its
+   * threshold over `clientLevelKeepDays` days, so a slow month does not take it away.
+   */
+  clientPlusTurns: number;
+  clientProTurns: number;
+  clientLevelWindowDays: number;
+  clientLevelKeepDays: number;
+  /** points off the client fee for accounts enabled by an admin that prepay by bank transfer (offices, property managers) */
+  prepayFeeDiscountPct: number;
+  /** replacement guarantee: a paid job with no cleaner this many hours before start (by client level) gets a bigger bonus and staff is alerted */
   replacementBoostHours: number;
+  replacementBoostHoursPlus: number;
+  replacementBoostHoursPro: number;
   replacementBoostBonusPct: number;
   /** a direct request the chosen cleaner has not answered this many hours before start opens to other cleaners */
   directRequestTimeoutHours: number;
@@ -91,10 +99,14 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   repeatClientJobs: 3,
   repeatClientCommissionPct: 0.05,
   payoutCutoffHour: 18,
-  planMonthlyPrice: 9990,
-  planPeriodDays: 30,
-  planRenewalNoticeDays: 5,
+  clientPlusTurns: 4,
+  clientProTurns: 10,
+  clientLevelWindowDays: 30,
+  clientLevelKeepDays: 60,
+  prepayFeeDiscountPct: 0.03,
   replacementBoostHours: 12,
+  replacementBoostHoursPlus: 24,
+  replacementBoostHoursPro: 36,
   replacementBoostBonusPct: 0.25,
   directRequestTimeoutHours: 18,
   churnMinJobs: 3,

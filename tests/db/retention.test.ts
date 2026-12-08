@@ -5,7 +5,8 @@ vi.mock('server-only', () => ({}));
 import { asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
 import { MockProvider } from '../../src/lib/payments/mock';
 import { addPhoto, authorizePayment, createBooking, performAction, setTaskDone, systemTick, type Deps } from '../../src/lib/services/bookings';
-import { cancelPlan, expirePlans, recordPlanPayment, requestPlan } from '../../src/lib/services/plans';
+import { TransferProvider } from '../../src/lib/payments/transfer';
+import { setPrepay } from '../../src/lib/services/clients';
 import { chileToUtc } from '../../src/lib/services/time';
 
 let db: Db;
@@ -50,7 +51,7 @@ async function completeJob(daysAhead: number, prop = propId, who = cleaner) {
 beforeAll(async () => {
   db = await createDb();
   const provider = new MockProvider();
-  deps = { sql: pgliteSql(db), payments: provider, providers: { mock: provider }, now: () => new Date(clock) };
+  deps = { sql: pgliteSql(db), payments: provider, providers: { mock: provider, transfer: new TransferProvider() }, now: () => new Date(clock) };
   host = await signUp(db, 'host@x.cl', { role: 'client', full_name: 'Sofía' });
   host2 = await signUp(db, 'host2@x.cl', { role: 'client', full_name: 'Pedro' });
   cleaner = await signUp(db, 'k1@x.cl', { role: 'cleaner', full_name: 'Marta' });
@@ -86,64 +87,52 @@ describe('loyalty commission and same-day payouts', () => {
   });
 });
 
-describe('monthly plan per property', () => {
-  it('pending until an admin records the transfer; then bookings pay no client fee', async () => {
-    const plan = await requestPlan(deps, host, prop2);
-    expect(plan).toMatchObject({ status: 'pending', monthly_price: 9990 });
-    await expect(requestPlan(deps, host, prop2)).rejects.toThrow(/Ya solicitaste/);
-    await expect(requestPlan(deps, host2, prop2)).rejects.toThrow(/no encontrada/);
-    await asUser(db, host2);
-    expect((await db.query('select id from public.property_plans')).rows).toHaveLength(0); // RLS
-    await expect(db.query(`update public.property_plans set status = 'active'`)).rejects.toThrow();
+describe('client levels and prepay', () => {
+  it('a host who books often moves up to Plus with a thank-you, and new bookings carry the level', async () => {
+    // the first describe completed 4 turns for `host`
+    expect((await q('select client_level from public.profiles where id = $1', [host]))[0].client_level).toBe('plus');
+    const gifts = await q<{ text: string }>(`select text from public.notifications where user_id = $1 and text like '🎁%'`, [host]);
+    expect(gifts).toHaveLength(1);
+    expect(gifts[0].text).toMatch(/limpiadora fija/);
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: prop2, date: inDays(6), time: '10:00', type: 'turnover' });
+    expect((await booking(b.id)).client_level).toBe('plus');
+    // clients cannot give themselves a level or prepay
+    await asUser(db, host);
+    await expect(db.query(`update public.profiles set client_level = 'pro' where id = $1`, [host])).rejects.toThrow();
+    await expect(db.query(`update public.profiles set prepay_enabled = true where id = $1`, [host])).rejects.toThrow();
     await asSuper(db);
-
-    setClockTo(new Date());
-    const before = await createBooking(deps, host, { propertyId: prop2, date: inDays(6), time: '10:00', type: 'turnover' });
-    expect(before.price.fee).toBeGreaterThan(0);
-
-    await expect(recordPlanPayment(deps, support, plan.id, 'TRF-9')).rejects.toThrow(/administradores/);
-    const end = await recordPlanPayment(deps, admin, plan.id, 'TRF-9');
-    expect(Math.round((end.getTime() - clock) / 864e5)).toBe(30);
-    const covered = await createBooking(deps, host, { propertyId: prop2, date: inDays(6), time: '15:00', type: 'turnover' });
-    expect(covered.price).toMatchObject({ fee: 0, planCovered: true });
-    expect(covered.price.total).toBe(covered.price.service);
-    // beyond the paid period the fee applies again
-    const later = await createBooking(deps, host, { propertyId: prop2, date: inDays(40), time: '10:00', type: 'turnover' });
-    expect(later.price.fee).toBeGreaterThan(0);
-
-    // renewal extends from the current end, not from today
-    const end2 = await recordPlanPayment(deps, admin, plan.id, 'TRF-10');
-    expect(end2.getTime() - end.getTime()).toBe(30 * 864e5);
-    expect(await q('select amount from public.plan_payments where plan_id = $1', [plan.id])).toHaveLength(2);
   });
 
-  it('reminds before the period ends, and expires plans that were not renewed', async () => {
-    const plan = await requestPlan(deps, host, propId);
+  it('only admin-enabled accounts get the prepay fee, and only when paying by transfer', async () => {
     setClockTo(new Date());
-    await recordPlanPayment(deps, admin, plan.id, 'TRF-11');
-    expect(await expirePlans(deps.sql, new Date(clock + 26 * 864e5))).toEqual({ expired: 0, reminded: 1 });
-    expect(await expirePlans(deps.sql, new Date(clock + 27 * 864e5))).toEqual({ expired: 0, reminded: 0 }); // once
-    expect((await q(`select count(*)::int n from public.notifications where user_id = $1 and text like '%vence el%'`, [host]))[0].n).toBe(1);
-    await expirePlans(deps.sql, new Date(clock + 31 * 864e5));
-    expect((await q('select status from public.property_plans where id = $1', [plan.id]))[0].status).toBe('expired');
-  });
+    const b = await createBooking(deps, host2, { propertyId: (await property(host2, 'Oficina')), date: inDays(4), time: '10:00', type: 'turnover' });
+    await authorizePayment(deps, host2, b.id, undefined, 'transfer');
+    expect((await booking(b.id)).total).toBe(b.price.total); // not enabled: list price
 
-  it('the host can withdraw a request or stop renewing', async () => {
-    const other = await property(host2, 'Casa');
-    const p = await requestPlan(deps, host2, other);
-    await expect(cancelPlan(deps, host, p.id)).rejects.toThrow();
-    expect(await cancelPlan(deps, host2, p.id)).toBe('cancelled');
-    const p2 = await requestPlan(deps, host2, other);
-    await recordPlanPayment(deps, admin, p2.id, 'TRF-12');
-    expect(await cancelPlan(deps, host2, p2.id)).toBe('ends_at_period_end');
-    expect((await q('select status, cancel_at_period_end from public.property_plans where id = $1', [p2.id]))[0]).toEqual({ status: 'active', cancel_at_period_end: true });
+    await expect(setPrepay(deps, support, 'host2@x.cl', true)).rejects.toThrow(/administradores/);
+    await setPrepay(deps, admin, 'host2@x.cl', true);
+    expect((await q('select client_level, prepay_enabled from public.profiles where id = $1', [host2]))[0]).toEqual({ client_level: 'plus', prepay_enabled: true });
+
+    const c = await createBooking(deps, host2, { propertyId: (await q<{ id: string }>(`select id from public.properties where name = 'Oficina'`))[0].id, date: inDays(5), time: '10:00', type: 'turnover' });
+    await authorizePayment(deps, host2, c.id, undefined, 'transfer');
+    let row = await booking(c.id);
+    expect(row.price).toMatchObject({ feePct: 0.07, prepay: true });
+    expect(row.total).toBe(c.price.service + Math.round(c.price.service * 0.07));
+    expect((await q(`select amount from public.payments where booking_id = $1 and state = 'pending'`, [c.id]))[0].amount).toBe(row.total);
+    // switching to card goes back to the list fee
+    await authorizePayment(deps, host2, c.id);
+    row = await booking(c.id);
+    expect(row.total).toBe(c.price.total);
+    expect(row.price.feePct).toBe(0.1);
   });
 });
 
 describe('replacement guarantee (cron)', () => {
   it('boosts the bonus and alerts staff when nobody takes a paid job, then refunds 100% if nobody comes', async () => {
     setClockTo(new Date());
-    const b = await createBooking(deps, host2, { propertyId: (await q<{ id: string }>(`select id from public.properties where name = 'Casa'`))[0].id, date: inDays(3), time: '09:00', type: 'turnover' });
+    const casa = await property(host2, 'Casa');
+    const b = await createBooking(deps, host2, { propertyId: casa, date: inDays(3), time: '09:00', type: 'turnover' });
     await authorizePayment(deps, host2, b.id);
     const startsAt = chileToUtc(inDays(3), '09:00');
 

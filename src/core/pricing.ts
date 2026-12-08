@@ -28,8 +28,6 @@ export interface QuoteInput {
   recurrence: Recurrence;
   startsAt: Date;
   now: Date;
-  /** the property has an active monthly plan covering `startsAt`: no client fee */
-  planCovered?: boolean;
 }
 
 export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
@@ -50,7 +48,7 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
 
   const service = roundTo500(base + extras + urgency);
   const byoc = mode === 'byoc';
-  const feePct = input.planCovered ? 0 : byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
+  const feePct = byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
   const commissionPct = byoc ? 0 : s.cleanerCommissionPct;
   const fee = Math.round(service * feePct);
   const cleanerPay = Math.round(service * (1 - commissionPct));
@@ -69,8 +67,20 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
     total: service + fee,
     cleanerPay,
     listCommissionPct: commissionPct,
-    ...(input.planCovered ? { planCovered: true } : {}),
+    listFeePct: feePct,
   };
+}
+
+/**
+ * Prepay by bank transfer (accounts enabled by an admin): the client fee drops by
+ * `prepayFeeDiscountPct` points; Brillo saves the card processor's fee, so it still
+ * earns more per turn. `on = false` restores the list fee (e.g. switching back to card).
+ */
+export function withPrepay(price: PriceSnapshot, on: boolean, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
+  const list = price.listFeePct ?? price.feePct;
+  const feePct = on ? Math.max(0, Math.round((list - s.prepayFeeDiscountPct) * 1000) / 1000) : list;
+  const fee = Math.round(price.service * feePct);
+  return { ...price, listFeePct: list, feePct, fee, total: price.service + fee, prepay: on && feePct < list ? true : undefined };
 }
 
 function validateProperty(p: PropertySpec) {

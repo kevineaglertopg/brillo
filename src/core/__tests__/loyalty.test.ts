@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, SYSTEM, commissionFor, computeSettlement, cleanerTier, dueSystemAction, nextTier, quote, transition, withCommission, type Actor, type BookingState } from '..';
+import { DEFAULT_SETTINGS, SYSTEM, commissionFor, computeSettlement, cleanerTier, dueSystemAction, levelUpMessage, nextClientLevel, nextTier, quote, transition, withCommission, withPrepay, type Actor, type BookingState } from '..';
 import { payoutDueAt, payoutPromise } from '../../lib/services/time';
 
 const rec = (o: Partial<Parameters<typeof cleanerTier>[0]> = {}) => ({ jobsCompleted: 0, reliabilityPct: null, ratingAvg: 0, ratingCount: 0, jobsWithClient: 0, ...o });
@@ -38,12 +38,30 @@ describe('loyalty commission', () => {
     }
   });
 
-  it('the monthly plan waives the client fee', () => {
+  it('prepay by transfer takes 3 points off the client fee, and can be undone', () => {
     const base = { property: { sqm: 55, beds: 1, baths: 1 }, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, mode: 'market' as const, recurrence: 'none' as const, startsAt: new Date('2026-12-10T12:00:00Z'), now: new Date('2026-12-01T12:00:00Z') };
-    const plan = quote({ ...base, planCovered: true });
-    expect(plan).toMatchObject({ fee: 0, feePct: 0, planCovered: true });
-    expect(plan.total).toBe(plan.service);
-    expect(plan.cleanerPay).toBe(quote(base).cleanerPay);
+    const p = quote(base);
+    const pre = withPrepay(p, true);
+    expect(pre).toMatchObject({ feePct: 0.07, listFeePct: 0.1, prepay: true, cleanerPay: p.cleanerPay });
+    expect(pre.total).toBe(pre.service + Math.round(pre.service * 0.07));
+    expect(withPrepay(pre, true).feePct).toBe(0.07); // idempotent
+    expect(withPrepay(pre, false)).toMatchObject({ feePct: 0.1, total: p.total, prepay: undefined });
+    expect(withPrepay(quote({ ...base, recurrence: 'weekly' }), true).feePct).toBe(0.05); // homes with recurring bookings: 8 % → 5 %
+  });
+});
+
+describe('client levels', () => {
+  const u = (recentTurns: number, keepTurns = recentTurns, prepayEnabled = false) => ({ recentTurns, keepTurns, prepayEnabled });
+  it('go up with usage, are kept through a slow month and come down quietly', () => {
+    expect(nextClientLevel('basic', u(3))).toBe('basic');
+    expect(nextClientLevel('basic', u(4))).toBe('plus');
+    expect(nextClientLevel('plus', u(10))).toBe('pro');
+    expect(nextClientLevel('pro', u(2, 11))).toBe('pro'); // slow month, still 10+ over 60 days
+    expect(nextClientLevel('pro', u(2, 6))).toBe('plus');
+    expect(nextClientLevel('plus', u(0, 1))).toBe('basic');
+    expect(nextClientLevel('basic', u(0, 0, true))).toBe('plus'); // prepay accounts (offices) start at Plus
+    expect(levelUpMessage('plus')).toMatch(/limpiadora fija/);
+    expect(levelUpMessage('basic')).toBeNull();
   });
 });
 
@@ -69,6 +87,10 @@ describe('replacement guarantee', () => {
     const boosted = transition(b(), { type: 'boost_replacement' }, SYSTEM, at(61)).next;
     expect(boosted.bonus).toBe(Math.round(price.cleanerPay * DEFAULT_SETTINGS.replacementBoostBonusPct));
     expect(dueSystemAction(boosted, at(62))).toBeNull(); // only once
+    // frequent clients get the guarantee earlier
+    expect(dueSystemAction(b({ clientLevel: 'plus' }), at(49))).toEqual({ type: 'boost_replacement' });
+    expect(dueSystemAction(b({ clientLevel: 'pro' }), at(37))).toEqual({ type: 'boost_replacement' });
+    expect(dueSystemAction(b({ clientLevel: 'pro' }), at(35))).toBeNull();
     expect(() => transition(b(), { type: 'boost_replacement' }, cleaner, at(61))).toThrow();
 
     const req = b({ status: 'requested', mode: 'direct', cleanerId: 'k1' });

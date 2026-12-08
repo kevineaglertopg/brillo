@@ -24,6 +24,7 @@ import type {
 } from './types';
 import { formatCLP } from './pricing';
 import { withCommission } from './loyalty';
+import { replacementBoostHoursFor } from './client-levels';
 
 export class DomainError extends Error {
   constructor(
@@ -427,12 +428,13 @@ export function transition(
       forbid(actor.role === 'system');
       requireStatus(b, 'open');
       if (!isPaid(b)) throw new DomainError('La reserva no está pagada', 'invalid_state');
-      if ((startsAt - t) / H > s.replacementBoostHours) throw new DomainError('Aún hay tiempo para encontrar limpiador', 'too_early');
+      const boostHours = replacementBoostHoursFor(b.clientLevel, s);
+      if ((startsAt - t) / H > boostHours) throw new DomainError('Aún hay tiempo para encontrar limpiador', 'too_early');
       const target = Math.round(b.price.cleanerPay * s.replacementBoostBonusPct);
       if (b.bonus >= target) throw new DomainError('El bono de reemplazo ya está activo', 'invalid_state');
       next.bonus = target;
       fx.events.push(`Garantía de reemplazo activada: bono de ${formatCLP(target)} para quien tome el turno`);
-      fx.notify.push({ to: 'staff', text: `Turno ${b.id} sin limpiador a menos de ${s.replacementBoostHours} h del inicio: contacta limpiadoras disponibles.` });
+      fx.notify.push({ to: 'staff', text: `${b.clientLevel === 'pro' ? '[Cliente Pro] ' : ''}Turno ${b.id} sin limpiador a menos de ${boostHours} h del inicio: contacta limpiadoras disponibles.` });
       fx.notify.push({ to: 'client', text: 'Aún no hay limpiador confirmado: activamos la garantía de reemplazo con bono prioritario. Si nadie toma el turno, te devolvemos el 100%.' });
       break;
     }
@@ -490,7 +492,7 @@ export function dueSystemAction(b: BookingState, now: Date, s: PlatformSettings 
     const grace = b.bonus > 0 ? REPLACEMENT_GRACE_HOURS * H : 0;
     if (t >= startsAt + grace) return { type: 'expire_unfilled' };
     if (b.status === 'requested' && (startsAt - t) / H <= s.directRequestTimeoutHours) return { type: 'release_request' };
-    if (b.status === 'open' && (startsAt - t) / H <= s.replacementBoostHours && b.bonus < Math.round(b.price.cleanerPay * s.replacementBoostBonusPct))
+    if (b.status === 'open' && (startsAt - t) / H <= replacementBoostHoursFor(b.clientLevel, s) && b.bonus < Math.round(b.price.cleanerPay * s.replacementBoostBonusPct))
       return { type: 'boost_replacement' };
   }
   if (b.status === 'submitted' && b.reviewDeadline && t >= new Date(b.reviewDeadline).getTime()) return { type: 'auto_release' };

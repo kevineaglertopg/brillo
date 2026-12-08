@@ -6,7 +6,7 @@ Marketplace de limpieza para anfitriones de Airbnb y administradores de propieda
 - **Limpiadores**: verificación, trabajos disponibles por comuna, check-in, checklist por ambiente, fotos, pago asegurado.
 - **Soporte**: cola de casos, negociación de reembolsos, resolución con evidencias, reasignación con bono.
 - **Administración**: verificación de limpiadores, pagos a limpiadores (CSV para el banco), auditoría, métricas.
-- **Retención**: comisión decreciente por nivel y por cliente recurrente, pago a limpiadoras el mismo día, plan mensual por propiedad sin tarifa de servicio, reemplazo garantizado y alerta de clientes que dejan de reservar. Ver [`docs/retencion.md`](docs/retencion.md).
+- **Retención**: comisión decreciente por nivel y por cliente recurrente, pago a limpiadoras el mismo día, niveles de cliente gratis por uso, prepago por transferencia para cuentas habilitadas, reemplazo garantizado y alerta de clientes que dejan de reservar. Ver [`docs/retencion.md`](docs/retencion.md).
 
 ## Correr en local (sin cuentas externas)
 

@@ -100,9 +100,14 @@ export interface PriceSnapshot {
   listCommissionPct?: number;
   /** loyalty tier or reason that set the commission, e.g. "Oro" or "Cliente recurrente" */
   commissionReason?: string;
-  /** the client fee is waived because the property has an active monthly plan */
-  planCovered?: boolean;
+  /** client fee before the prepay discount */
+  listFeePct?: number;
+  /** the client fee was lowered because the account prepays by bank transfer */
+  prepay?: boolean;
 }
+
+/** Earned by usage, never sold: plus = fixed cleaner + replacement priority; pro = also first replacement, photo report, priority support. */
+export type ClientLevel = 'basic' | 'plus' | 'pro';
 
 export type DisputeReason =
   | 'incomplete'
@@ -151,6 +156,8 @@ export interface BookingState {
   submittedAt: string | null;
   reviewDeadline: string | null;
   dispute: Dispute | null;
+  /** the host's usage level when the booking was made (sets replacement priority) */
+  clientLevel?: ClientLevel;
 }
 
 export interface Actor {

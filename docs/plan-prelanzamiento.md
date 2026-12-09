@@ -32,7 +32,7 @@ Duración estimada: **10 a 14 semanas**. Las fases se solapan; las fechas son re
 - [ ] Decidir el nombre y, **el mismo día**, comprar el dominio y reservar las redes.
 - [ ] Logo simple y colores (puede ser con Canva al inicio).
 - [ ] Solicitar la **marca en INAPI** (se paga por clase; mínimo clase 37 y 42).
-- [ ] Me avisas el nombre → **actualizo la app** (nombre, logo, textos, correos).
+- [x] Nombre elegido: **Naki** (dominio `naki.cl`, redes `@nakichile`) → app actualizada (nombre, logo provisorio, textos, correos).
 
 ## Fase 1 · Validación y comunidad (semanas 1–6, en paralelo)
 
@@ -77,7 +77,7 @@ Antes de gastar en publicidad, confirma que la gente pagaría.
 Estrategia: empezar con fondos pequeños y rápidos, usar el piloto como evidencia para fondos más grandes,
 y dejar la inversión privada para cuando haya tracción.
 
-| Opción | Para qué etapa | Monto aprox. | Cómo se postula | Encaje con Brillo |
+| Opción | Para qué etapa | Monto aprox. | Cómo se postula | Encaje con Naki |
 |---|---|---|---|---|
 | **Sercotec – Capital Semilla Emprende** | Idea o negocio que recién parte (persona natural) | ~$3,5 millones | Convocatoria anual por región en sercotec.cl | Bueno para arrancar; revisa si exige no tener inicio de actividades |
 | **CORFO – Semilla Inicia** | Emprendimientos innovadores en etapa temprana | hasta ~$15–17 millones (subsidio) | A través de una **incubadora** (agente operador) | Muy bueno: plataforma digital escalable |

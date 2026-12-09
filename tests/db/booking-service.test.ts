@@ -250,7 +250,7 @@ describe('booking lifecycle with escrow', () => {
     await performAction(deps, cleaner2, b.id, { type: 'cancel' });
     const row = await booking(b.id);
     expect(row).toMatchObject({ status: 'open', cleaner_id: null });
-    expect(row.bonus).toBeGreaterThan(0); // paid by Brillo to attract a replacement
+    expect(row.bonus).toBeGreaterThan(0); // paid by Naki to attract a replacement
     expect(await q('select 1 from public.ledger_entries where booking_id = $1', [b.id])).toHaveLength(0); // no charge to the cleaner
     const [inc] = await q<{ id: number; kind: string }>('select id, kind from public.cleaner_incidents where booking_id = $1', [b.id]);
     expect(inc.kind).toBe('late_cancel');

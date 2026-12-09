@@ -223,7 +223,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             {(isClient || isStaff) && (
               <>
                 <Row k="Servicio" v={formatCLP(b.price.service)} />
-                <Row k={`Tarifa Brillo (${Math.round(b.price.feePct * 100)}%)`} v={formatCLP(b.price.fee)} />
+                <Row k={`Tarifa Naki (${Math.round(b.price.feePct * 100)}%)`} v={formatCLP(b.price.fee)} />
                 <Row k={<b>Total</b>} v={<b>{formatCLP(b.total)}</b>} />
               </>
             )}

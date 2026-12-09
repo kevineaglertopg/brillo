@@ -1,11 +1,11 @@
 import { PaymentError, type AuthorizeInput, type PaymentProvider, type ProviderResult } from './types';
 
 /**
- * Bank transfer ("transferencia bancaria") paid by the host to Brillo's account.
+ * Bank transfer ("transferencia bancaria") paid by the host to Naki's account.
  * There is no API: the payment stays `pending` until an admin confirms the money
  * arrived; refunds are bank transfers that an admin performs and records.
  *
- * Unlike card payments (held by the PSP), here the money sits in Brillo's bank
+ * Unlike card payments (held by the PSP), here the money sits in Naki's bank
  * account until the booking is settled — see the legal brief (custody of funds).
  */
 export class TransferProvider implements PaymentProvider {
@@ -52,10 +52,10 @@ export function transferDetails(): TransferDetails {
       bank: e.TRANSFER_BANK ?? '',
       accountType: e.TRANSFER_ACCOUNT_TYPE ?? 'Cuenta corriente',
       accountNumber: e.TRANSFER_ACCOUNT_NUMBER,
-      holder: e.TRANSFER_HOLDER ?? 'Brillo SpA',
+      holder: e.TRANSFER_HOLDER ?? 'Naki SpA',
       rut: e.TRANSFER_RUT ?? '',
       email: e.TRANSFER_EMAIL ?? '',
       demo: false,
     };
-  return { bank: 'Banco de ejemplo', accountType: 'Cuenta corriente', accountNumber: '00-000-00000-00', holder: 'Brillo SpA (en formación)', rut: '77.777.777-7', email: 'pagos@brillo.cl', demo: true };
+  return { bank: 'Banco de ejemplo', accountType: 'Cuenta corriente', accountNumber: '00-000-00000-00', holder: 'Naki SpA (en formación)', rut: '77.777.777-7', email: 'pagos@naki.cl', demo: true };
 }

@@ -18,14 +18,14 @@ export default function Privacy() {
           <li><b>Propiedades:</b> dirección, características e instrucciones de acceso. Para calcular el precio y permitir el servicio. El acceso se muestra solo al limpiador asignado, cerca de la fecha.</li>
           <li><b>Limpiadores:</b> RUT, cédula, selfie y certificado de antecedentes. Solo para verificar identidad e idoneidad (base: consentimiento y ejecución del contrato). Se conservan el tiempo mínimo necesario.</li>
           <li><b>Evidencias:</b> fotos del antes y después, checklist y mensajes. Para acreditar el servicio y resolver reclamos. Se recomienda no fotografiar personas ni documentos.</li>
-          <li><b>Pagos:</b> Brillo no almacena datos de tarjetas; los procesa el proveedor de pagos. Guardamos identificadores de transacción y montos.</li>
+          <li><b>Pagos:</b> Naki no almacena datos de tarjetas; los procesa el proveedor de pagos. Guardamos identificadores de transacción y montos.</li>
         </ul>
         <h2>Con quién los compartimos</h2>
         <p>Con la otra parte de cada reserva (solo lo necesario), el proveedor de pagos, el proveedor de infraestructura (base de datos y almacenamiento) y autoridades cuando la ley lo exija. No vendemos datos personales.</p>
         <h2>Seguridad</h2>
         <p>Control de acceso por fila en la base de datos, URLs firmadas de corta duración para las fotos, cifrado en tránsito y registro de auditoría de acciones sensibles.</p>
         <h2>Tus derechos</h2>
-        <p>Acceso, rectificación, supresión, oposición, portabilidad y bloqueo. Escríbenos a privacidad@brillo.cl.</p>
+        <p>Acceso, rectificación, supresión, oposición, portabilidad y bloqueo. Escríbenos a privacidad@naki.cl.</p>
       </article>
     </main>
   );

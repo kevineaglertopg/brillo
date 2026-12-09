@@ -1,5 +1,5 @@
 /**
- * Brillo domain types. All money is in Chilean pesos (CLP), integer, no decimals.
+ * Naki domain types. All money is in Chilean pesos (CLP), integer, no decimals.
  */
 
 export type Role = 'client' | 'cleaner' | 'support' | 'admin';
@@ -67,8 +67,8 @@ export type BookingStatus =
 
 /**
  * Payment state as reported by the payment provider (PSP).
- * Brillo never custodies funds: the PSP authorizes ("holds") the client's
- * payment and Brillo only instructs it to capture, void or refund.
+ * Naki never custodies funds: the PSP authorizes ("holds") the client's
+ * payment and Naki only instructs it to capture, void or refund.
  */
 export type PaymentState =
   | 'pending' // not yet authorized (e.g. booking far in the future)
@@ -86,10 +86,10 @@ export interface PriceSnapshot {
   urgent: boolean;
   /** price of the cleaning service itself */
   service: number;
-  /** client service fee charged by Brillo on top of the service */
+  /** client service fee charged by Naki on top of the service */
   fee: number;
   feePct: number;
-  /** commission Brillo keeps from the service */
+  /** commission Naki keeps from the service */
   commission: number;
   commissionPct: number;
   /** what the client pays: service + fee */

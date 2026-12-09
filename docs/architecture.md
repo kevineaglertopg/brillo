@@ -24,7 +24,7 @@ Browser ──► Next.js 16 (App Router, server actions)
 ## Money invariants
 
 - `charge − refund = cleaner payout + platform net` for every settlement (property-tested over random amounts).
-- Brillo never stores card data and never holds a user balance; it only instructs the PSP to capture, void or refund.
+- Naki never stores card data and never holds a user balance; it only instructs the PSP to capture, void or refund.
 - Every PSP instruction is written to `payment_ops` **in the same transaction** as the booking change, then executed with an idempotency key; failures retry with exponential backoff and alert staff after 8 attempts.
 
 ## Security

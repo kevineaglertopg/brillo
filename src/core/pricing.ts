@@ -73,7 +73,7 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
 
 /**
  * Prepay by bank transfer (accounts enabled by an admin): the client fee drops by
- * `prepayFeeDiscountPct` points; Brillo saves the card processor's fee, so it still
+ * `prepayFeeDiscountPct` points; Naki saves the card processor's fee, so it still
  * earns more per turn. `on = false` restores the list fee (e.g. switching back to card).
  */
 export function withPrepay(price: PriceSnapshot, on: boolean, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {

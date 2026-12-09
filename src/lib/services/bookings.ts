@@ -199,7 +199,7 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
       bookingId,
       bookingCode: prep.b.code,
       amount: prep.b.total,
-      description: `Brillo · limpieza ${prep.b.code}`,
+      description: `Naki · limpieza ${prep.b.code}`,
       payerEmail: prep.email,
       holdOnly: prep.holdOnly,
       platformFee: prep.b.total - prep.b.cleaner_pay,
@@ -547,7 +547,7 @@ export async function processPaymentOps(deps: Deps) {
           newState = (await psp.refund(needPid(), op.amount!, op.idempotency_key)).state;
           break;
         case 'charge_tip': {
-          const link = await deps.payments.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Brillo', idempotencyKey: op.idempotency_key });
+          const link = await deps.payments.createTipLink({ bookingId: op.booking_id, amount: op.amount!, description: 'Propina para tu limpiador(a) · Naki', idempotencyKey: op.idempotency_key });
           ref = link.ref;
           await asService(deps.sql, async (tx) => {
             const [b] = await tx.query<BookingRow>('select client_id from public.bookings where id = $1', [op.booking_id]);

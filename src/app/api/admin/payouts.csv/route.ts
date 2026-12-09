@@ -24,6 +24,6 @@ export async function GET() {
     .map((r) => r.map(cell).join(';'))
     .join('\r\n');
   return new NextResponse('﻿' + csv, {
-    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="brillo-pagos-${new Date().toISOString().slice(0, 10)}.csv"` },
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="naki-pagos-${new Date().toISOString().slice(0, 10)}.csv"` },
   });
 }

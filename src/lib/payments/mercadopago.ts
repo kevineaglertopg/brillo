@@ -1,7 +1,7 @@
 /**
  * Mercado Pago (Chile) adapter — REST API, no SDK.
  *
- * Model: Brillo is the collector through its Mercado Pago account acting as
+ * Model: Naki is the collector through its Mercado Pago account acting as
  * collection agent ("mandato de cobro") for the cleaner; cards are AUTHORIZED
  * with `capture: false` and captured (fully or partially) or cancelled when the
  * booking is settled. Cleaner payouts are a staff-approved bank transfer batch.
@@ -94,7 +94,7 @@ export class MercadoPagoProvider implements PaymentProvider {
         capture: !i.holdOnly,
         description: i.description,
         external_reference: i.bookingId,
-        statement_descriptor: 'BRILLO',
+        statement_descriptor: 'NAKI',
         payer: { email: i.payerEmail },
         notification_url: this.opts.notificationUrl,
         metadata: { booking_code: i.bookingCode },

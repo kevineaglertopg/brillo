@@ -5,8 +5,8 @@ export const DEMO_USERS = [
   { email: 'marta@demo.cl', role: 'cleaner', name: 'Marta Soto' },
   { email: 'camila@demo.cl', role: 'cleaner', name: 'Camila Núñez' },
   { email: 'diego@demo.cl', role: 'cleaner', name: 'Diego Araya' },
-  { email: 'soporte@demo.cl', role: 'support', name: 'Laura · Soporte Brillo' },
-  { email: 'admin@demo.cl', role: 'admin', name: 'Admin Brillo' },
+  { email: 'soporte@demo.cl', role: 'support', name: 'Laura · Soporte Naki' },
+  { email: 'admin@demo.cl', role: 'admin', name: 'Admin Naki' },
 ] as const;
 
 export const DEMO_EMAILS: string[] = DEMO_USERS.map((u) => u.email);

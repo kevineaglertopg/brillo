@@ -14,7 +14,7 @@ function fakeFetch(responses: { status: number; body: unknown }[]) {
 }
 
 const input = {
-  bookingId: 'b1', bookingCode: 'R-1', amount: 22140, description: 'Brillo', payerEmail: 'a@b.cl', holdOnly: true,
+  bookingId: 'b1', bookingCode: 'R-1', amount: 22140, description: 'Naki', payerEmail: 'a@b.cl', holdOnly: true,
   platformFee: 4100, idempotencyKey: 'k1', cardToken: 'tok_123456', paymentMethodId: 'visa',
 };
 

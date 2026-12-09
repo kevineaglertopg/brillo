@@ -80,7 +80,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <div>
               <h2 className="h1">Ingresar</h2>
               <p className="muted mt-1 text-sm">
-                ¿Nuevo en Brillo? <Link href="/ingresar?registro=1" className="font-semibold text-indigo-600">Crea tu cuenta</Link>
+                ¿Nuevo en Naki? <Link href="/ingresar?registro=1" className="font-semibold text-indigo-600">Crea tu cuenta</Link>
               </p>
             </div>
             <form action={signIn} className="flex flex-col gap-3">

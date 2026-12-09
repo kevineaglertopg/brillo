@@ -1,4 +1,4 @@
-# Brillo
+# Naki
 
 Marketplace de limpieza para anfitriones de Airbnb y administradores de propiedades en Chile, con **pago retenido en garantía** hasta que el cliente aprueba el trabajo.
 
@@ -27,7 +27,7 @@ npm run build
 
 ## Producción
 
-1. **Supabase**: crea el proyecto, aplica `supabase/migrations/*` (`supabase db push`), activa Auth por correo.
+1. **Supabase**: crea el proyecto, aplica `supabase/migrations/*` (`supabase db push`), activa Auth por correo y carga las plantillas de [`supabase/templates`](supabase/templates/README.md).
 2. **Mercado Pago**: credenciales de producción, `PAYMENT_PROVIDER=mercadopago`, webhook a `/api/webhooks/mercadopago` con secreto.
 3. **Vercel**: variables de `.env.example`. Las tareas automáticas corren cada 5 min desde Supabase (`pg_cron`); ver [`docs/operations.md`](docs/operations.md).
 4. Revisión legal y tributaria antes de lanzar: ver [`docs/legal-brief-es.md`](docs/legal-brief-es.md).

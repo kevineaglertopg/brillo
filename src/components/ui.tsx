@@ -80,8 +80,11 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
 export function Logo({ dark = false }: { dark?: boolean }) {
   return (
     <span className={`flex items-center gap-2 text-xl font-extrabold ${dark ? 'text-white' : 'text-ink'}`}>
-      <i aria-hidden className="inline-block size-6 rotate-12 rounded-lg bg-gradient-to-br from-brand-500 to-indigo-500 shadow-lg shadow-brand-500/40" />
-      Brillo
+      {/* Logo provisorio: reemplazar por el definitivo cuando esté listo (ver src/app/icon.svg) */}
+      <i aria-hidden className="not-italic inline-flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-indigo-500 text-sm font-black leading-none text-white shadow-lg shadow-brand-500/40">
+        n
+      </i>
+      Naki
     </span>
   );
 }

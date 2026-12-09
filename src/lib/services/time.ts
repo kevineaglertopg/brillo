@@ -25,3 +25,34 @@ function tzOffsetMs(at: Date): number {
 export function formatChile(d: Date | string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) {
   return new Date(d).toLocaleString('es-CL', { timeZone: TZ, ...opts });
 }
+
+/** Calendar date (YYYY-MM-DD) and hour of an instant, in Chile. */
+export function chileParts(at: Date): { date: string; hour: number } {
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(at);
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit' }).format(at));
+  return { date, hour };
+}
+
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Same-day payout promise: money released before the cutoff hour (Chile) is
+ * transferred that same day (by 23:59); later releases by noon the next day.
+ * Chilean bank transfers (TEF) are instant every day, so weekends count.
+ */
+export function payoutDueAt(releasedAt: Date | string, cutoffHour: number): Date {
+  const { date, hour } = chileParts(new Date(releasedAt));
+  return hour < cutoffHour ? chileToUtc(date, '23:59') : chileToUtc(addDays(date, 1), '12:00');
+}
+
+/** "hoy antes de las 23:59" / "mañana antes de las 12:00", relative to `now`. */
+export function payoutPromise(due: Date, now: Date): string {
+  const d = chileParts(due).date;
+  const today = chileParts(now).date;
+  const when = d === today ? 'hoy' : d === addDays(today, 1) ? 'mañana' : formatChile(due, { weekday: 'long', day: 'numeric', month: 'short' });
+  return `${when} antes de las ${formatChile(due, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+}

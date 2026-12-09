@@ -7,7 +7,9 @@ import { formatCLP } from '@/core/pricing';
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
 interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null }
 
-export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty }: {
+export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty, fixedCleanerId }: {
+  /** frequent clients (Plus/Pro): their usual cleaner, proposed by default */
+  fixedCleanerId?: string;
   properties: Prop[];
   cleaners: Cleaner[];
   defaultDate: string;
@@ -19,8 +21,9 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   const [time, setTime] = useState('11:00');
   const [type, setType] = useState<'turnover' | 'deep'>('turnover');
   const [extras, setExtras] = useState<ExtraKey[]>([]);
-  const [mode, setMode] = useState<'market' | 'direct' | 'byoc'>('market');
-  const [cleanerId, setCleanerId] = useState('');
+  const fixed = cleaners.find((c) => c.user_id === fixedCleanerId && !c.invited_by);
+  const [mode, setMode] = useState<'market' | 'direct' | 'byoc'>(fixed ? 'direct' : 'market');
+  const [cleanerId, setCleanerId] = useState(fixed?.user_id ?? '');
   const [q, setQ] = useState<PriceSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -115,12 +118,15 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
               </label>
             ))}
           </div>
+          {fixed && mode === 'direct' && cleanerId === fixed.user_id && (
+            <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">Se la pedimos primero a {fixed.full_name}. Si no puede, la publicamos para otros limpiadores verificados con prioridad.</p>
+          )}
           {mode !== 'market' && (
             eligible.length ? (
               <label className="label">Limpiador
                 <select className="input" name="cleanerId" value={cleanerId} onChange={(e) => setCleanerId(e.target.value)} required>
                   <option value="">Elige…</option>
-                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? 'nuevo' : `${c.reliability_pct}% cumplimiento`} · {c.jobs_completed} trabajos</option>)}
+                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? '⭐ Tu limpiadora fija: ' : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? 'nuevo' : `${c.reliability_pct}% cumplimiento`} · {c.jobs_completed} trabajos</option>)}
                 </select>
               </label>
             ) : (
@@ -143,6 +149,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">
               🔒 No cobramos ahora: el proveedor de pagos retiene {formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.
             </p>
+            <p className="text-xs text-slate-500">Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.</p>
           </>
         ) : (
           <p className="muted text-sm">Calculando…</p>

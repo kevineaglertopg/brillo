@@ -23,6 +23,8 @@ import type {
   PaymentOp,
 } from './types';
 import { formatCLP } from './pricing';
+import { withCommission } from './loyalty';
+import { replacementBoostHoursFor } from './client-levels';
 
 export class DomainError extends Error {
   constructor(
@@ -37,7 +39,8 @@ export class DomainError extends Error {
 export const SYSTEM: Actor = { id: 'system', role: 'system' };
 
 export type BookingAction =
-  | { type: 'accept'; hasScheduleConflict?: boolean }
+  /** commissionPct: the accepting cleaner's loyalty commission, computed server-side from their track record */
+  | { type: 'accept'; hasScheduleConflict?: boolean; commissionPct?: number; commissionReason?: string }
   | { type: 'decline' }
   | { type: 'check_in' }
   | { type: 'submit'; evidence: { tasksDone: number; tasksTotal: number; afterPhotos: number } }
@@ -50,7 +53,11 @@ export type BookingAction =
   | { type: 'escalate' }
   | { type: 'resolve'; refundPct: number; note: string }
   | { type: 'reassign'; note: string }
-  | { type: 'cancel'; reason?: string };
+  | { type: 'cancel'; reason?: string }
+  // replacement guarantee (system only)
+  | { type: 'boost_replacement' }
+  | { type: 'release_request' }
+  | { type: 'expire_unfilled' };
 
 export interface TransitionResult {
   next: BookingState;
@@ -59,6 +66,9 @@ export interface TransitionResult {
 
 const H = 3_600_000;
 const REPLACEMENT_GRACE_HOURS = 12;
+/** price with the platform's list commission again (after the cleaner who had a loyalty discount leaves) */
+const listPrice = (b: BookingState) => withCommission(b.price, b.price.listCommissionPct ?? b.price.commissionPct);
+const isPaid = (b: BookingState) => b.payment === 'authorized' || b.payment === 'captured';
 const emptyEffects = (): Effects => ({ ledger: [], payments: [], notify: [], events: [] });
 
 const isStaff = (a: Actor) => a.role === 'support' || a.role === 'admin';
@@ -175,7 +185,13 @@ export function transition(
       if (action.hasScheduleConflict) throw new DomainError('Se cruza con otro trabajo tuyo', 'conflict');
       next.cleanerId = actor.id;
       next.status = 'accepted';
-      fx.events.push('Limpiador aceptó la reserva');
+      const listPct = b.price.listCommissionPct ?? b.price.commissionPct;
+      next.price = withCommission(b.price, action.commissionPct ?? listPct, action.commissionReason);
+      fx.events.push(
+        next.price.commissionPct < listPct
+          ? `Limpiador aceptó la reserva (comisión ${Math.round(next.price.commissionPct * 100)}%: ${next.price.commissionReason})`
+          : 'Limpiador aceptó la reserva',
+      );
       fx.notify.push({ to: 'client', text: 'Tu limpieza fue confirmada.' });
       break;
     }
@@ -360,7 +376,8 @@ export function transition(
       next.dispute = null;
       next.submittedAt = null;
       next.reviewDeadline = null;
-      next.bonus = Math.round(b.price.cleanerPay * s.reassignBonusPct);
+      next.price = listPrice(b);
+      next.bonus = Math.round(next.price.cleanerPay * s.reassignBonusPct);
       fx.events.push(`Soporte reasignó la reserva con bono de ${formatCLP(next.bonus)}: ${action.note}`);
       fx.notify.push({ to: 'client', text: 'Soporte está reasignando tu limpieza a otro limpiador con prioridad.' });
       if (b.cleanerId) fx.notify.push({ to: b.cleanerId, text: 'Soporte retiró tu asignación de esta reserva.' });
@@ -374,12 +391,13 @@ export function transition(
         next.cleanerId = null;
         next.status = 'open';
         next.mode = 'market';
+        next.price = listPrice(b);
         if (hoursLeft < s.freeCancelHours) {
           fx.incident = { cleanerId: actor.id, kind: 'late_cancel' };
-          next.bonus = Math.max(b.bonus, Math.round(b.price.cleanerPay * s.lateCleanerCancelBonusPct));
+          next.bonus = Math.max(b.bonus, Math.round(next.price.cleanerPay * s.lateCleanerCancelBonusPct));
         }
         fx.events.push(`El limpiador canceló${hoursLeft < s.freeCancelHours ? ' con poca anticipación' : ''}; buscando reemplazo`);
-        fx.notify.push({ to: 'client', text: 'Tu limpiador canceló. Estamos buscando un reemplazo verificado.' });
+        fx.notify.push({ to: 'client', text: 'Tu limpiador canceló. Reemplazo garantizado: ya estamos buscando otro limpiador verificado y, si nadie toma el turno, te devolvemos el 100%.' });
         break;
       }
       forbid(isClient(b, actor) || isStaff(actor));
@@ -405,6 +423,58 @@ export function transition(
       break;
     }
 
+    case 'boost_replacement': {
+      // replacement guarantee: nobody has taken a paid job close to its start
+      forbid(actor.role === 'system');
+      requireStatus(b, 'open');
+      if (!isPaid(b)) throw new DomainError('La reserva no está pagada', 'invalid_state');
+      const boostHours = replacementBoostHoursFor(b.clientLevel, s);
+      if ((startsAt - t) / H > boostHours) throw new DomainError('Aún hay tiempo para encontrar limpiador', 'too_early');
+      const target = Math.round(b.price.cleanerPay * s.replacementBoostBonusPct);
+      if (b.bonus >= target) throw new DomainError('El bono de reemplazo ya está activo', 'invalid_state');
+      next.bonus = target;
+      fx.events.push(`Garantía de reemplazo activada: bono de ${formatCLP(target)} para quien tome el turno`);
+      fx.notify.push({ to: 'staff', text: `${b.clientLevel === 'pro' ? '[Cliente Pro] ' : ''}Turno ${b.id} sin limpiador a menos de ${boostHours} h del inicio: contacta limpiadoras disponibles.` });
+      fx.notify.push({ to: 'client', text: 'Aún no hay limpiador confirmado: activamos la garantía de reemplazo con bono prioritario. Si nadie toma el turno, te devolvemos el 100%.' });
+      break;
+    }
+
+    case 'release_request': {
+      // the host's usual cleaner did not answer a direct request in time: open it to everyone
+      forbid(actor.role === 'system');
+      requireStatus(b, 'requested');
+      if ((startsAt - t) / H > s.directRequestTimeoutHours) throw new DomainError('La limpiadora aún tiene tiempo para responder', 'too_early');
+      const previous = b.cleanerId;
+      next.cleanerId = null;
+      next.status = 'open';
+      next.mode = 'market';
+      fx.events.push('La limpiadora elegida no respondió a tiempo; publicada para otros limpiadores verificados');
+      fx.notify.push({ to: 'client', text: 'Tu limpiadora habitual no respondió a tiempo. Publicamos el turno para otros limpiadores verificados con el mismo checklist.' });
+      if (previous) fx.notify.push({ to: previous, text: 'La solicitud directa venció y se publicó para otros limpiadores.' });
+      break;
+    }
+
+    case 'expire_unfilled': {
+      // last resort of the guarantee: no cleaner at all, the client gets everything back
+      forbid(actor.role === 'system');
+      requireStatus(b, 'open', 'requested');
+      const grace = b.bonus > 0 ? REPLACEMENT_GRACE_HOURS * H : 0;
+      if (t < startsAt + grace) throw new DomainError('Aún se puede asignar un limpiador', 'too_early');
+      if (b.payment === 'authorized') {
+        fx.payments.push({ kind: 'void' });
+        next.payment = 'voided';
+      } else if (b.payment === 'captured') {
+        fx.payments.push({ kind: 'refund', amount: b.price.total });
+        next.payment = 'refunded';
+      }
+      next.status = 'cancelled';
+      next.cleanerId = null;
+      fx.events.push('Sin limpiador disponible: reserva cancelada con devolución del 100%');
+      fx.notify.push({ to: 'client', text: 'No logramos asignar un limpiador a tiempo. Cancelamos la reserva y te devolvemos el 100%. Te pedimos disculpas.' });
+      fx.notify.push({ to: 'staff', text: `Reserva ${b.id} vencida sin limpiador: revisar cobertura de la comuna.` });
+      break;
+    }
+
     default: {
       const never: never = action;
       throw new DomainError(`Acción desconocida ${(never as { type: string }).type}`, 'invalid_input');
@@ -417,6 +487,14 @@ export function transition(
 /** Which bookings the background job must act on right now. */
 export function dueSystemAction(b: BookingState, now: Date, s: PlatformSettings = DEFAULT_SETTINGS): BookingAction | null {
   const t = now.getTime();
+  const startsAt = new Date(b.startsAt).getTime();
+  if ((b.status === 'open' || b.status === 'requested') && isPaid(b)) {
+    const grace = b.bonus > 0 ? REPLACEMENT_GRACE_HOURS * H : 0;
+    if (t >= startsAt + grace) return { type: 'expire_unfilled' };
+    if (b.status === 'requested' && (startsAt - t) / H <= s.directRequestTimeoutHours) return { type: 'release_request' };
+    if (b.status === 'open' && (startsAt - t) / H <= replacementBoostHoursFor(b.clientLevel, s) && b.bonus < Math.round(b.price.cleanerPay * s.replacementBoostBonusPct))
+      return { type: 'boost_replacement' };
+  }
   if (b.status === 'submitted' && b.reviewDeadline && t >= new Date(b.reviewDeadline).getTime()) return { type: 'auto_release' };
   if (b.status === 'disputed' && b.dispute && !b.dispute.escalated && t - new Date(b.dispute.openedAt).getTime() >= s.autoEscalateHours * H)
     return { type: 'escalate' };

@@ -3,23 +3,31 @@ import { Badge, Flash, Stat, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { adminOverview } from '@/lib/queries';
-import { formatChile } from '@/lib/services/time';
-import { confirmTransferAction, markPayoutsAction, markRefundsAction, runTickAction, updateCleanerAction } from './actions';
+import { getSql } from '@/lib/db/postgres';
+import { asService } from '@/lib/db/sql';
+import { loadSettings } from '@/lib/services/bookings';
+import { formatChile, payoutDueAt, payoutPromise } from '@/lib/services/time';
+import { confirmTransferAction, markPayoutsAction, markRefundsAction, runTickAction, setPrepayAction, updateCleanerAction } from './actions';
 
 export const metadata = { title: 'Administración' };
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireMe('admin');
-  const o = await adminOverview();
+  const [o, settings] = await Promise.all([adminOverview(), asService(getSql(), loadSettings)]);
+  const now = new Date();
+  // same-day payout promise: the oldest payout of each cleaner sets the deadline
   const byCleaner = Object.values(
-    o.payouts.reduce<Record<string, { name: string; rut: string | null; total: number; ids: string[]; codes: string[] }>>((acc, p) => {
-      acc[p.recipient_id] ??= { name: p.full_name, rut: p.rut, total: 0, ids: [], codes: [] };
+    o.payouts.reduce<Record<string, { name: string; rut: string | null; total: number; ids: string[]; codes: string[]; due: Date }>>((acc, p) => {
+      const due = payoutDueAt(p.created_at, settings.payoutCutoffHour);
+      acc[p.recipient_id] ??= { name: p.full_name, rut: p.rut, total: 0, ids: [], codes: [], due };
       acc[p.recipient_id].total += p.amount;
       acc[p.recipient_id].ids.push(p.id);
       acc[p.recipient_id].codes.push(p.booking_code);
+      if (due < acc[p.recipient_id].due) acc[p.recipient_id].due = due;
       return acc;
     }, {}),
-  );
+  ).sort((a, b) => a.due.getTime() - b.due.getTime());
+  const overdue = byCleaner.filter((c) => c.due < now).length;
 
   return (
     <div className="space-y-6">
@@ -32,7 +40,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
         <Stat label="Completadas" value={o.kpi.completed} hint={`GMV ${formatCLP(o.kpi.gmv)}`} />
         <Stat label="Ingresos netos Naki" value={formatCLP(o.rev.revenue)} />
         <Stat label="Retenido en garantía" value={formatCLP(o.rev.held)} hint="En el proveedor de pagos" />
-        <Stat label="Por pagar a limpiadores" value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} />
+        <Stat label="Por pagar a limpiadores" value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} hint={overdue ? `⚠️ ${overdue} fuera de plazo` : 'Al día'} />
       </div>
 
       {(o.transfers.length > 0 || o.manualRefunds.length > 0) && (
@@ -84,7 +92,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
           <h2 className="font-semibold">Pagos a limpiadores pendientes</h2>
           {o.payouts.length > 0 && <Link href="/api/admin/payouts.csv" className="btn btn-sm">Descargar CSV para el banco</Link>}
         </div>
-        <p className="muted mt-1 text-xs">Se generan cuando se libera un pago. Transfiere desde la cuenta del proveedor y registra el número de operación.</p>
+        <p className="muted mt-1 text-xs">Se generan cuando se libera un pago. Compromiso: lo liberado antes de las {settings.payoutCutoffHour}:00 se transfiere el mismo día; lo posterior, al día siguiente antes de las 12:00. Transfiere y registra el número de operación.</p>
         {byCleaner.length ? (
           <div className="mt-3 space-y-2">
             {byCleaner.map((c) => (
@@ -93,6 +101,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                 <div className="min-w-40 flex-1">
                   <div className="font-semibold">{c.name}</div>
                   <div className="text-xs text-slate-500">RUT {c.rut ?? '⚠️ falta'} · {c.codes.join(', ')}</div>
+                  <div className={`text-xs font-semibold ${c.due < now ? 'text-red-700' : 'text-slate-600'}`}>{c.due < now ? `Atrasado: vencía ${formatChile(c.due)}` : `Pagar ${payoutPromise(c.due, now)}`}</div>
                 </div>
                 <div className="font-bold tabular-nums">{formatCLP(c.total)}</div>
                 <input name="ref" className="input w-44" placeholder="N° de transferencia" required />
@@ -102,6 +111,38 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
           </div>
         ) : <p className="muted mt-2 text-sm">No hay pagos pendientes.</p>}
       </section>
+
+      <section className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Clientes frecuentes y prepago</h2>
+          <span className="text-xs text-slate-500">{o.levels.plus} Plus · {o.levels.pro} Pro</span>
+        </div>
+        <p className="muted mt-1 text-xs">Los niveles se ganan solos (Plus desde {settings.clientPlusTurns} turnos en {settings.clientLevelWindowDays} días, Pro desde {settings.clientProTurns}) y no se publican. El prepago por transferencia baja la tarifa {Math.round(settings.prepayFeeDiscountPct * 100)} puntos: habilítalo solo para oficinas con factura o administradores que lo pidan.</p>
+        <form action={setPrepayAction} className="mt-3 flex flex-wrap items-center gap-2">
+          <input name="email" type="email" className="input w-64" placeholder="correo del cliente" required />
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="enabled" defaultChecked />Prepago habilitado</label>
+          <button className="btn btn-sm">Guardar</button>
+        </form>
+        {o.prepayAccounts.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {o.prepayAccounts.map((c) => (
+              <li key={c.id}><b>{c.full_name}</b> <span className="text-xs text-slate-500">{c.email} · nivel {c.client_level}</span></li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {o.quietPairs.length > 0 && (
+        <section className="card border-amber-300">
+          <h2 className="font-semibold">Clientes que dejaron de reservar con su limpiadora habitual</h2>
+          <p className="muted mt-1 text-xs">Trabajaron juntos varias veces y el cliente no reserva hace más de {o.churnAlertDays} días: puede que estén acordando por fuera. Llama al cliente para saber cómo le fue y recordarle la garantía y el reemplazo que tiene en la app.</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {o.quietPairs.map((q) => (
+              <li key={`${q.client_id}-${q.cleaner_id}`}><b>{q.client_name}</b> con <b>{q.cleaner_name}</b> · {q.jobs} limpiezas · última {formatChile(q.last_at, { day: 'numeric', month: 'short' })}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {o.failedOps.length > 0 && (
         <section className="card border-red-200">

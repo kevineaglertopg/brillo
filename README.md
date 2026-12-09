@@ -6,6 +6,7 @@ Marketplace de limpieza para anfitriones de Airbnb y administradores de propieda
 - **Limpiadores**: verificación, trabajos disponibles por comuna, check-in, checklist por ambiente, fotos, pago asegurado.
 - **Soporte**: cola de casos, negociación de reembolsos, resolución con evidencias, reasignación con bono.
 - **Administración**: verificación de limpiadores, pagos a limpiadores (CSV para el banco), auditoría, métricas.
+- **Retención**: comisión decreciente por nivel y por cliente recurrente, pago a limpiadoras el mismo día, niveles de cliente gratis por uso, prepago por transferencia para cuentas habilitadas, reemplazo garantizado y alerta de clientes que dejan de reservar. Ver [`docs/retencion.md`](docs/retencion.md).
 
 ## Correr en local (sin cuentas externas)
 
@@ -20,7 +21,7 @@ npm run dev        # en otra terminal → http://localhost:3000
 ## Pruebas
 
 ```bash
-npm test           # 59 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio, adaptador de Mercado Pago
+npm test           # 71 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio, adaptador de Mercado Pago
 npm run typecheck
 npm run build
 ```

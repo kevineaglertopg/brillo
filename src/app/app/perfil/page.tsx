@@ -1,7 +1,13 @@
 import { Badge, Flash, flashFrom } from '@/components/ui';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
-import { cleanerProfile } from '@/lib/queries';
+import { cleanerTier, nextTier, type CleanerTrackRecord } from '@/core/loyalty';
+import { formatCLP } from '@/core/pricing';
+import { getSql } from '@/lib/db/postgres';
+import { asService } from '@/lib/db/sql';
+import { cleanerEarnings, cleanerProfile } from '@/lib/queries';
+import { loadSettings } from '@/lib/services/bookings';
+import { payoutDueAt, payoutPromise } from '@/lib/services/time';
 import { saveCleanerProfileAction } from './actions';
 
 export const metadata = { title: 'Mi perfil' };
@@ -16,7 +22,17 @@ const EQUIPMENT = ['Aspiradora', 'Mopa y balde', 'Productos ecológicos', 'Planc
 
 export default async function Profile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('cleaner');
-  const p = await cleanerProfile(me.id);
+  const [p, earnings, settings] = await Promise.all([cleanerProfile(me.id), cleanerEarnings(me.id), asService(getSql(), loadSettings)]);
+  const record: CleanerTrackRecord = {
+    jobsCompleted: earnings.record?.jobs_completed ?? 0,
+    reliabilityPct: earnings.record?.reliability_pct ?? null,
+    ratingAvg: Number(earnings.record?.rating_avg ?? 0),
+    ratingCount: earnings.record?.rating_count ?? 0,
+    jobsWithClient: 0,
+  };
+  const tier = cleanerTier(record, settings);
+  const next = nextTier(record, settings);
+  const now = new Date();
   const [label, cls] = VERIF[p?.verification_status ?? 'pending'];
   const steps = [
     ['Cédula de identidad', p?.id_verified],
@@ -29,6 +45,28 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <h1 className="h1">Mi perfil</h1>
       <Flash {...await flashFrom(searchParams)} />
       <div className="grid gap-5 lg:grid-cols-2">
+        <section className="card space-y-3">
+          <div className="flex items-center justify-between"><h2 className="font-semibold">Tu nivel</h2><Badge className="bg-brand-50 text-brand-700">{tier.label} · comisión {Math.round(tier.commissionPct * 100)}%</Badge></div>
+          <p className="text-sm text-slate-600">
+            {record.jobsCompleted} trabajos · {record.reliabilityPct == null ? 'sin historial de cumplimiento' : `${record.reliabilityPct}% de cumplimiento`} · {record.ratingCount ? `${record.ratingAvg.toFixed(1)}★` : 'sin calificaciones'}
+          </p>
+          {next ? (
+            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Para nivel <b>{next.tier.label}</b> (comisión {Math.round(next.tier.commissionPct * 100)}%) te falta: {next.missing.join(', ')}.</p>
+          ) : (
+            <p className="rounded-xl bg-green-50 p-3 text-xs text-green-800">Estás en el nivel más alto.</p>
+          )}
+          <p className="text-xs text-slate-500">Con clientes que ya atendiste {settings.repeatClientJobs} veces o más, tu comisión baja a {Math.round(settings.repeatClientCommissionPct * 100)}%.{earnings.savedLast30 > 0 && ` En los últimos 30 días ahorraste ${formatCLP(earnings.savedLast30)} en comisiones.`}</p>
+          {earnings.pending.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold">Pagos en camino</h3>
+              <ul className="mt-1 space-y-1 text-xs">
+                {earnings.pending.map((x, i) => (
+                  <li key={i} className="flex justify-between gap-2"><span>{x.booking_code} · llega {payoutPromise(payoutDueAt(x.created_at, settings.payoutCutoffHour), now)}</span><b className="tabular-nums">{formatCLP(x.amount)}</b></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Verificación</h2><Badge className={cls}>{label}</Badge></div>
           <ul className="space-y-2 text-sm">

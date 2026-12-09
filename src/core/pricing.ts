@@ -66,7 +66,21 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
     commissionPct,
     total: service + fee,
     cleanerPay,
+    listCommissionPct: commissionPct,
+    listFeePct: feePct,
   };
+}
+
+/**
+ * Prepay by bank transfer (accounts enabled by an admin): the client fee drops by
+ * `prepayFeeDiscountPct` points; Naki saves the card processor's fee, so it still
+ * earns more per turn. `on = false` restores the list fee (e.g. switching back to card).
+ */
+export function withPrepay(price: PriceSnapshot, on: boolean, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
+  const list = price.listFeePct ?? price.feePct;
+  const feePct = on ? Math.max(0, Math.round((list - s.prepayFeeDiscountPct) * 1000) / 1000) : list;
+  const fee = Math.round(price.service * feePct);
+  return { ...price, listFeePct: list, feePct, fee, total: price.service + fee, prepay: on && feePct < list ? true : undefined };
 }
 
 function validateProperty(p: PropertySpec) {

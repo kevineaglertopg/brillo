@@ -31,6 +31,46 @@ export interface PlatformSettings {
   checkInEarlyMinutes: number;
   /** PSP card authorizations expire; authorize at most this many days before the job */
   authorizeDaysBefore: number;
+
+  // ── retention: make staying on the platform worth more than leaving it ──
+  /** cleaner commission tiers by track record (highest qualifying tier wins) */
+  loyaltyTiers: LoyaltyTier[];
+  /** a cleaner who has completed this many jobs for the same host gets `repeatClientCommissionPct` with that host */
+  repeatClientJobs: number;
+  repeatClientCommissionPct: number;
+  /** payouts released before this hour (Chile time) are transferred the same day; later ones by noon the next day */
+  payoutCutoffHour: number;
+  /**
+   * Client levels earned by usage, free and not advertised: completed turns in the last
+   * `clientLevelWindowDays` days. A level is kept while the client still reaches its
+   * threshold over `clientLevelKeepDays` days, so a slow month does not take it away.
+   */
+  clientPlusTurns: number;
+  clientProTurns: number;
+  clientLevelWindowDays: number;
+  clientLevelKeepDays: number;
+  /** points off the client fee for accounts enabled by an admin that prepay by bank transfer (offices, property managers) */
+  prepayFeeDiscountPct: number;
+  /** replacement guarantee: a paid job with no cleaner this many hours before start (by client level) gets a bigger bonus and staff is alerted */
+  replacementBoostHours: number;
+  replacementBoostHoursPlus: number;
+  replacementBoostHoursPro: number;
+  replacementBoostBonusPct: number;
+  /** a direct request the chosen cleaner has not answered this many hours before start opens to other cleaners */
+  directRequestTimeoutHours: number;
+  /** admin alert: host–cleaner pairs with at least `churnMinJobs` completed jobs that stopped booking for `churnAlertDays` */
+  churnMinJobs: number;
+  churnAlertDays: number;
+}
+
+export interface LoyaltyTier {
+  key: string;
+  label: string;
+  minJobs: number;
+  /** null: not required */
+  minReliabilityPct: number | null;
+  minRating: number | null;
+  commissionPct: number;
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
@@ -50,4 +90,25 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   reassignBonusPct: 0.15,
   checkInEarlyMinutes: 60,
   authorizeDaysBefore: 5,
+
+  loyaltyTiers: [
+    { key: 'inicial', label: 'Inicial', minJobs: 0, minReliabilityPct: null, minRating: null, commissionPct: 0.1 },
+    { key: 'plata', label: 'Plata', minJobs: 20, minReliabilityPct: 90, minRating: 4.5, commissionPct: 0.07 },
+    { key: 'oro', label: 'Oro', minJobs: 60, minReliabilityPct: 95, minRating: 4.7, commissionPct: 0.05 },
+  ],
+  repeatClientJobs: 3,
+  repeatClientCommissionPct: 0.05,
+  payoutCutoffHour: 18,
+  clientPlusTurns: 4,
+  clientProTurns: 10,
+  clientLevelWindowDays: 30,
+  clientLevelKeepDays: 60,
+  prepayFeeDiscountPct: 0.03,
+  replacementBoostHours: 12,
+  replacementBoostHoursPlus: 24,
+  replacementBoostHoursPro: 36,
+  replacementBoostBonusPct: 0.25,
+  directRequestTimeoutHours: 18,
+  churnMinJobs: 3,
+  churnAlertDays: 21,
 };

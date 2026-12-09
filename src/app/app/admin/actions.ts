@@ -6,6 +6,7 @@ import { asService } from '@/lib/db/sql';
 import { act, deps } from '@/lib/server';
 import { confirmTransfer, markPayoutsPaid, markRefundsDone, systemTick } from '@/lib/services/bookings';
 import { DomainError } from '@/core';
+import { setPrepay } from '@/lib/services/clients';
 
 export async function markPayoutsAction(formData: FormData) {
   const me = await requireMe('admin');
@@ -57,4 +58,10 @@ export async function markRefundsAction(formData: FormData) {
   const me = await requireMe('admin');
   const ids = formData.getAll('ids').map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   await act(() => markRefundsDone(deps(), me.id, ids, String(formData.get('ref') ?? '')), '/app/admin', 'Reembolso registrado y cliente notificado');
+}
+
+export async function setPrepayAction(formData: FormData) {
+  const me = await requireMe('admin');
+  const on = formData.get('enabled') === 'on';
+  await act(() => setPrepay(deps(), me.id, String(formData.get('email') ?? ''), on), '/app/admin', on ? 'Prepago habilitado y cliente notificado' : 'Prepago deshabilitado');
 }

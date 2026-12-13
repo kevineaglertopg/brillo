@@ -13,16 +13,27 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { bookingAction, disputeMessageAction, messageAction, toggleTaskAction } from '../actions';
 import { PhotoUpload } from './photo-upload';
+import { getI18n } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Reserva' };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t('Reserva', 'Booking') };
+}
 
-const REASONS = { incomplete: 'Limpieza incompleta', quality: 'Calidad deficiente', damage: 'Daños a la propiedad', no_show: 'No se presentó', late: 'Llegó tarde / no terminó a tiempo', other: 'Otro' } as const;
-const STEPS: [string, BookingStatus[]][] = [
-  ['Pagada', ['open', 'requested', 'accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
-  ['Confirmada', ['accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
-  ['En curso', ['in_progress', 'submitted', 'disputed', 'completed']],
-  ['Revisión', ['submitted', 'disputed', 'completed']],
-  ['Pago liberado', ['completed']],
+const REASONS: Record<string, [string, string]> = {
+  incomplete: ['Limpieza incompleta', 'Incomplete cleaning'],
+  quality: ['Calidad deficiente', 'Poor quality'],
+  damage: ['Daños a la propiedad', 'Damage to the property'],
+  no_show: ['No se presentó', "Didn't show up"],
+  late: ['Llegó tarde / no terminó a tiempo', "Late / didn't finish on time"],
+  other: ['Otro', 'Other'],
+};
+const STEPS: [string, string, BookingStatus[]][] = [
+  ['Pagada', 'Paid', ['open', 'requested', 'accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
+  ['Confirmada', 'Confirmed', ['accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
+  ['En curso', 'In progress', ['in_progress', 'submitted', 'disputed', 'completed']],
+  ['Revisión', 'Review', ['submitted', 'disputed', 'completed']],
+  ['Pago liberado', 'Paid out', ['completed']],
 ];
 
 type Detail = NonNullable<Awaited<ReturnType<typeof bookingDetail>>>;
@@ -30,6 +41,8 @@ type Detail = NonNullable<Awaited<ReturnType<typeof bookingDetail>>>;
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const me = await requireMe();
+  const { t, tr, locale } = await getI18n();
+  const fmt = (x: Date | string, o?: Intl.DateTimeFormatOptions) => formatChile(x, o, locale);
   const d = await bookingDetail(me.id, id);
   if (!d) notFound();
   const { b } = d;
@@ -47,13 +60,13 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/app/reservas" className="text-sm text-slate-500 hover:underline">← Reservas</Link>
+        <Link href="/app/reservas" className="text-sm text-slate-500 hover:underline">← {t('Reservas', 'Bookings')}</Link>
         <div className="mt-2 flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <h1 className="h1">{b.property_name}</h1>
             <p className="muted text-sm">
-              {b.code} · {formatChile(b.starts_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-              {b.deadline_at && ` · terminar antes de las ${formatChile(b.deadline_at, { hour: '2-digit', minute: '2-digit' })}`}
+              {b.code} · {fmt(b.starts_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+              {b.deadline_at && ` · ${t('terminar antes de las', 'finish by')} ${fmt(b.deadline_at, { hour: '2-digit', minute: '2-digit' })}`}
             </p>
           </div>
           <StatusBadge status={b.status} paymentPending={unpaid} />
@@ -63,12 +76,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
       {!['cancelled', 'refunded'].includes(b.status) && (
         <ol className="grid grid-cols-5 gap-1 text-center text-[10px] font-semibold text-slate-400 sm:text-xs">
-          {STEPS.map(([label, states]) => {
+          {STEPS.map(([es, en, states]) => {
             const on = !unpaid && states.includes(b.status);
             return (
-              <li key={label} className={on ? 'text-ink' : ''}>
+              <li key={es} className={on ? 'text-ink' : ''}>
                 <div className={`mb-1 h-1.5 rounded-full ${on ? 'bg-gradient-to-r from-brand-500 to-indigo-500' : 'bg-slate-200'}`} />
-                {label}
+                {t(es, en)}
               </li>
             );
           })}
@@ -82,16 +95,16 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {d.access && (isCleaner || isClient || isStaff) && (
             <section className="card border-indigo-200 bg-indigo-50/50">
-              <h2 className="font-semibold">🔑 Acceso a la propiedad</h2>
+              <h2 className="font-semibold">🔑 {t('Acceso a la propiedad', 'Property access')}</h2>
               <p className="mt-1 text-sm"><b>{d.access.address}</b></p>
               <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{d.access.instructions}</p>
-              {isCleaner && <p className="mt-2 text-xs text-slate-500">Visible solo para ti mientras la reserva esté activa. No compartas estos datos.</p>}
+              {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Visible solo para ti mientras la reserva esté activa. No compartas estos datos.', 'Visible only to you while the booking is active. Don’t share these details.')}</p>}
             </section>
           )}
 
           {(b.notes || b.property_notes) && (
             <section className="card">
-              <h2 className="font-semibold">Instrucciones</h2>
+              <h2 className="font-semibold">{t('Instrucciones', 'Instructions')}</h2>
               {b.property_notes && <p className="mt-1 text-sm text-slate-700">{b.property_notes}</p>}
               {b.notes && <p className="mt-1 text-sm text-slate-700">{b.notes}</p>}
             </section>
@@ -107,23 +120,23 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {Object.entries(Object.groupBy(d.tasks, (t) => t.zone)).map(([zone, tasks]) => (
                 <details key={zone} open={isCleaner && b.status === 'in_progress'} className="rounded-xl border border-slate-200">
                   <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
-                    <span className="flex-1">{zone}</span>
+                    <span className="flex-1">{tr(zone)}</span>
                     <span className="text-xs text-slate-500">{tasks!.filter((t) => t.done).length}/{tasks!.length}</span>
                   </summary>
                   <ul className="px-3 pb-2">
-                    {tasks!.map((t) => (
-                      <li key={t.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-sm">
+                    {tasks!.map((task) => (
+                      <li key={task.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-sm">
                         {isCleaner && b.status === 'in_progress' ? (
                           <form action={toggleTaskAction} className="contents">
                             <input type="hidden" name="bookingId" value={b.id} />
-                            <input type="hidden" name="taskId" value={t.id} />
-                            <input type="hidden" name="done" value={t.done ? '0' : '1'} />
-                            <button aria-pressed={t.done} className={`grid size-6 shrink-0 place-items-center rounded-md border ${t.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`} aria-label={`${t.done ? 'Desmarcar' : 'Marcar'}: ${t.label}`}>{t.done ? '✓' : ''}</button>
+                            <input type="hidden" name="taskId" value={task.id} />
+                            <input type="hidden" name="done" value={task.done ? '0' : '1'} />
+                            <button aria-pressed={task.done} className={`grid size-6 shrink-0 place-items-center rounded-md border ${task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`} aria-label={`${task.done ? t('Desmarcar', 'Untick') : t('Marcar', 'Tick')}: ${tr(task.label)}`}>{task.done ? '✓' : ''}</button>
                           </form>
                         ) : (
-                          <span className={`grid size-5 shrink-0 place-items-center rounded text-xs ${t.done ? 'bg-brand-600 text-white' : 'border border-slate-300'}`}>{t.done ? '✓' : ''}</span>
+                          <span className={`grid size-5 shrink-0 place-items-center rounded text-xs ${task.done ? 'bg-brand-600 text-white' : 'border border-slate-300'}`}>{task.done ? '✓' : ''}</span>
                         )}
-                        <span className={t.done ? 'text-slate-400 line-through' : ''}>{t.label}</span>
+                        <span className={task.done ? 'text-slate-400 line-through' : ''}>{tr(task.label)}</span>
                       </li>
                     ))}
                   </ul>
@@ -134,14 +147,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           <section className="card">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="flex-1 font-semibold">Fotos</h2>
+              <h2 className="flex-1 font-semibold">{t('Fotos', 'Photos')}</h2>
               {isCleaner && ['accepted', 'in_progress'].includes(b.status) && (
                 <>
-                  <PhotoUpload bookingId={b.id} kind="before" label="Antes" />
-                  <PhotoUpload bookingId={b.id} kind="after" label="Después" />
+                  <PhotoUpload bookingId={b.id} kind="before" label={t('Antes', 'Before')} />
+                  <PhotoUpload bookingId={b.id} kind="after" label={t('Después', 'After')} />
                 </>
               )}
-              {isClient && ['submitted', 'disputed'].includes(b.status) && <PhotoUpload bookingId={b.id} kind="issue" label="Foto del problema" />}
+              {isClient && ['submitted', 'disputed'].includes(b.status) && <PhotoUpload bookingId={b.id} kind="issue" label={t('Foto del problema', 'Photo of the problem')} />}
             </div>
             {d.photos.length ? (
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -149,36 +162,36 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                   <figure key={p.id} className="overflow-hidden rounded-xl border border-slate-200">
                     {urls[p.storage_path] ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <a href={urls[p.storage_path]} target="_blank" rel="noreferrer"><img src={urls[p.storage_path]} alt={`Foto ${p.kind}`} className="aspect-[3/2] w-full object-cover" /></a>
+                      <a href={urls[p.storage_path]} target="_blank" rel="noreferrer"><img src={urls[p.storage_path]} alt={`${t('Foto', 'Photo')} ${p.kind}`} className="aspect-[3/2] w-full object-cover" /></a>
                     ) : <div className="aspect-[3/2] bg-slate-100" />}
-                    <figcaption className="px-2 py-1 text-[11px] text-slate-500">{{ before: 'Antes', after: 'Después', issue: 'Reclamo' }[p.kind]} · {formatChile(p.created_at, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</figcaption>
+                    <figcaption className="px-2 py-1 text-[11px] text-slate-500">{{ before: t('Antes', 'Before'), after: t('Después', 'After'), issue: t('Reclamo', 'Claim') }[p.kind]} · {fmt(p.created_at, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</figcaption>
                   </figure>
                 ))}
               </div>
             ) : (
-              <p className="muted mt-2 text-sm">Aún no hay fotos.</p>
+              <p className="muted mt-2 text-sm">{t('Aún no hay fotos.', 'No photos yet.')}</p>
             )}
           </section>
 
           {d.thread.length > 0 && (
             <section id="caso" className="card">
-              <h2 className="font-semibold">Caso: {REASONS[b.dispute?.reason as keyof typeof REASONS] ?? 'Reclamo'}</h2>
+              <h2 className="font-semibold">{t('Caso', 'Case')}: {REASONS[b.dispute?.reason] ? t(...REASONS[b.dispute?.reason]) : t('Reclamo', 'Claim')}</h2>
               <ol className="mt-3 space-y-3 border-l-2 border-slate-200 pl-4">
                 {d.thread.map((m, i) => (
                   <li key={i} className="text-sm">
                     <div className="text-xs text-slate-500">
-                      <b className="text-ink">{{ client: 'Cliente', cleaner: 'Limpiador', support: 'Soporte', system: 'Sistema' }[m.author_role]}</b> · {formatChile(m.created_at)}
-                      {m.refund_pct != null && <Badge className="ml-2 bg-amber-100 text-amber-800">{m.kind === 'resolution' ? 'Cierre' : 'Propone'} {m.refund_pct}% reembolso</Badge>}
+                      <b className="text-ink">{{ client: t('Cliente', 'Client'), cleaner: t('Limpiador', 'Cleaner'), support: t('Soporte', 'Support'), system: t('Sistema', 'System') }[m.author_role as string]}</b> · {fmt(m.created_at)}
+                      {m.refund_pct != null && <Badge className="ml-2 bg-amber-100 text-amber-800">{m.kind === 'resolution' ? t('Cierre', 'Closed at') : t('Propone', 'Proposes')} {m.refund_pct}% {t('reembolso', 'refund')}</Badge>}
                     </div>
-                    {m.body && <p className="mt-0.5 whitespace-pre-line">{m.body}</p>}
+                    {m.body && <p className="mt-0.5 whitespace-pre-line">{tr(m.body)}</p>}
                   </li>
                 ))}
               </ol>
               {b.status === 'disputed' && (
                 <form action={disputeMessageAction} className="mt-3 flex gap-2">
                   <input type="hidden" name="bookingId" value={b.id} />
-                  <input name="body" className="input" placeholder="Agregar comentario o evidencia al caso…" required minLength={2} maxLength={2000} />
-                  <button className="btn">Enviar</button>
+                  <input name="body" className="input" placeholder={t('Agregar comentario o evidencia al caso…', 'Add a comment or evidence to the case…')} required minLength={2} maxLength={2000} />
+                  <button className="btn">{t('Enviar', 'Send')}</button>
                 </form>
               )}
             </section>
@@ -186,20 +199,20 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {(isClient || isCleaner || isStaff) && b.cleaner_id && (
             <section id="chat" className="card">
-              <h2 className="font-semibold">Mensajes</h2>
+              <h2 className="font-semibold">{t('Mensajes', 'Messages')}</h2>
               <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl bg-slate-50 p-2">
                 {d.messages.length ? d.messages.map((m) => (
                   <div key={m.id} className={`max-w-[85%] rounded-xl border px-3 py-1.5 text-sm ${m.author_id === me.id ? 'self-end border-teal-200 bg-teal-50' : 'border-slate-200 bg-white'}`}>
-                    <div className="text-[10px] text-slate-500">{m.author} · {formatChile(m.created_at, { hour: '2-digit', minute: '2-digit' })}</div>
+                    <div className="text-[10px] text-slate-500">{m.author} · {fmt(m.created_at, { hour: '2-digit', minute: '2-digit' })}</div>
                     {m.body}
                   </div>
-                )) : <p className="muted p-2 text-sm">Sin mensajes.</p>}
+                )) : <p className="muted p-2 text-sm">{t('Sin mensajes.', 'No messages.')}</p>}
               </div>
               {b.status !== 'cancelled' && (
                 <form action={messageAction} className="mt-2 flex gap-2">
                   <input type="hidden" name="bookingId" value={b.id} />
-                  <input name="body" className="input" placeholder="Escribe un mensaje…" required maxLength={2000} />
-                  <button className="btn">Enviar</button>
+                  <input name="body" className="input" placeholder={t('Escribe un mensaje…', 'Write a message…')} required maxLength={2000} />
+                  <button className="btn">{t('Enviar', 'Send')}</button>
                 </form>
               )}
             </section>
@@ -208,42 +221,42 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
         <aside className="space-y-5 lg:sticky lg:top-24">
           <section className="card space-y-2 text-sm">
-            <h2 className="font-semibold">Detalle</h2>
-            <Row k="Tipo" v={`${cleaningLabel(b.cleaning_type, b.usage)}${b.usage === 'home' ? ' · Hogar' : b.usage === 'office' ? ' · Oficina' : ' · Arriendo corto'}`} />
-            <Row k="Propiedad" v={`${b.kind} · ${b.beds}D/${b.baths}B · ${b.sqm} m² · ${b.comuna}`} />
-            <Row k="Duración estimada" v={`${String(b.price.durationHours).replace('.', ',')} h`} />
-            <Row k="Cliente" v={b.client_name} />
-            <Row k="Limpiador" v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} /></span> : b.mode === 'market' ? 'Buscando…' : '—'} />
+            <h2 className="font-semibold">{t('Detalle', 'Details')}</h2>
+            <Row k={t('Tipo', 'Type')} v={`${tr(cleaningLabel(b.cleaning_type, b.usage))}${b.usage === 'home' ? t(' · Hogar', ' · Home') : b.usage === 'office' ? t(' · Oficina', ' · Office') : t(' · Arriendo corto', ' · Short-term rental')}`} />
+            <Row k={t('Propiedad', 'Property')} v={`${tr(b.kind)} · ${b.beds}${t('D', 'bd')}/${b.baths}${t('B', 'ba')} · ${b.sqm} m² · ${b.comuna}`} />
+            <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(b.price.durationHours).replace('.', ','), String(b.price.durationHours))} h`} />
+            <Row k={t('Cliente', 'Client')} v={b.client_name} />
+            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} /></span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
             {b.extras?.length > 0 && <Row k="Extras" v={b.extras.length} />}
           </section>
 
           <section className="card space-y-2 text-sm">
-            <h2 className="font-semibold">Pago</h2>
-            <Badge className="bg-indigo-100 text-indigo-800">{PAYMENT[b.payment_state]}</Badge>
+            <h2 className="font-semibold">{t('Pago', 'Payment')}</h2>
+            <Badge className="bg-indigo-100 text-indigo-800">{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
             {(isClient || isStaff) && (
               <>
-                <Row k="Servicio" v={formatCLP(b.price.service)} />
-                <Row k={`Tarifa Naki (${Math.round(b.price.feePct * 100)}%)`} v={formatCLP(b.price.fee)} />
+                <Row k={t('Servicio', 'Service')} v={formatCLP(b.price.service)} />
+                <Row k={`${t('Tarifa Naki', 'Naki fee')} (${Math.round(b.price.feePct * 100)}%)`} v={formatCLP(b.price.fee)} />
                 <Row k={<b>Total</b>} v={<b>{formatCLP(b.total)}</b>} />
               </>
             )}
             {(isCleaner || isStaff || (me.role === 'cleaner' && b.status === 'open')) && (
               <>
-                <Row k={isCleaner || me.role === 'cleaner' ? 'Tu pago' : 'Pago al limpiador (sin reclamos)'} v={<b>{formatCLP(b.cleaner_pay + b.bonus)}</b>} />
-                {b.bonus > 0 && <Row k="Incluye bono" v={formatCLP(b.bonus)} />}
-                {b.price.commissionReason && <Row k="Comisión reducida" v={`${Math.round(b.price.commissionPct * 100)}% · ${b.price.commissionReason}`} />}
+                <Row k={isCleaner || me.role === 'cleaner' ? t('Tu pago', 'Your pay') : t('Pago al limpiador (sin reclamos)', 'Cleaner payout (no claims)')} v={<b>{formatCLP(b.cleaner_pay + b.bonus)}</b>} />
+                {b.bonus > 0 && <Row k={t('Incluye bono', 'Includes bonus')} v={formatCLP(b.bonus)} />}
+                {b.price.commissionReason && <Row k={t('Comisión reducida', 'Reduced commission')} v={`${Math.round(b.price.commissionPct * 100)}% · ${tr(b.price.commissionReason)}`} />}
               </>
             )}
-            {b.tip > 0 && <Row k="Propina" v={formatCLP(b.tip)} />}
+            {b.tip > 0 && <Row k={t('Propina', 'Tip')} v={formatCLP(b.tip)} />}
             {b.status === 'submitted' && b.review_deadline && (
-              <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-800">Se libera automáticamente el {formatChile(b.review_deadline)} si no hay reclamo.</p>
+              <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{t('Se libera automáticamente el', 'Released automatically on')} {fmt(b.review_deadline)} {t('si no hay reclamo.', 'if there is no claim.')}</p>
             )}
             {d.ledger.length > 0 && (
               <details className="pt-1">
-                <summary className="cursor-pointer text-xs font-semibold text-slate-600">Ver movimientos</summary>
+                <summary className="cursor-pointer text-xs font-semibold text-slate-600">{t('Ver movimientos', 'View transactions')}</summary>
                 <ul className="mt-2 space-y-1 text-xs">
                   {d.ledger.map((l, i) => (
-                    <li key={i} className="flex justify-between gap-2"><span className="text-slate-600">{l.description}</span><span className="tabular-nums">{formatCLP(l.amount)}</span></li>
+                    <li key={i} className="flex justify-between gap-2"><span className="text-slate-600">{tr(l.description)}</span><span className="tabular-nums">{formatCLP(l.amount)}</span></li>
                   ))}
                 </ul>
               </details>
@@ -252,17 +265,17 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {d.review && (
             <section className="card text-sm">
-              <h2 className="font-semibold">Reseña</h2>
+              <h2 className="font-semibold">{t('Reseña', 'Review')}</h2>
               <Stars value={d.review.rating} />
               {d.review.comment && <p className="mt-1 text-slate-700">“{d.review.comment}”</p>}
             </section>
           )}
 
           <section className="card">
-            <h2 className="font-semibold">Historial</h2>
+            <h2 className="font-semibold">{t('Historial', 'History')}</h2>
             <ol className="mt-2 space-y-2 border-l-2 border-slate-200 pl-3 text-xs">
               {d.events.map((e, i) => (
-                <li key={i}><span className="text-slate-500">{formatChile(e.created_at)}</span><br />{e.text}</li>
+                <li key={i}><span className="text-slate-500">{fmt(e.created_at)}</span><br />{tr(e.text)}</li>
               ))}
             </ol>
           </section>
@@ -276,23 +289,24 @@ function isClientOf(b: Record<string, any>, uid: string) {
   return b.client_id === uid;
 }
 
-function TransferPanel({ id, code, amount }: { id: string; code: string; amount: number }) {
-  const t = transferDetails();
+async function TransferPanel({ id, code, amount }: { id: string; code: string; amount: number }) {
+  const { t, tr } = await getI18n();
+  const td = transferDetails();
   const rows: [string, string][] = [
-    ['Banco', t.bank], ['Tipo de cuenta', t.accountType], ['Número', t.accountNumber], ['Titular', t.holder], ['RUT', t.rut], ['Correo', t.email],
-    ['Monto exacto', formatCLP(amount)], ['Comentario / asunto', code],
+    [t('Banco', 'Bank'), tr(td.bank)], [t('Tipo de cuenta', 'Account type'), tr(td.accountType)], [t('Número', 'Number'), td.accountNumber], [t('Titular', 'Account holder'), tr(td.holder)], ['RUT', td.rut], [t('Correo', 'Email'), td.email],
+    [t('Monto exacto', 'Exact amount'), formatCLP(amount)], [t('Comentario / asunto', 'Comment / reference'), code],
   ];
   return (
     <section className="card border-amber-300 bg-amber-50">
-      <h2 className="font-semibold">Transfiere para confirmar tu reserva</h2>
-      <p className="mt-1 text-sm text-slate-700">Usa el código <b>{code}</b> en el comentario de la transferencia. Publicamos la reserva apenas confirmemos el pago.</p>
-      {t.demo && <p className="mt-2 text-xs font-semibold text-amber-800">Datos de ejemplo (demostración): no transfieras dinero real.</p>}
+      <h2 className="font-semibold">{t('Transfiere para confirmar tu reserva', 'Send a transfer to confirm your booking')}</h2>
+      <p className="mt-1 text-sm text-slate-700">{t('Usa el código', 'Use the code')} <b>{code}</b> {t('en el comentario de la transferencia. Publicamos la reserva apenas confirmemos el pago.', 'in the transfer comment. We publish the booking as soon as we confirm the payment.')}</p>
+      {td.demo && <p className="mt-2 text-xs font-semibold text-amber-800">{t('Datos de ejemplo (demostración): no transfieras dinero real.', 'Sample details (demo): don’t send real money.')}</p>}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd className="font-semibold">{v}</dd></div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-slate-600">¿Prefieres tarjeta? <Link href={`/app/reservas/${id}/pagar`} className="underline">Paga con tarjeta</Link> y anulamos la transferencia pendiente.</p>
+      <p className="mt-3 text-xs text-slate-600">{t('¿Prefieres tarjeta?', 'Prefer a card?')} <Link href={`/app/reservas/${id}/pagar`} className="underline">{t('Paga con tarjeta', 'Pay by card')}</Link> {t('y anulamos la transferencia pendiente.', 'and we cancel the pending transfer.')}</p>
     </section>
   );
 }
@@ -315,10 +329,12 @@ function Hidden({ id, type }: { id: string; type: string }) {
   );
 }
 
-function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct }: {
+async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct }: {
   transferPending: boolean; d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number;
 }) {
   const { b } = d;
+  const { t, locale } = await getI18n();
+  const fmt = (x: Date | string) => formatChile(x, undefined, locale);
   const hoursLeft = (new Date(b.starts_at).getTime() - Date.now()) / 3_600_000;
   const dispute = b.dispute as null | { proposal: { by: string; refundPct: number }; escalated: boolean; detail: string };
   const panels: React.ReactNode[] = [];
@@ -327,47 +343,47 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
   if (isClient) {
     if (b.payment_state === 'pending' && !transferPending && ['open', 'requested'].includes(b.status))
       panels.push(
-        <Panel key="pay" title="Falta garantizar el pago" tone="amber">
-          <p className="text-sm">Los limpiadores verán tu reserva cuando el pago quede retenido en garantía.</p>
-          <Link href={`/app/reservas/${b.id}/pagar`} className="btn-primary mt-3">Pagar {formatCLP(b.total)}</Link>
+        <Panel key="pay" title={t('Falta garantizar el pago', 'Payment not secured yet')} tone="amber">
+          <p className="text-sm">{t('Los limpiadores verán tu reserva cuando el pago quede retenido en garantía.', 'Cleaners will see your booking once the payment is held in escrow.')}</p>
+          <Link href={`/app/reservas/${b.id}/pagar`} className="btn-primary mt-3">{t('Pagar', 'Pay')} {formatCLP(b.total)}</Link>
         </Panel>,
       );
     if (b.status === 'submitted')
       panels.push(
-        <Panel key="review" title="Revisa la limpieza" tone="brand">
-          <p className="text-sm">Mira el checklist y las fotos. Tienes {reviewHours} h desde el envío para aprobar o reportar un problema.</p>
+        <Panel key="review" title={t('Revisa la limpieza', 'Review the cleaning')} tone="brand">
+          <p className="text-sm">{t(`Mira el checklist y las fotos. Tienes ${reviewHours} h desde el envío para aprobar o reportar un problema.`, `Check the checklist and photos. You have ${reviewHours} h from submission to approve or report a problem.`)}</p>
           <form action={bookingAction} className="mt-3 space-y-3">
             <Hidden id={b.id} type="approve" />
-            <label className="label">Calificación
+            <label className="label">{t('Calificación', 'Rating')}
               <select name="rating" className="input" defaultValue="5">
-                {[[5, 'Excelente'], [4, 'Muy bien'], [3, 'Correcto'], [2, 'Regular'], [1, 'Mal']].map(([n, t]) => (
-                  <option key={n} value={n}>{'★'.repeat(n as number)} · {t}</option>
+                {[[5, t('Excelente', 'Excellent')], [4, t('Muy bien', 'Very good')], [3, t('Correcto', 'OK')], [2, t('Regular', 'Fair')], [1, t('Mal', 'Bad')]].map(([n, label]) => (
+                  <option key={n} value={n}>{'★'.repeat(n as number)} · {label}</option>
                 ))}
               </select>
             </label>
-            <label className="label">Comentario (opcional)<input name="comment" className="input" maxLength={1000} /></label>
-            <label className="label">Propina (100% para el limpiador)
+            <label className="label">{t('Comentario (opcional)', 'Comment (optional)')}<input name="comment" className="input" maxLength={1000} /></label>
+            <label className="label">{t('Propina (100% para el limpiador)', 'Tip (100% goes to the cleaner)')}
               <select name="tip" className="input" defaultValue="0">
-                {[0, 1000, 2000, 3000, 5000].map((t) => <option key={t} value={t}>{t ? formatCLP(t) : 'Sin propina'}</option>)}
+                {[0, 1000, 2000, 3000, 5000].map((x) => <option key={x} value={x}>{x ? formatCLP(x) : t('Sin propina', 'No tip')}</option>)}
               </select>
             </label>
-            <button className="btn-primary w-full">Aprobar y liberar pago</button>
+            <button className="btn-primary w-full">{t('Aprobar y liberar pago', 'Approve and release payment')}</button>
           </form>
           <details className="mt-4 rounded-xl border border-red-200 p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-red-700">Reportar un problema</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-red-700">{t('Reportar un problema', 'Report a problem')}</summary>
             <form action={bookingAction} className="mt-3 space-y-3">
               <Hidden id={b.id} type="open_dispute" />
-              <label className="label">Motivo
-                <select name="reason" className="input">{Object.entries(REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+              <label className="label">{t('Motivo', 'Reason')}
+                <select name="reason" className="input">{Object.entries(REASONS).map(([k, v]) => <option key={k} value={k}>{t(...v)}</option>)}</select>
               </label>
-              <label className="label">¿Qué pasó?<textarea name="detail" className="input min-h-24" minLength={10} maxLength={2000} required placeholder="Describe qué quedó mal. Puedes subir fotos en la sección Fotos." /></label>
-              <label className="label">Reembolso que solicitas
+              <label className="label">{t('¿Qué pasó?', 'What happened?')}<textarea name="detail" className="input min-h-24" minLength={10} maxLength={2000} required placeholder={t('Describe qué quedó mal. Puedes subir fotos en la sección Fotos.', 'Describe what was wrong. You can upload photos in the Photos section.')} /></label>
+              <label className="label">{t('Reembolso que solicitas', 'Refund you are asking for')}
                 <select name="refundPct" className="input" defaultValue="30">
                   {[10, 20, 30, 50, 70, 100].map((p) => <option key={p} value={p}>{p}% ({formatCLP(Math.round(b.total * p / 100))})</option>)}
                 </select>
               </label>
-              <p className="text-xs text-slate-500">El pago seguirá retenido. El limpiador puede aceptar o contraproponer; si no hay acuerdo, Soporte decide con las evidencias.</p>
-              <button className="btn-danger w-full">Enviar reclamo</button>
+              <p className="text-xs text-slate-500">{t('El pago seguirá retenido. El limpiador puede aceptar o contraproponer; si no hay acuerdo, Soporte decide con las evidencias.', 'The payment stays on hold. The cleaner can accept or counter-offer; if there is no agreement, Support decides based on the evidence.')}</p>
+              <button className="btn-danger w-full">{t('Enviar reclamo', 'Submit claim')}</button>
             </form>
           </details>
         </Panel>,
@@ -375,11 +391,17 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
     if (['open', 'requested', 'accepted'].includes(b.status) && b.payment_state !== 'pending') {
       const late = b.status === 'accepted' && hoursLeft < freeCancelHours;
       panels.push(
-        <Panel key="cancel" title="Cancelar">
+        <Panel key="cancel" title={t('Cancelar', 'Cancel')}>
           <p className="text-sm text-slate-600">
-            {late ? `Faltan menos de ${freeCancelHours} h: se cobrará el ${Math.round(lateCancelPct * 100)}% (${formatCLP(b.total - computeSettlement({ price: b.price, bonus: 0 }, Math.round((1 - lateCancelPct) * 100)).refund)}) para compensar al limpiador.` : 'Cancelación gratuita: la retención se libera completa.'}
+            {late
+              ? (() => {
+                  const fee = formatCLP(b.total - computeSettlement({ price: b.price, bonus: 0 }, Math.round((1 - lateCancelPct) * 100)).refund);
+                  const pct = Math.round(lateCancelPct * 100);
+                  return t(`Faltan menos de ${freeCancelHours} h: se cobrará el ${pct}% (${fee}) para compensar al limpiador.`, `Less than ${freeCancelHours} h to go: ${pct}% (${fee}) will be charged to compensate the cleaner.`);
+                })()
+              : t('Cancelación gratuita: la retención se libera completa.', 'Free cancellation: the hold is released in full.')}
           </p>
-          <form action={bookingAction} className="mt-2"><Hidden id={b.id} type="cancel" /><button className="btn-danger btn-sm">Cancelar reserva</button></form>
+          <form action={bookingAction} className="mt-2"><Hidden id={b.id} type="cancel" /><button className="btn-danger btn-sm">{t('Cancelar reserva', 'Cancel booking')}</button></form>
         </Panel>,
       );
     }
@@ -389,41 +411,41 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
   if (me.role === 'cleaner') {
     if (b.status === 'open' || (b.status === 'requested' && isCleaner))
       panels.push(
-        <Panel key="accept" title={b.status === 'requested' ? 'Te pidieron esta limpieza' : 'Trabajo disponible'} tone="brand">
-          <p className="text-sm">Recibirás <b>{formatCLP(b.cleaner_pay + b.bonus)}</b>{b.bonus > 0 && ' (incluye bono de urgencia)'}. El pago del cliente ya está retenido en garantía.</p>
-          {me.verification !== 'verified' && <p className="mt-2 text-sm text-amber-700">Debes completar tu verificación antes de aceptar.</p>}
+        <Panel key="accept" title={b.status === 'requested' ? t('Te pidieron esta limpieza', 'You were asked for this cleaning') : t('Trabajo disponible', 'Job available')} tone="brand">
+          <p className="text-sm">{t('Recibirás', "You'll get")} <b>{formatCLP(b.cleaner_pay + b.bonus)}</b>{b.bonus > 0 && t(' (incluye bono de urgencia)', ' (includes urgency bonus)')}. {t('El pago del cliente ya está retenido en garantía.', "The client's payment is already held in escrow.")}</p>
+          {me.verification !== 'verified' && <p className="mt-2 text-sm text-amber-700">{t('Debes completar tu verificación antes de aceptar.', 'You must complete your verification before accepting.')}</p>}
           <div className="mt-3 flex gap-2">
-            <form action={bookingAction}><Hidden id={b.id} type="accept" /><button className="btn-primary" disabled={me.verification !== 'verified'}>Aceptar trabajo</button></form>
-            {b.status === 'requested' && <form action={bookingAction}><Hidden id={b.id} type="decline" /><button className="btn">Rechazar</button></form>}
+            <form action={bookingAction}><Hidden id={b.id} type="accept" /><button className="btn-primary" disabled={me.verification !== 'verified'}>{t('Aceptar trabajo', 'Accept job')}</button></form>
+            {b.status === 'requested' && <form action={bookingAction}><Hidden id={b.id} type="decline" /><button className="btn">{t('Rechazar', 'Decline')}</button></form>}
           </div>
         </Panel>,
       );
     if (isCleaner && b.status === 'accepted')
       panels.push(
-        <Panel key="checkin" title="Cuando llegues" tone="brand">
-          <p className="text-sm">Toma fotos del <b>antes</b> y haz check-in para empezar el checklist (disponible desde 60 min antes).</p>
+        <Panel key="checkin" title={t('Cuando llegues', 'When you arrive')} tone="brand">
+          <p className="text-sm">{t('Toma fotos del', 'Take')} <b>{t('antes', 'before')}</b> {t('y haz check-in para empezar el checklist (disponible desde 60 min antes).', 'photos and check in to start the checklist (available from 60 min before).')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary">Hacer check-in</button></form>
-            <form action={bookingAction}><Hidden id={b.id} type="cancel" /><button className="btn-danger">No puedo ir</button></form>
+            <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary">{t('Hacer check-in', 'Check in')}</button></form>
+            <form action={bookingAction}><Hidden id={b.id} type="cancel" /><button className="btn-danger">{t('No puedo ir', "I can't make it")}</button></form>
           </div>
-          {<p className="mt-2 text-xs text-slate-500">Cancelar con más de {freeCancelHours} h de anticipación no tiene consecuencias. Con menos, el trabajo se republica con bono de urgencia y baja tu índice de cumplimiento (visible para los clientes). Si es por fuerza mayor, escribe a Soporte para justificarlo.</p>}
+          {<p className="mt-2 text-xs text-slate-500">{t(`Cancelar con más de ${freeCancelHours} h de anticipación no tiene consecuencias. Con menos, el trabajo se republica con bono de urgencia y baja tu índice de cumplimiento (visible para los clientes). Si es por fuerza mayor, escribe a Soporte para justificarlo.`, `Cancelling more than ${freeCancelHours} h ahead has no consequences. With less notice, the job is reposted with an urgency bonus and your reliability score drops (clients can see it). If it's due to an emergency, write to Support to have it excused.`)}</p>}
         </Panel>,
       );
     if (isCleaner && b.status === 'in_progress') {
       const pending = d.tasks.filter((t) => !t.done).length;
       const afters = d.photos.filter((p) => p.kind === 'after').length;
       panels.push(
-        <Panel key="submit" title="Terminar y enviar" tone="brand">
+        <Panel key="submit" title={t('Terminar y enviar', 'Finish and submit')} tone="brand">
           <ul className="text-sm">
-            <li>{pending === 0 ? '✅' : '⬜'} Checklist completo {pending > 0 && `(faltan ${pending})`}</li>
-            <li>{afters > 0 ? '✅' : '⬜'} Al menos una foto del después</li>
+            <li>{pending === 0 ? '✅' : '⬜'} {t('Checklist completo', 'Checklist complete')} {pending > 0 && t(`(faltan ${pending})`, `(${pending} left)`)}</li>
+            <li>{afters > 0 ? '✅' : '⬜'} {t('Al menos una foto del después', 'At least one "after" photo')}</li>
           </ul>
-          <form action={bookingAction} className="mt-3"><Hidden id={b.id} type="submit" /><button className="btn-primary" disabled={pending > 0 || afters === 0}>Enviar al cliente</button></form>
+          <form action={bookingAction} className="mt-3"><Hidden id={b.id} type="submit" /><button className="btn-primary" disabled={pending > 0 || afters === 0}>{t('Enviar al cliente', 'Send to client')}</button></form>
         </Panel>,
       );
     }
     if (isCleaner && b.status === 'submitted')
-      panels.push(<Panel key="wait" title="Esperando al cliente"><p className="text-sm">Si no responde, tu pago se libera automáticamente el {formatChile(b.review_deadline)}.</p></Panel>);
+      panels.push(<Panel key="wait" title={t('Esperando al cliente', 'Waiting for the client')}><p className="text-sm">{t('Si no responde, tu pago se libera automáticamente el', "If they don't respond, your payment is released automatically on")} {fmt(b.review_deadline)}.</p></Panel>);
   }
 
   // ── dispute negotiation (client & cleaner) ──
@@ -431,26 +453,26 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
     const myRole = isClient ? 'client' : 'cleaner';
     const theirs = dispute.proposal.by !== myRole;
     panels.push(
-      <Panel key="dispute" title={dispute.escalated ? 'En revisión de Soporte' : 'Negociación del reclamo'} tone="red">
-        <p className="text-sm">Propuesta actual: <b>{dispute.proposal.refundPct}% de reembolso</b> ({formatCLP(Math.round(b.total * dispute.proposal.refundPct / 100))}), propuesta por {dispute.proposal.by === 'client' ? 'el cliente' : 'el limpiador'}.</p>
+      <Panel key="dispute" title={dispute.escalated ? t('En revisión de Soporte', 'Under Support review') : t('Negociación del reclamo', 'Claim negotiation')} tone="red">
+        <p className="text-sm">{t('Propuesta actual:', 'Current proposal:')} <b>{dispute.proposal.refundPct}% {t('de reembolso', 'refund')}</b> ({formatCLP(Math.round(b.total * dispute.proposal.refundPct / 100))}), {t('propuesta por', 'proposed by')} {dispute.proposal.by === 'client' ? t('el cliente', 'the client') : t('el limpiador', 'the cleaner')}.</p>
         {dispute.escalated ? (
-          <p className="mt-2 text-sm text-slate-600">Soporte está revisando las evidencias. El pago sigue retenido. Puedes agregar comentarios abajo.</p>
+          <p className="mt-2 text-sm text-slate-600">{t('Soporte está revisando las evidencias. El pago sigue retenido. Puedes agregar comentarios abajo.', 'Support is reviewing the evidence. The payment stays on hold. You can add comments below.')}</p>
         ) : (
           <div className="mt-3 space-y-3">
-            {theirs && <form action={bookingAction}><Hidden id={b.id} type="accept_proposal" /><button className="btn-primary">Aceptar {dispute.proposal.refundPct}%</button></form>}
+            {theirs && <form action={bookingAction}><Hidden id={b.id} type="accept_proposal" /><button className="btn-primary">{t('Aceptar', 'Accept')} {dispute.proposal.refundPct}%</button></form>}
             <form action={bookingAction} className="flex flex-wrap items-end gap-2">
               <Hidden id={b.id} type="propose" />
-              <label className="label">Contrapropuesta
+              <label className="label">{t('Contrapropuesta', 'Counter-offer')}
                 <select name="refundPct" className="input w-32">{[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((p) => <option key={p} value={p}>{p}%</option>)}</select>
               </label>
-              <input name="message" className="input min-w-40 flex-1" placeholder="Explica tu propuesta" maxLength={2000} />
-              <button className="btn">Proponer</button>
+              <input name="message" className="input min-w-40 flex-1" placeholder={t('Explica tu propuesta', 'Explain your proposal')} maxLength={2000} />
+              <button className="btn">{t('Proponer', 'Propose')}</button>
             </form>
             <div className="flex flex-wrap gap-2">
-              <form action={bookingAction}><Hidden id={b.id} type="escalate" /><button className="btn btn-sm">Pedir revisión de Soporte</button></form>
-              {isClient && <form action={bookingAction}><Hidden id={b.id} type="withdraw_dispute" /><button className="btn btn-sm">Retirar reclamo y liberar pago</button></form>}
+              <form action={bookingAction}><Hidden id={b.id} type="escalate" /><button className="btn btn-sm">{t('Pedir revisión de Soporte', 'Ask Support to review')}</button></form>
+              {isClient && <form action={bookingAction}><Hidden id={b.id} type="withdraw_dispute" /><button className="btn btn-sm">{t('Retirar reclamo y liberar pago', 'Withdraw claim and release payment')}</button></form>}
             </div>
-            <p className="text-xs text-slate-500">Sin acuerdo en {DEFAULT_SETTINGS.autoEscalateHours} h, el caso pasa automáticamente a Soporte.</p>
+            <p className="text-xs text-slate-500">{t(`Sin acuerdo en ${DEFAULT_SETTINGS.autoEscalateHours} h, el caso pasa automáticamente a Soporte.`, `Without an agreement within ${DEFAULT_SETTINGS.autoEscalateHours} h, the case goes to Support automatically.`)}</p>
           </div>
         )}
       </Panel>,
@@ -460,37 +482,37 @@ function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, rev
   // ── staff ──
   if (isStaff && b.status === 'disputed' && dispute)
     panels.push(
-      <Panel key="resolve" title="Resolución de Soporte" tone="red">
+      <Panel key="resolve" title={t('Resolución de Soporte', 'Support resolution')} tone="red">
         {!dispute.escalated && (
-          <form action={bookingAction} className="mb-3"><Hidden id={b.id} type="escalate" /><button className="btn btn-sm">Tomar el caso (escalar)</button></form>
+          <form action={bookingAction} className="mb-3"><Hidden id={b.id} type="escalate" /><button className="btn btn-sm">{t('Tomar el caso (escalar)', 'Take the case (escalate)')}</button></form>
         )}
         <form action={bookingAction} className="space-y-3">
           <Hidden id={b.id} type="resolve" />
-          <label className="label">Reembolso al cliente
+          <label className="label">{t('Reembolso al cliente', 'Refund to client')}
             <select name="refundPct" className="input" defaultValue={String(dispute.proposal.refundPct)}>
               {[0, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100].map((p) => {
                 const s = computeSettlement({ price: b.price, bonus: b.bonus }, p);
-                return <option key={p} value={p}>{p}% · reembolso {formatCLP(s.refund)} · limpiador {formatCLP(s.cleanerPayout)}</option>;
+                return <option key={p} value={p}>{p}% · {t('reembolso', 'refund')} {formatCLP(s.refund)} · {t('limpiador', 'cleaner')} {formatCLP(s.cleanerPayout)}</option>;
               })}
             </select>
           </label>
-          <label className="label">Explicación para ambas partes<textarea name="note" className="input min-h-20" minLength={10} maxLength={2000} required /></label>
-          <button className="btn-primary w-full">Resolver y ejecutar</button>
+          <label className="label">{t('Explicación para ambas partes', 'Explanation for both parties')}<textarea name="note" className="input min-h-20" minLength={10} maxLength={2000} required /></label>
+          <button className="btn-primary w-full">{t('Resolver y ejecutar', 'Resolve and execute')}</button>
         </form>
         <form action={bookingAction} className="mt-3 flex gap-2">
           <Hidden id={b.id} type="reassign" />
-          <input name="note" className="input" placeholder="Motivo de reasignación (ej. no se presentó)" minLength={3} required />
-          <button className="btn">Reasignar con bono</button>
+          <input name="note" className="input" placeholder={t('Motivo de reasignación (ej. no se presentó)', "Reason for reassigning (e.g. didn't show up)")} minLength={3} required />
+          <button className="btn">{t('Reasignar con bono', 'Reassign with bonus')}</button>
         </form>
       </Panel>,
     );
   if (isStaff && b.status === 'accepted')
     panels.push(
-      <Panel key="reassign" title="Soporte">
+      <Panel key="reassign" title={t('Soporte', 'Support')}>
         <form action={bookingAction} className="flex gap-2">
           <Hidden id={b.id} type="reassign" />
-          <input name="note" className="input" placeholder="Motivo (ej. limpiador no responde)" minLength={3} required />
-          <button className="btn">Reasignar con bono</button>
+          <input name="note" className="input" placeholder={t('Motivo (ej. limpiador no responde)', "Reason (e.g. cleaner isn't responding)")} minLength={3} required />
+          <button className="btn">{t('Reasignar con bono', 'Reassign with bonus')}</button>
         </form>
       </Panel>,
     );

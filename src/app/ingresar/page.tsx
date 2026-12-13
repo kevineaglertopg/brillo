@@ -5,14 +5,20 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { DEMO_EMAILS } from '@/lib/demo-users';
 import { devLogin, signIn, signUp } from './actions';
+import { LangToggle } from '@/components/lang-toggle';
+import { getI18n } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Ingresar' };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t('Ingresar', 'Sign in') };
+}
 export const dynamic = 'force-dynamic';
 
-const ROLE_LABEL: Record<string, string> = { client: 'Anfitrión', cleaner: 'Limpiador(a)', support: 'Soporte', admin: 'Administración' };
+const ROLE_LABEL: Record<string, [string, string]> = { client: ['Anfitrión', 'Host'], cleaner: ['Limpiador(a)', 'Cleaner'], support: ['Soporte', 'Support'], admin: ['Administración', 'Admin'] };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
+  const { t } = await getI18n();
   const flash = await flashFrom(Promise.resolve(sp));
   const register = sp.registro === '1';
   const dev = devAuth();
@@ -34,67 +40,71 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#17306b,transparent_65%)]" />
         <div className="relative max-w-md">
           <Logo dark />
-          <h1 className="mt-6 text-4xl font-extrabold leading-tight">Tu dinero queda en garantía hasta que la limpieza esté bien hecha.</h1>
-          <p className="mt-3 text-slate-300">Checklist por ambiente, fotos del resultado y soporte humano si algo sale mal.</p>
+          <h1 className="mt-6 text-4xl font-extrabold leading-tight">{t('Tu dinero queda en garantía hasta que la limpieza esté bien hecha.', 'Your money stays in escrow until the cleaning is done right.')}</h1>
+          <p className="mt-3 text-slate-300">{t('Checklist por ambiente, fotos del resultado y soporte humano si algo sale mal.', 'Room-by-room checklist, photos of the result and human support if something goes wrong.')}</p>
         </div>
       </section>
 
       <section className="mx-auto flex w-full max-w-md flex-col justify-center gap-5 px-4 py-10">
-        <Link href="/" className="lg:hidden"><Logo /></Link>
+        <div className="flex items-center justify-between">
+          <Link href="/" className="lg:hidden"><Logo /></Link>
+          <span className="hidden lg:block" />
+          <LangToggle />
+        </div>
         <Flash {...flash} />
 
         {real && (register ? (
           <>
             <div>
-              <h2 className="h1">Crear cuenta</h2>
+              <h2 className="h1">{t('Crear cuenta', 'Create account')}</h2>
               <p className="muted mt-1 text-sm">
-                ¿Ya tienes cuenta? <Link href="/ingresar" className="font-semibold text-indigo-600">Ingresa</Link>
+                {t('¿Ya tienes cuenta?', 'Already have an account?')} <Link href="/ingresar" className="font-semibold text-indigo-600">{t('Ingresa', 'Sign in')}</Link>
               </p>
             </div>
             <form action={signUp} className="flex flex-col gap-3">
               <fieldset className="grid grid-cols-2 gap-2">
-                <legend className="label mb-1">Quiero…</legend>
+                <legend className="label mb-1">{t('Quiero…', 'I want to…')}</legend>
                 {[
-                  ['client', 'Contratar limpiezas', 'Para mi Airbnb o mi hogar'],
-                  ['cleaner', 'Trabajar limpiando', 'Limpiador(a) independiente'],
-                ].map(([v, t, d]) => (
+                  ['client', t('Contratar limpiezas', 'Hire cleanings'), t('Para mi Airbnb o mi hogar', 'For my Airbnb or my home')],
+                  ['cleaner', t('Trabajar limpiando', 'Work as a cleaner'), t('Limpiador(a) independiente', 'Independent cleaner')],
+                ].map(([v, title, d]) => (
                   <label key={v} className="flex cursor-pointer flex-col rounded-xl border-2 border-slate-200 bg-white p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                     <input type="radio" name="role" value={v} defaultChecked={(sp.rol ?? 'client') === v} className="sr-only" />
-                    <span className="text-sm font-semibold">{t}</span>
+                    <span className="text-sm font-semibold">{title}</span>
                     <span className="text-xs text-slate-500">{d}</span>
                   </label>
                 ))}
               </fieldset>
-              <label className="label">Nombre completo<input className="input" name="fullName" required maxLength={120} autoComplete="name" /></label>
-              <label className="label">Correo<input className="input" name="email" type="email" required autoComplete="email" /></label>
-              <label className="label">Contraseña (mínimo 8 caracteres)<input className="input" name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
+              <label className="label">{t('Nombre completo', 'Full name')}<input className="input" name="fullName" required maxLength={120} autoComplete="name" /></label>
+              <label className="label">{t('Correo', 'Email')}<input className="input" name="email" type="email" required autoComplete="email" /></label>
+              <label className="label">{t('Contraseña (mínimo 8 caracteres)', 'Password (at least 8 characters)')}<input className="input" name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" name="terms" required className="mt-1" />
-                <span>Acepto los <Link href="/terminos" className="text-indigo-600 underline">Términos</Link> y la <Link href="/privacidad" className="text-indigo-600 underline">Política de privacidad</Link>.</span>
+                <span>{t('Acepto los', 'I accept the')} <Link href="/terminos" className="text-indigo-600 underline">{t('Términos', 'Terms')}</Link> {t('y la', 'and the')} <Link href="/privacidad" className="text-indigo-600 underline">{t('Política de privacidad', 'Privacy policy')}</Link>.</span>
               </label>
-              <button className="btn-primary mt-1 py-3">Crear cuenta</button>
+              <button className="btn-primary mt-1 py-3">{t('Crear cuenta', 'Create account')}</button>
             </form>
           </>
         ) : (
           <>
             <div>
-              <h2 className="h1">Ingresar</h2>
+              <h2 className="h1">{t('Ingresar', 'Sign in')}</h2>
               <p className="muted mt-1 text-sm">
-                ¿Nuevo en Naki? <Link href="/ingresar?registro=1" className="font-semibold text-indigo-600">Crea tu cuenta</Link>
+                {t('¿Nuevo en Naki?', 'New to Naki?')} <Link href="/ingresar?registro=1" className="font-semibold text-indigo-600">{t('Crea tu cuenta', 'Create your account')}</Link>
               </p>
             </div>
             <form action={signIn} className="flex flex-col gap-3">
-              <label className="label">Correo<input className="input" name="email" type="email" required autoComplete="email" /></label>
-              <label className="label">Contraseña<input className="input" name="password" type="password" required autoComplete="current-password" /></label>
-              <button className="btn-primary mt-1 py-3">Ingresar</button>
+              <label className="label">{t('Correo', 'Email')}<input className="input" name="email" type="email" required autoComplete="email" /></label>
+              <label className="label">{t('Contraseña', 'Password')}<input className="input" name="password" type="password" required autoComplete="current-password" /></label>
+              <button className="btn-primary mt-1 py-3">{t('Ingresar', 'Sign in')}</button>
             </form>
           </>
         ))}
 
         {dev && (
           <details open={!real} className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
-            <summary className="cursor-pointer font-semibold">Probar con usuarios de demostración</summary>
-            <p className="mt-1 text-sm text-slate-600">Entra con un clic a cuentas de prueba con datos ya cargados. Los pagos son simulados.</p>
+            <summary className="cursor-pointer font-semibold">{t('Probar con usuarios de demostración', 'Try it with demo users')}</summary>
+            <p className="mt-1 text-sm text-slate-600">{t('Entra con un clic a cuentas de prueba con datos ya cargados. Los pagos son simulados.', 'Sign in with one click to test accounts that already have data. Payments are simulated.')}</p>
             <form action={devLogin} className="mt-3 flex flex-col gap-2">
               {demoUsers.map((u) => (
                 <button key={u.id} name="userId" value={u.id} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-brand-600 hover:shadow">
@@ -105,7 +115,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                     <span className="block truncate font-semibold">{u.full_name}</span>
                     <span className="block truncate text-xs text-slate-500">{u.email}</span>
                   </span>
-                  <span className="text-xs font-semibold text-brand-700">{ROLE_LABEL[u.role]}</span>
+                  <span className="text-xs font-semibold text-brand-700">{t(...ROLE_LABEL[u.role])}</span>
                 </button>
               ))}
             </form>

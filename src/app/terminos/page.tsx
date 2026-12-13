@@ -1,12 +1,18 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui';
 import { DEFAULT_SETTINGS as S } from '@/core/settings';
+import { getI18n } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Términos y condiciones' };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t('Términos y condiciones', 'Terms and conditions') };
+}
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-export default function Terms() {
+export default async function Terms() {
+  const { lang } = await getI18n();
+  if (lang === 'en') return <TermsEn />;
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <Link href="/"><Logo /></Link>
@@ -52,6 +58,60 @@ export default function Terms() {
         <p>Los daños a la propiedad deben reportarse dentro del plazo de revisión con evidencia. [Pendiente: límites de responsabilidad y seguro de responsabilidad civil.]</p>
 
         <h2>9. Contacto</h2>
+        <p>soporte@naki.cl</p>
+      </article>
+    </main>
+  );
+}
+
+/** English version, for convenience. The Spanish text prevails. */
+function TermsEn() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <Link href="/"><Logo /></Link>
+      <div role="note" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <b>DRAFT.</b> This text describes how the platform works and must be reviewed by a lawyer in Chile before launch
+        (Consumer Law 19.496, Law 21.431 on digital platform workers, Data Protection Law 21.719 and payment regulations).
+        This English version is a courtesy translation; the Spanish version prevails.
+      </div>
+      <article className="mt-6 space-y-5 text-[15px] leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-ink">
+        <h1 className="h1 text-ink">Terms and conditions of use</h1>
+        <p>Version 2026-12 (draft). Naki SpA (being incorporated), “Naki”, runs a platform that connects hosts and property managers (“Clients”) with people who provide cleaning services independently (“Cleaners”).</p>
+
+        <h2>1. Naki’s role</h2>
+        <p>Naki brokers the hiring of the cleaning service, provides tools (checklist, photos, messaging, claim resolution) and acts as the Cleaner’s <b>collection agent</b>: through an authorized payment service provider, it receives the Client’s payment on behalf of the Cleaner and passes it on after deducting Naki’s commission. Naki does not take deposits from the public or hold user balances.</p>
+
+        <h2>2. Price and fees</h2>
+        <p>The service price is calculated from the floor area, bedrooms, bathrooms, type of cleaning, extras and urgency, and is shown before you confirm. The Client also pays a Naki service fee ({pct(S.clientFeePct)}; {pct(S.recurringFeePct)} for recurring bookings; {pct(S.byocFeePct)} when bringing their own cleaner). Naki keeps a commission of {pct(S.cleanerCommissionPct)} of the service price from the Cleaner (0% if the Client brings their own cleaner). Tips go to the Cleaner in full.</p>
+
+        <h2>3. Escrow payment</h2>
+        <p>When a booking is confirmed, the payment provider <b>authorizes</b> (holds) the total amount on the Client’s payment method. If the service is more than {S.authorizeDaysBefore} days away, the provider may charge the amount immediately and keep it pending settlement; any refund is made from that charge. The amount is finally charged or settled when:</p>
+        <ul className="list-disc pl-6">
+          <li>the Client approves the cleaning; or</li>
+          <li>{S.reviewHours} hours pass after the Cleaner submits the checklist and photos without the Client approving or reporting a problem; or</li>
+          <li>a claim is closed under section 5.</li>
+        </ul>
+
+        <h2>4. Cancellations</h2>
+        <ul className="list-disc pl-6">
+          <li>The Client can cancel at no cost up to {S.freeCancelHours} hours before the start, or at any time before a Cleaner accepts. The hold is released or the charge is refunded 100%.</li>
+          <li>If the Client cancels with less than {S.freeCancelHours} hours’ notice and a Cleaner is already assigned, {pct(S.lateCancelPct)} of the total is charged, mainly to compensate the Cleaner.</li>
+          <li>If the Cleaner cancels, Naki looks for a replacement at no extra cost to the Client. The Cleaner can cancel without consequences with at least 24 hours’ notice; cancellations with less notice or no-shows lower their reliability score, which Clients can see. Naki does not apply fines or deductions for this, and Support can excuse cancellations due to emergencies.</li>
+        </ul>
+
+        <h2>5. Claims and refunds</h2>
+        <p>Within the review period, the Client can report a problem with a reason, a description, photos and the refund percentage requested. While the claim is open, the payment stays on hold. The Cleaner can accept the proposal, make a counter-offer or ask Support to review. If there is no agreement within {S.autoEscalateHours} hours, the case goes to Support automatically, which decides based on the evidence (checklist, time-stamped photos, messages and history) and explains its decision to both parties. This process does not replace the Client’s rights before SERNAC (Chile’s consumer agency) or the courts.</p>
+
+        <h2>6. Cleaners</h2>
+        <p>Cleaners provide services independently and non-exclusively: they freely choose which jobs to accept, their hours and their areas, and may work for others outside the platform. To operate they must verify their identity, provide a background check certificate and register a payout account and their RUT (Chilean tax ID). Naki tells them how much they will receive before they accept each job. [Pending legal review: Law 21.431 obligations, social security contributions, accident insurance and fee receipts.]</p>
+
+        <h2>7. Access to properties</h2>
+        <p>The exact address and access instructions are only shown to the assigned Cleaner, starting 48 hours before the service and while the booking is active. The Cleaner must use them only for the service.</p>
+
+        <h2>8. Damage</h2>
+        <p>Damage to the property must be reported within the review period with evidence. [Pending: liability limits and liability insurance.]</p>
+
+        <h2>9. Contact</h2>
         <p>soporte@naki.cl</p>
       </article>
     </main>

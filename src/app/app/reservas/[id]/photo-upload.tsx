@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useI18n } from '@/lib/i18n/client';
 
 export function PhotoUpload({ bookingId, kind, label }: { bookingId: string; kind: 'before' | 'after' | 'issue'; label: string }) {
   const router = useRouter();
+  const { t, tr } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,8 @@ export function PhotoUpload({ bookingId, kind, label }: { bookingId: string; kin
       fd.set('kind', kind);
       const r = await fetch('/api/photos', { method: 'POST', body: fd });
       if (!r.ok) {
-        setError((await r.json().catch(() => ({}))).error ?? 'No se pudo subir');
+        const msg = (await r.json().catch(() => ({}))).error;
+        setError(msg ? tr(msg) : t('No se pudo subir', 'Upload failed'));
         break;
       }
     }
@@ -32,7 +35,7 @@ export function PhotoUpload({ bookingId, kind, label }: { bookingId: string; kin
   return (
     <div>
       <label className="btn btn-sm cursor-pointer">
-        📷 {busy ? 'Subiendo…' : label}
+        📷 {busy ? t('Subiendo…', 'Uploading…') : label}
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic" capture="environment" multiple className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files)} />
       </label>
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}

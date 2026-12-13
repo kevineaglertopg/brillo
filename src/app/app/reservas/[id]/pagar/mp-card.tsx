@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/lib/i18n/client';
 
 declare global {
   interface Window {
@@ -18,6 +19,7 @@ declare global {
  */
 export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: string; amount: number; publicKey: string }) {
   const router = useRouter();
+  const { t, tr, lang } = useI18n();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(false);
@@ -25,11 +27,11 @@ export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: s
   useEffect(() => {
     if (!ready || mounted.current || !window.MercadoPago) return;
     if (!publicKey) {
-      setError('Falta configurar NEXT_PUBLIC_MP_PUBLIC_KEY');
+      setError(t('Falta configurar NEXT_PUBLIC_MP_PUBLIC_KEY', 'NEXT_PUBLIC_MP_PUBLIC_KEY is not configured'));
       return;
     }
     mounted.current = true;
-    const mp = new window.MercadoPago(publicKey, { locale: 'es-CL' });
+    const mp = new window.MercadoPago(publicKey, { locale: lang === 'en' ? 'en-US' : 'es-CL' });
     let ctrl: { unmount: () => void } | undefined;
     mp.bricks()
       .create('cardPayment', 'mp-card-brick', {
@@ -37,7 +39,7 @@ export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: s
         customization: { paymentMethods: { maxInstallments: 1 } },
         callbacks: {
           onReady: () => undefined,
-          onError: () => setError('No se pudo cargar el formulario de pago'),
+          onError: () => setError(t('No se pudo cargar el formulario de pago', 'Could not load the payment form')),
           onSubmit: async (data: { token: string; payment_method_id: string; issuer_id?: string }) => {
             setError(null);
             const r = await fetch('/api/payments/authorize', {
@@ -47,7 +49,7 @@ export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: s
             });
             const j = await r.json().catch(() => ({}));
             if (!r.ok) {
-              setError(j.error ?? 'El pago fue rechazado');
+              setError(j.error ? tr(j.error) : t('El pago fue rechazado', 'The payment was declined'));
               throw new Error('rejected');
             }
             router.push(`/app/reservas/${bookingId}?ok=${encodeURIComponent('Pago retenido en garantía.')}`);
@@ -56,7 +58,7 @@ export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: s
       })
       .then((c) => (ctrl = c));
     return () => ctrl?.unmount();
-  }, [ready, amount, bookingId, publicKey, router]);
+  }, [ready, amount, bookingId, publicKey, router, t, tr, lang]);
 
   return (
     <div className="card">

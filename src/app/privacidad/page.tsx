@@ -1,9 +1,15 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui';
+import { getI18n } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Política de privacidad' };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t('Política de privacidad', 'Privacy policy') };
+}
 
-export default function Privacy() {
+export default async function Privacy() {
+  const { lang } = await getI18n();
+  if (lang === 'en') return <PrivacyEn />;
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <Link href="/"><Logo /></Link>
@@ -26,6 +32,35 @@ export default function Privacy() {
         <p>Control de acceso por fila en la base de datos, URLs firmadas de corta duración para las fotos, cifrado en tránsito y registro de auditoría de acciones sensibles.</p>
         <h2>Tus derechos</h2>
         <p>Acceso, rectificación, supresión, oposición, portabilidad y bloqueo. Escríbenos a privacidad@naki.cl.</p>
+      </article>
+    </main>
+  );
+}
+
+/** English version, for convenience. The Spanish text prevails. */
+function PrivacyEn() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <Link href="/"><Logo /></Link>
+      <div role="note" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <b>DRAFT.</b> Must be reviewed in light of Law 21.719 (in force since December 2026) before launch. This English version is a courtesy translation; the Spanish version prevails.
+      </div>
+      <article className="mt-6 space-y-5 text-[15px] leading-relaxed text-slate-700 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-ink">
+        <h1 className="h1 text-ink">Privacy policy</h1>
+        <h2>What data we process and why</h2>
+        <ul className="list-disc pl-6">
+          <li><b>Account:</b> name, email, phone. To run the service and contact you.</li>
+          <li><b>Properties:</b> address, features and access instructions. To calculate the price and make the service possible. Access details are only shown to the assigned cleaner, close to the date.</li>
+          <li><b>Cleaners:</b> RUT (tax ID), ID card, selfie and background check certificate. Only to verify identity and suitability (basis: consent and performance of the contract). Kept for the minimum time needed.</li>
+          <li><b>Evidence:</b> before and after photos, checklist and messages. To prove the service and resolve claims. We recommend not photographing people or documents.</li>
+          <li><b>Payments:</b> Naki doesn’t store card details; the payment provider processes them. We keep transaction IDs and amounts.</li>
+        </ul>
+        <h2>Who we share it with</h2>
+        <p>The other party to each booking (only what’s needed), the payment provider, the infrastructure provider (database and storage) and authorities when the law requires it. We don’t sell personal data.</p>
+        <h2>Security</h2>
+        <p>Row-level access control in the database, short-lived signed URLs for photos, encryption in transit and an audit log of sensitive actions.</p>
+        <h2>Your rights</h2>
+        <p>Access, rectification, erasure, objection, portability and blocking. Write to us at privacidad@naki.cl.</p>
       </article>
     </main>
   );

@@ -38,7 +38,7 @@ export function PriceCalculator() {
           ))}
         </fieldset>
       </div>
-      <div className="flex flex-col justify-between gap-6 bg-lemon p-6 sm:p-8">
+      <div className="flex flex-col justify-between gap-6 bg-hero p-6 sm:p-8">
         <div aria-live="polite">
           <p className="font-semibold">{t('Pagas en total', 'You pay in total')}</p>
           <p className="font-display text-6xl font-extrabold tracking-tight tabular-nums">{formatCLP(q.total)}</p>

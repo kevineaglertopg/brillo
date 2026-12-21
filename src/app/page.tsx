@@ -19,8 +19,8 @@ export default async function Landing() {
   /** where the client's money is during each step */
   const money = [
     { where: t('En tu tarjeta', 'On your card'), cls: 'bg-slate-200' },
-    { where: t('Retenida', 'On hold'), cls: 'bg-lemon' },
-    { where: t('Sigue retenida', 'Still on hold'), cls: 'bg-lemon' },
+    { where: t('Retenida', 'On hold'), cls: 'bg-hold' },
+    { where: t('Sigue retenida', 'Still on hold'), cls: 'bg-hold' },
     { where: t('Pagada al limpiador', 'Paid to the cleaner'), cls: 'bg-brand-600 text-white' },
   ];
   const steps = [
@@ -57,13 +57,13 @@ export default async function Landing() {
   ];
   return (
     <main>
-      <section className="bg-lemon">
+      <section className="bg-hero">
         <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
           <nav className="flex items-center justify-between">
             <Logo />
             <div className="flex items-center gap-2">
               <LangToggle />
-              <Link href="/ingresar" className="btn border-ink/25 bg-transparent hover:bg-lemon-200">{t('Ingresar', 'Sign in')}</Link>
+              <Link href="/ingresar" className="btn border-ink/25 bg-transparent hover:bg-hero-200">{t('Ingresar', 'Sign in')}</Link>
               <span className="hidden sm:block"><Link href="/ingresar?registro=1" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
             </div>
           </nav>
@@ -75,7 +75,7 @@ export default async function Landing() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3.5 text-base">{t('Reservar una limpieza', 'Book a cleaning')}</Link>
-                <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-ink/25 bg-transparent px-6 py-3.5 text-base hover:bg-lemon-200">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+                <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-ink/25 bg-transparent px-6 py-3.5 text-base hover:bg-hero-200">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
               </div>
             </div>
             <div>
@@ -129,12 +129,12 @@ export default async function Landing() {
           <div>
             <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{t('¿Trabajas limpiando? Aquí sales de tu casa con el pago asegurado.', 'Do you clean for a living? Here you leave home with your pay secured.')}</h2>
             <p className="mt-6 max-w-md text-lg text-brand-100">
-              {t('En el depto del ejemplo, el servicio vale', 'For the example apartment, the service costs')} {formatCLP(example.service)} {t('y tú recibes', 'and you get')} <b className="text-lemon">{formatCLP(example.cleanerPay)}</b>.
+              {t('En el depto del ejemplo, el servicio vale', 'For the example apartment, the service costs')} {formatCLP(example.service)} {t('y tú recibes', 'and you get')} <b className="text-hero">{formatCLP(example.cleanerPay)}</b>.
             </p>
-            <Link href="/ingresar?registro=1&rol=cleaner" className="btn-lemon mt-8 px-6 py-3.5 text-base">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+            <Link href="/ingresar?registro=1&rol=cleaner" className="btn-hero mt-8 px-6 py-3.5 text-base">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
           </div>
           <ul className="divide-y divide-white/20 text-lg">
-            {forCleaners.map((x) => <li key={x} className="flex gap-3 py-4 first:pt-0"><Icon name="check" className="mt-1 size-5 stroke-[2.6] text-lemon" />{x}</li>)}
+            {forCleaners.map((x) => <li key={x} className="flex gap-3 py-4 first:pt-0"><Icon name="check" className="mt-1 size-5 stroke-[2.6] text-hero" />{x}</li>)}
           </ul>
         </div>
       </section>

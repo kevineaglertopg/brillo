@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- Naki: la "n" es una puerta abierta. Propuesta de logo, pendiente de aprobación. -->
-  <rect width="64" height="64" rx="15" fill="#ffde38"/>
-  <path d="M13 52V31a19 19 0 0 1 38 0v21H39V32a7 7 0 0 0-14 0v20z" fill="#0f5c45"/>
+  <rect width="64" height="64" rx="15" fill="#b5def5"/>
+  <path d="M13 52V31a19 19 0 0 1 38 0v21H39V32a7 7 0 0 0-14 0v20z" fill="#1f45b0"/>
 </svg>

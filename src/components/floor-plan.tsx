@@ -106,8 +106,8 @@ export function FloorPlan({ total }: { total?: number }) {
     <div>
       <svg viewBox="0 0 560 440" className="block w-full select-none" role={live ? 'group' : 'img'} aria-label={live ? t('Plano de un departamento. Elige un ambiente para limpiarlo.', 'Apartment floor plan. Choose a room to clean it.') : t('Plano de un departamento', 'Apartment floor plan')}>
         <defs>
-          <pattern id="plan-tile" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M19 0H0V19" fill="none" stroke="#cfe3ea" strokeWidth="1.5" /></pattern>
-          <pattern id="plan-wood" width="90" height="22" patternUnits="userSpaceOnUse"><path d="M0 0H90M28 0V11M0 11H90M70 11V22" fill="none" stroke="#dcebe2" strokeWidth="1.5" /></pattern>
+          <pattern id="plan-tile" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M19 0H0V19" fill="none" stroke="var(--color-brand-100)" strokeWidth="1.5" /></pattern>
+          <pattern id="plan-wood" width="90" height="22" patternUnits="userSpaceOnUse"><path d="M0 0H90M28 0V11M0 11H90M70 11V22" fill="none" stroke="var(--color-brand-100)" strokeWidth="1.5" /></pattern>
         </defs>
         {ROOMS.map((r) => {
           const on = !!clean[r.zone];
@@ -151,7 +151,7 @@ export function FloorPlan({ total }: { total?: number }) {
         <g fill="none" stroke="var(--color-brand-900)" strokeWidth="2" className="pointer-events-none">
           <path d="M250 430V380A50 50 0 0 1 300 430M155 180V225A45 45 0 0 0 200 180M305 180V220A40 40 0 0 0 345 180" />
         </g>
-        <g stroke="#bfe0ec" strokeWidth="5" className="pointer-events-none">
+        <g stroke="var(--color-brand-200)" strokeWidth="5" className="pointer-events-none">
           <path d="M80 10H170M270 10H330M410 10H505M550 310V390M10 260V350" />
         </g>
       </svg>
@@ -169,7 +169,7 @@ export function FloorPlan({ total }: { total?: number }) {
               ))}
             </ul>
           </div>
-          <div className={`mt-4 flex items-center justify-between gap-4 rounded-lg px-4 py-3 transition-colors duration-500 ${left ? 'bg-lemon-100' : 'bg-brand-600 text-white'}`}>
+          <div className={`mt-4 flex items-center justify-between gap-4 rounded-lg px-4 py-3 transition-colors duration-500 ${left ? 'bg-hold-100' : 'bg-brand-600 text-white'}`}>
             <p className="flex items-center gap-2 text-sm font-semibold">
               <Icon name={left ? 'lock' : 'check'} />
               {left

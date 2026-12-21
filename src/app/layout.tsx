@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: '#ffde38', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#b5def5', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();

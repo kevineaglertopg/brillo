@@ -156,7 +156,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             {q.urgent && <Line label={t('Recargo por urgencia (< 24 h)', 'Urgency surcharge (< 24 h)')} value={q.urgency} />}
             <Line label={`${t('Tarifa de servicio Naki', 'Naki service fee')} (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
             <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(q.total)}</span></div>
-            <p className="flex gap-2 rounded-lg bg-lemon-100 p-3 text-[13px] leading-snug">
+            <p className="flex gap-2 rounded-lg bg-hold-100 p-3 text-[13px] leading-snug">
               <Icon name="lock" /> {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
             </p>
             <p className="text-xs text-slate-500">{t('Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.', "Guaranteed replacement: if your cleaner cancels, we send another verified one with the same checklist; if nobody can, you get 100% back.")}</p>

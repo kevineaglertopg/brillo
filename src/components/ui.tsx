@@ -9,7 +9,7 @@ export const STATUS: Record<BookingStatus, [string, string, string]> = {
   open: ['Buscando limpiador', 'Finding a cleaner', 'bg-sky-100 text-sky-800'],
   accepted: ['Confirmada', 'Confirmed', 'bg-brand-100 text-brand-700'],
   in_progress: ['En curso', 'In progress', 'bg-brand-600 text-white'],
-  submitted: ['Por aprobar', 'To approve', 'bg-lemon text-ink'],
+  submitted: ['Por aprobar', 'To approve', 'bg-hold text-ink'],
   disputed: ['En revisión', 'Under review', 'bg-red-100 text-red-800'],
   completed: ['Completada', 'Completed', 'bg-slate-100 text-brand-600'],
   cancelled: ['Cancelada', 'Cancelled', 'bg-slate-200 text-slate-700'],
@@ -87,7 +87,7 @@ export function Logo({ dark = false }: { dark?: boolean }) {
     <span className={`inline-flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>
       {/* The "n" is an open door. Logo proposal, keep in sync with src/app/icon.svg */}
       <svg aria-hidden viewBox="0 0 38 40" className="h-[0.95em] w-auto">
-        <path d="M0 40V19a19 19 0 0 1 38 0v21H26V20a7 7 0 0 0-14 0v20z" className={dark ? 'fill-lemon' : 'fill-brand-600'} />
+        <path d="M0 40V19a19 19 0 0 1 38 0v21H26V20a7 7 0 0 0-14 0v20z" className={dark ? 'fill-hero' : 'fill-brand-600'} />
       </svg>
       Naki
     </span>
@@ -97,7 +97,7 @@ export function Logo({ dark = false }: { dark?: boolean }) {
 export async function Stars({ value }: { value: number }) {
   const { t } = await getI18n();
   return (
-    <span aria-label={`${value.toFixed(1)} ${t('de', 'out of')} 5`} className="text-lemon-600">
+    <span aria-label={`${value.toFixed(1)} ${t('de', 'out of')} 5`} className="text-star">
       {'★'.repeat(Math.round(value))}
       <span className="text-slate-300">{'★'.repeat(5 - Math.round(value))}</span>
     </span>

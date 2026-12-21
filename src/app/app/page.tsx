@@ -29,7 +29,7 @@ export default async function Dashboard() {
           <Link href="/app/reservas/nueva" className="btn-primary">+ {t('Nueva limpieza', 'New cleaning')}</Link>
         </div>
         {toReview.length > 0 && (
-          <section className="rounded-xl bg-lemon p-4 sm:p-5">
+          <section className="rounded-xl bg-hold p-4 sm:p-5">
             <h2 className="h1">{t('Necesitan tu aprobación', 'Need your approval')}</h2>
             <p className="mb-4 mt-1">{t('Revisa las fotos y aprueba para liberar el pago.', 'Check the photos and approve to release the payment.')}</p>
             <BookingList items={toReview} perspective="client" />
@@ -65,7 +65,7 @@ export default async function Dashboard() {
       <div className="space-y-8">
         <h1 className="h1">{t('Hola', 'Hi')}, {first}</h1>
         {!verified && (
-          <div className="card border-lemon bg-lemon-100">
+          <div className="card border-hold bg-hold-100">
             <p className="font-semibold text-ink">{t('Completa tu verificación para empezar a recibir trabajos', 'Complete your verification to start getting jobs')}</p>
             <p className="mt-1 text-sm text-slate-700">{t('Necesitamos tu identidad, una selfie, tu certificado de antecedentes y tu cuenta para recibir pagos.', 'We need your ID, a selfie, your background check certificate and your payout account.')}</p>
             <Link href="/app/perfil" className="btn mt-3">{t('Ver mi verificación', 'See my verification')}</Link>

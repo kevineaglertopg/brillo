@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.1fr_1fr]">
-      <section className="hidden bg-lemon p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
+      <section className="hidden bg-hero p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
         <Link href="/"><Logo /></Link>
         <div className="my-8 max-w-xl"><FloorPlan /></div>
         <div className="max-w-xl">

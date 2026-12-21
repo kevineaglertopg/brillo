@@ -81,7 +81,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             const on = !unpaid && states.includes(b.status);
             return (
               <li key={es} className={on ? 'text-ink' : ''}>
-                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-brand-600' : 'bg-lemon'}`} />
+                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-brand-600' : 'bg-hold'}`} />
                 {t(es, en)}
               </li>
             );
@@ -233,7 +233,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           <section className="card space-y-2 text-sm">
             <h2 className="h2">{t('Pago', 'Payment')}</h2>
-            <Badge className={b.payment_state === 'authorized' ? 'bg-lemon text-ink' : 'bg-brand-100 text-brand-700'}>{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
+            <Badge className={b.payment_state === 'authorized' ? 'bg-hold text-ink' : 'bg-brand-100 text-brand-700'}>{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
             {(isClient || isStaff) && (
               <>
                 <Row k={t('Servicio', 'Service')} v={formatCLP(b.price.service)} />

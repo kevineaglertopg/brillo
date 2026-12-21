@@ -38,7 +38,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
                 </div>
                 <div className="text-right">
                   <div className="font-display text-2xl font-bold tabular-nums">{formatCLP(j.cleaner_pay + j.bonus)}</div>
-                  {j.bonus > 0 && <Badge className="bg-lemon text-ink">+{formatCLP(j.bonus)} {t('urgente', 'urgent')}</Badge>}
+                  {j.bonus > 0 && <Badge className="bg-hold text-ink">+{formatCLP(j.bonus)} {t('urgente', 'urgent')}</Badge>}
                 </div>
               </div>
               <p className="text-sm text-slate-600">

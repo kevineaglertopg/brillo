@@ -10,6 +10,14 @@ export const SEGMENTS = {
   cleaner: 'Quiero trabajar limpiando',
 } as const;
 
+export const SEGMENTS_EN: Record<keyof typeof SEGMENTS, string> = {
+  host: 'Airbnb host',
+  manager: 'I manage several properties',
+  home: 'My home',
+  office: 'My office',
+  cleaner: 'I want to work as a cleaner',
+};
+
 export const WaitlistInput = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   name: z.string().trim().max(120).default(''),

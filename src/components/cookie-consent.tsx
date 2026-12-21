@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/lib/i18n/client';
 import { CONSENT_COOKIE, CONSENT_MAX_AGE, consentValue, parseConsent, type Consent } from '@/lib/consent';
 
 export const OPEN_COOKIE_SETTINGS = 'naki:cookie-settings';
@@ -41,6 +42,7 @@ export function CookieConsent() {
   const [analytics, setAnalytics] = useState(true);
   const pathname = usePathname();
   const last = useRef<string | null>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     const c = readConsent();
@@ -84,31 +86,31 @@ export function CookieConsent() {
   if (!open || consent === undefined) return null;
   return (
     <div role="dialog" aria-modal="false" aria-labelledby="cookie-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-2xl sm:inset-x-auto sm:right-4">
-      <h2 id="cookie-title" className="font-semibold">🍪 Cookies en Naki</h2>
+      <h2 id="cookie-title" className="font-semibold">🍪 {t('Cookies en Naki', 'Cookies on Naki')}</h2>
       <p className="mt-1 text-slate-600">
-        Usamos cookies necesarias para que puedas ingresar y reservar. Con tu permiso, también usamos cookies de <b>métricas</b> para saber qué páginas se visitan y mejorar el servicio. No las usamos para publicidad ni las compartimos.{' '}
-        <Link href="/privacidad#cookies" className="underline">Más información</Link>
+        {t('Usamos cookies necesarias para que puedas ingresar y reservar. Con tu permiso, también usamos cookies de métricas para saber qué páginas se visitan y mejorar el servicio. No las usamos para publicidad ni las compartimos.', 'We use necessary cookies so you can sign in and book. With your permission, we also use analytics cookies to learn which pages are visited and improve the service. We do not use them for advertising or share them.')}{' '}
+        <Link href="/privacidad#cookies" className="underline">{t('Más información', 'Learn more')}</Link>
       </p>
       {custom && (
         <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
           <label className="flex items-start gap-2">
             <input type="checkbox" checked disabled className="mt-1" />
-            <span><b>Necesarias</b> · siempre activas. Sesión, seguridad y esta misma preferencia.</span>
+            <span><b>{t('Necesarias', 'Necessary')}</b> · {t('siempre activas. Sesión, seguridad y esta misma preferencia.', 'always on. Session, security and this preference itself.')}</span>
           </label>
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} className="mt-1" />
-            <span><b>Métricas</b> · un identificador aleatorio por 12 meses y las páginas que visitas. Sin dirección IP.</span>
+            <span><b>{t('Métricas', 'Analytics')}</b> · {t('un identificador aleatorio por 12 meses y las páginas que visitas. Sin dirección IP.', 'a random identifier for 12 months and the pages you visit. No IP address.')}</span>
           </label>
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {custom ? (
-          <button type="button" className="btn-primary btn-sm" onClick={() => choose(analytics)}>Guardar preferencias</button>
+          <button type="button" className="btn-primary btn-sm" onClick={() => choose(analytics)}>{t('Guardar preferencias', 'Save preferences')}</button>
         ) : (
           <>
-            <button type="button" className="btn-primary btn-sm" onClick={() => choose(true)}>Aceptar</button>
-            <button type="button" className="btn btn-sm" onClick={() => choose(false)}>Rechazar</button>
-            <button type="button" className="btn btn-sm border-transparent" onClick={() => setCustom(true)}>Configurar</button>
+            <button type="button" className="btn-primary btn-sm" onClick={() => choose(true)}>{t('Aceptar', 'Accept')}</button>
+            <button type="button" className="btn btn-sm" onClick={() => choose(false)}>{t('Rechazar', 'Reject')}</button>
+            <button type="button" className="btn btn-sm border-transparent" onClick={() => setCustom(true)}>{t('Configurar', 'Settings')}</button>
           </>
         )}
       </div>
@@ -117,9 +119,10 @@ export function CookieConsent() {
 }
 
 export function CookieSettingsLink({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <button type="button" className={className ?? 'hover:underline'} onClick={() => window.dispatchEvent(new Event(OPEN_COOKIE_SETTINGS))}>
-      Preferencias de cookies
+      {t('Preferencias de cookies', 'Cookie preferences')}
     </button>
   );
 }

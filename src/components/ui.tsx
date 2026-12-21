@@ -1,53 +1,58 @@
 import Link from 'next/link';
 import { formatCLP } from '@/core/pricing';
 import type { BookingStatus } from '@/core/types';
+import { getI18n } from '@/lib/i18n/server';
 
-export const STATUS: Record<BookingStatus, [string, string]> = {
-  requested: ['Solicitud directa', 'bg-amber-100 text-amber-800'],
-  open: ['Buscando limpiador', 'bg-sky-100 text-sky-800'],
-  accepted: ['Confirmada', 'bg-indigo-100 text-indigo-800'],
-  in_progress: ['En curso', 'bg-teal-100 text-teal-800'],
-  submitted: ['Por aprobar', 'bg-amber-100 text-amber-800'],
-  disputed: ['En revisión', 'bg-red-100 text-red-800'],
-  completed: ['Completada', 'bg-green-100 text-green-800'],
-  cancelled: ['Cancelada', 'bg-slate-200 text-slate-700'],
-  refunded: ['Reembolsada', 'bg-slate-200 text-slate-700'],
+/** [Spanish, English, badge classes] */
+export const STATUS: Record<BookingStatus, [string, string, string]> = {
+  requested: ['Solicitud directa', 'Direct request', 'bg-amber-100 text-amber-800'],
+  open: ['Buscando limpiador', 'Finding a cleaner', 'bg-sky-100 text-sky-800'],
+  accepted: ['Confirmada', 'Confirmed', 'bg-indigo-100 text-indigo-800'],
+  in_progress: ['En curso', 'In progress', 'bg-teal-100 text-teal-800'],
+  submitted: ['Por aprobar', 'To approve', 'bg-amber-100 text-amber-800'],
+  disputed: ['En revisión', 'Under review', 'bg-red-100 text-red-800'],
+  completed: ['Completada', 'Completed', 'bg-green-100 text-green-800'],
+  cancelled: ['Cancelada', 'Cancelled', 'bg-slate-200 text-slate-700'],
+  refunded: ['Reembolsada', 'Refunded', 'bg-slate-200 text-slate-700'],
 };
 
-export const PAYMENT: Record<string, string> = {
-  pending: 'Pago pendiente',
-  authorized: 'Retenido en garantía',
-  captured: 'Cobrado',
-  partially_refunded: 'Cobro parcial / reembolso parcial',
-  refunded: 'Reembolsado',
-  voided: 'Retención liberada',
+/** [Spanish, English] */
+export const PAYMENT: Record<string, [string, string]> = {
+  pending: ['Pago pendiente', 'Payment pending'],
+  authorized: ['Retenido en garantía', 'Held in escrow'],
+  captured: ['Cobrado', 'Charged'],
+  partially_refunded: ['Cobro parcial / reembolso parcial', 'Partly charged / partly refunded'],
+  refunded: ['Reembolsado', 'Refunded'],
+  voided: ['Retención liberada', 'Hold released'],
 };
 
 export function Badge({ children, className = 'bg-slate-100 text-slate-700' }: { children: React.ReactNode; className?: string }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${className}`}>{children}</span>;
 }
 
-export function StatusBadge({ status, paymentPending }: { status: BookingStatus; paymentPending?: boolean }) {
-  if (paymentPending && (status === 'open' || status === 'requested')) return <Badge className="bg-orange-100 text-orange-800">Falta pagar</Badge>;
-  const [label, cls] = STATUS[status];
-  return <Badge className={cls}>{label}</Badge>;
+export async function StatusBadge({ status, paymentPending }: { status: BookingStatus; paymentPending?: boolean }) {
+  const { t } = await getI18n();
+  if (paymentPending && (status === 'open' || status === 'requested')) return <Badge className="bg-orange-100 text-orange-800">{t('Falta pagar', 'Payment due')}</Badge>;
+  const [es, en, cls] = STATUS[status];
+  return <Badge className={cls}>{t(es, en)}</Badge>;
 }
 
 export function Money({ value, className }: { value: number; className?: string }) {
   return <span className={className}>{formatCLP(value)}</span>;
 }
 
-export function Flash({ ok, error }: { ok?: string; error?: string }) {
+export async function Flash({ ok, error }: { ok?: string; error?: string }) {
+  const { tr } = await getI18n();
   if (error)
     return (
       <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-        {error}
+        {tr(error)}
       </div>
     );
   if (ok)
     return (
       <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {ok}
+        {tr(ok)}
       </div>
     );
   return null;
@@ -89,9 +94,10 @@ export function Logo({ dark = false }: { dark?: boolean }) {
   );
 }
 
-export function Stars({ value }: { value: number }) {
+export async function Stars({ value }: { value: number }) {
+  const { t } = await getI18n();
   return (
-    <span aria-label={`${value.toFixed(1)} de 5`} className="text-amber-500">
+    <span aria-label={`${value.toFixed(1)} ${t('de', 'out of')} 5`} className="text-amber-500">
       {'★'.repeat(Math.round(value))}
       <span className="text-slate-300">{'★'.repeat(5 - Math.round(value))}</span>
     </span>
@@ -105,19 +111,21 @@ export async function flashFrom(searchParams: SP) {
   return { ok: one(sp.ok), error: one(sp.error) };
 }
 
-const USAGE_BADGE: Record<string, [string, string]> = {
-  short_rental: ['Airbnb', 'bg-sky-100 text-sky-800'],
-  home: ['Hogar', 'bg-violet-100 text-violet-800'],
-  office: ['Oficina', 'bg-emerald-100 text-emerald-800'],
+const USAGE_BADGE: Record<string, [string, string, string]> = {
+  short_rental: ['Airbnb', 'Airbnb', 'bg-sky-100 text-sky-800'],
+  home: ['Hogar', 'Home', 'bg-violet-100 text-violet-800'],
+  office: ['Oficina', 'Office', 'bg-emerald-100 text-emerald-800'],
 };
-export function UsageBadge({ usage }: { usage: string }) {
-  const [label, cls] = USAGE_BADGE[usage] ?? USAGE_BADGE.short_rental;
-  return <Badge className={`ml-1 ${cls}`}>{label}</Badge>;
+export async function UsageBadge({ usage }: { usage: string }) {
+  const { t } = await getI18n();
+  const [es, en, cls] = USAGE_BADGE[usage] ?? USAGE_BADGE.short_rental;
+  return <Badge className={`ml-1 ${cls}`}>{t(es, en)}</Badge>;
 }
 
 /** Share of accepted jobs the cleaner completed (late cancellations and no-shows count against it). */
-export function Reliability({ pct }: { pct: number | null | undefined }) {
-  if (pct == null) return <span className="text-xs text-slate-500">Nuevo</span>;
+export async function Reliability({ pct }: { pct: number | null | undefined }) {
+  const { t } = await getI18n();
+  if (pct == null) return <span className="text-xs text-slate-500">{t('Nuevo', 'New')}</span>;
   const cls = pct >= 95 ? 'text-green-700' : pct >= 85 ? 'text-amber-700' : 'text-red-700';
-  return <span className={`text-xs font-semibold ${cls}`}>{pct}% cumplimiento</span>;
+  return <span className={`text-xs font-semibold ${cls}`}>{pct}% {t('cumplimiento', 'reliability')}</span>;
 }

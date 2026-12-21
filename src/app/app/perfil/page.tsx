@@ -11,19 +11,24 @@ import { payoutDueAt, payoutPromise } from '@/lib/services/time';
 import { saveCleanerProfileAction } from './actions';
 import { ConductCard } from '@/components/conduct-card';
 import { conductAccepted } from '@/core/conduct';
+import { getI18n } from '@/lib/i18n/server';
 
-export const metadata = { title: 'Mi perfil' };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t('Mi perfil', 'My profile') };
+}
 
-const VERIF: Record<string, [string, string]> = {
-  pending: ['Pendiente', 'bg-slate-200 text-slate-700'],
-  in_review: ['En revisión', 'bg-amber-100 text-amber-800'],
-  verified: ['Verificado', 'bg-green-100 text-green-800'],
-  rejected: ['Rechazado', 'bg-red-100 text-red-800'],
+const VERIF: Record<string, [string, string, string]> = {
+  pending: ['Pendiente', 'Pending', 'bg-slate-200 text-slate-700'],
+  in_review: ['En revisión', 'In review', 'bg-amber-100 text-amber-800'],
+  verified: ['Verificado', 'Verified', 'bg-green-100 text-green-800'],
+  rejected: ['Rechazado', 'Rejected', 'bg-red-100 text-red-800'],
 };
 const EQUIPMENT = ['Aspiradora', 'Mopa y balde', 'Productos ecológicos', 'Plancha de vapor', 'Lavadora portátil', 'Escalera'];
 
 export default async function Profile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('cleaner');
+  const { t, tr, lang } = await getI18n();
   const [p, earnings, settings] = await Promise.all([cleanerProfile(me.id), cleanerEarnings(me.id), asService(getSql(), loadSettings)]);
   const record: CleanerTrackRecord = {
     jobsCompleted: earnings.record?.jobs_completed ?? 0,
@@ -35,59 +40,60 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const tier = cleanerTier(record, settings);
   const next = nextTier(record, settings);
   const now = new Date();
-  const [label, cls] = VERIF[p?.verification_status ?? 'pending'];
+  const [vEs, vEn, cls] = VERIF[p?.verification_status ?? 'pending'];
+  const label = t(vEs, vEn);
   const steps = [
-    ['Cédula de identidad', p?.id_verified],
-    ['Selfie de verificación', p?.selfie_verified],
-    ['Certificado de antecedentes', p?.background_checked],
-    ['Cuenta para recibir pagos y RUT', p?.payout_ready],
+    [t('Cédula de identidad', 'National ID card'), p?.id_verified],
+    [t('Selfie de verificación', 'Verification selfie'), p?.selfie_verified],
+    [t('Certificado de antecedentes', 'Background check certificate'), p?.background_checked],
+    [t('Cuenta para recibir pagos y RUT', 'Payout account and RUT (tax ID)'), p?.payout_ready],
   ] as const;
   return (
     <div className="space-y-5">
-      <h1 className="h1">Mi perfil</h1>
+      <h1 className="h1">{t('Mi perfil', 'My profile')}</h1>
       <Flash {...await flashFrom(searchParams)} />
       <ConductCard accepted={conductAccepted(p?.conduct_version)} at={p?.conduct_accepted_at ?? null} back="/app/perfil" />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card space-y-3">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">Tu nivel</h2><Badge className="bg-brand-50 text-brand-700">{tier.label} · comisión {Math.round(tier.commissionPct * 100)}%</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Tu nivel', 'Your level')}</h2><Badge className="bg-brand-50 text-brand-700">{tr(tier.label)} · {t('comisión', 'commission')} {Math.round(tier.commissionPct * 100)}%</Badge></div>
           <p className="text-sm text-slate-600">
-            {record.jobsCompleted} trabajos · {record.reliabilityPct == null ? 'sin historial de cumplimiento' : `${record.reliabilityPct}% de cumplimiento`} · {record.ratingCount ? `${record.ratingAvg.toFixed(1)}★` : 'sin calificaciones'}
+            {record.jobsCompleted} {t('trabajos', 'jobs')} · {record.reliabilityPct == null ? t('sin historial de cumplimiento', 'no reliability history') : `${record.reliabilityPct}% ${t('de cumplimiento', 'reliability')}`} · {record.ratingCount ? `${record.ratingAvg.toFixed(1)}★` : t('sin calificaciones', 'no ratings')}
           </p>
           {next ? (
-            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Para nivel <b>{next.tier.label}</b> (comisión {Math.round(next.tier.commissionPct * 100)}%) te falta: {next.missing.join(', ')}.</p>
+            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{t('Para nivel', 'For the')} <b>{tr(next.tier.label)}</b> {t('', 'level ')}({t('comisión', 'commission')} {Math.round(next.tier.commissionPct * 100)}%) {t('te falta', 'you still need')}: {next.missing.map((m) => tr(m)).join(', ')}.</p>
           ) : (
-            <p className="rounded-xl bg-green-50 p-3 text-xs text-green-800">Estás en el nivel más alto.</p>
+            <p className="rounded-xl bg-green-50 p-3 text-xs text-green-800">{t('Estás en el nivel más alto.', "You're at the highest level.")}</p>
           )}
-          <p className="text-xs text-slate-500">Con clientes que ya atendiste {settings.repeatClientJobs} veces o más, tu comisión baja a {Math.round(settings.repeatClientCommissionPct * 100)}%.{earnings.savedLast30 > 0 && ` En los últimos 30 días ahorraste ${formatCLP(earnings.savedLast30)} en comisiones.`}</p>
+          <p className="text-xs text-slate-500">{t(`Con clientes que ya atendiste ${settings.repeatClientJobs} veces o más, tu comisión baja a ${Math.round(settings.repeatClientCommissionPct * 100)}%.`, `With clients you've already served ${settings.repeatClientJobs} times or more, your commission drops to ${Math.round(settings.repeatClientCommissionPct * 100)}%.`)}{earnings.savedLast30 > 0 && t(` En los últimos 30 días ahorraste ${formatCLP(earnings.savedLast30)} en comisiones.`, ` In the last 30 days you saved ${formatCLP(earnings.savedLast30)} in commissions.`)}</p>
           {earnings.pending.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold">Pagos en camino</h3>
+              <h3 className="text-sm font-semibold">{t('Pagos en camino', 'Payouts on the way')}</h3>
               <ul className="mt-1 space-y-1 text-xs">
                 {earnings.pending.map((x, i) => (
-                  <li key={i} className="flex justify-between gap-2"><span>{x.booking_code} · llega {payoutPromise(payoutDueAt(x.created_at, settings.payoutCutoffHour), now)}</span><b className="tabular-nums">{formatCLP(x.amount)}</b></li>
+                  <li key={i} className="flex justify-between gap-2"><span>{x.booking_code} · {t('llega', 'arrives')} {payoutPromise(payoutDueAt(x.created_at, settings.payoutCutoffHour), now, lang)}</span><b className="tabular-nums">{formatCLP(x.amount)}</b></li>
                 ))}
               </ul>
             </div>
           )}
         </section>
         <section className="card space-y-3">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">Verificación</h2><Badge className={cls}>{label}</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Verificación', 'Verification')}</h2><Badge className={cls}>{label}</Badge></div>
           <ul className="space-y-2 text-sm">
             {steps.map(([t, ok]) => <li key={t} className="flex items-center gap-2"><span>{ok ? '✅' : '⬜'}</span>{t}</li>)}
           </ul>
           <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            La verificación la hace el equipo de Naki. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@naki.cl). La integración con un proveedor de verificación de identidad está planificada.
+            {t('La verificación la hace el equipo de Naki. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@naki.cl). La integración con un proveedor de verificación de identidad está planificada.', 'The Naki team does the verification. To move forward, send your documents to the verification channel (for now: soporte@naki.cl). Integration with an identity verification provider is planned.')}
           </p>
         </section>
         <form action={saveCleanerProfileAction} className="card space-y-3">
-          <h2 className="font-semibold">Datos del perfil</h2>
-          <label className="label">Sobre ti<textarea name="bio" className="input min-h-20" maxLength={1000} defaultValue={p?.bio ?? ''} placeholder="Experiencia, especialidades, disponibilidad…" /></label>
+          <h2 className="font-semibold">{t('Datos del perfil', 'Profile details')}</h2>
+          <label className="label">{t('Sobre ti', 'About you')}<textarea name="bio" className="input min-h-20" maxLength={1000} defaultValue={p?.bio ?? ''} placeholder={t('Experiencia, especialidades, disponibilidad…', 'Experience, specialties, availability…')} /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="label">Teléfono<input name="phone" className="input" maxLength={30} defaultValue={p?.phone ?? ''} placeholder="+56 9 …" /></label>
-            <label className="label">RUT (para boletas)<input name="rut" className="input" maxLength={12} defaultValue={p?.rut ?? ''} placeholder="12345678-5" /></label>
+            <label className="label">{t('Teléfono', 'Phone')}<input name="phone" className="input" maxLength={30} defaultValue={p?.phone ?? ''} placeholder="+56 9 …" /></label>
+            <label className="label">{t('RUT (para boletas)', 'RUT (tax ID, for receipts)')}<input name="rut" className="input" maxLength={12} defaultValue={p?.rut ?? ''} placeholder="12345678-5" /></label>
           </div>
           <fieldset>
-            <legend className="label mb-1">Comunas donde trabajas</legend>
+            <legend className="label mb-1">{t('Comunas donde trabajas', 'Areas where you work')}</legend>
             <div className="flex flex-wrap gap-2">
               {COMUNAS.map((c) => (
                 <label key={c} className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
@@ -97,16 +103,16 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             </div>
           </fieldset>
           <fieldset>
-            <legend className="label mb-1">Equipo propio</legend>
+            <legend className="label mb-1">{t('Equipo propio', 'Your own equipment')}</legend>
             <div className="flex flex-wrap gap-2">
               {EQUIPMENT.map((c) => (
                 <label key={c} className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
-                  <input type="checkbox" name="equipment" value={c} defaultChecked={p?.equipment?.includes(c)} className="sr-only" />{c}
+                  <input type="checkbox" name="equipment" value={c} defaultChecked={p?.equipment?.includes(c)} className="sr-only" />{tr(c)}
                 </label>
               ))}
             </div>
           </fieldset>
-          <button className="btn-primary">Guardar</button>
+          <button className="btn-primary">{t('Guardar', 'Save')}</button>
         </form>
       </div>
     </div>

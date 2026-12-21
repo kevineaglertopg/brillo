@@ -1,35 +1,48 @@
 import type { Metadata, Viewport } from 'next';
+import { LangProvider } from '@/lib/i18n/client';
+import { getLang } from '@/lib/i18n/server';
 import './globals.css';
 import { CookieConsent } from '@/components/cookie-consent';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://naki.cl';
-const DESCRIPTION =
-  'Marketplace de limpieza para anfitriones de Airbnb, administradores de propiedades y hogares en Chile. Limpiadores verificados, checklist con fotos y pago retenido en garantía hasta que apruebes el trabajo.';
-
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  applicationName: 'Naki',
-  title: { default: 'Naki · Limpieza de propiedades con pago en garantía', template: '%s · Naki' },
-  description: DESCRIPTION,
-  openGraph: {
-    type: 'website',
-    locale: 'es_CL',
-    siteName: 'Naki',
-    url: '/',
+const COPY = {
+  es: {
     title: 'Naki · Limpieza de propiedades con pago en garantía',
-    description: DESCRIPTION,
+    description:
+      'Marketplace de limpieza para anfitriones de Airbnb, administradores de propiedades y hogares en Chile. Limpiadores verificados, checklist con fotos y pago retenido en garantía hasta que apruebes el trabajo.',
+    locale: 'es_CL',
   },
-  twitter: { card: 'summary', site: '@nakichile' },
+  en: {
+    title: 'Naki · Property cleaning with escrow payment',
+    description:
+      'Cleaning marketplace for Airbnb hosts, property managers and homes in Chile. Verified cleaners, photo checklists and payment held in escrow until you approve the work.',
+    locale: 'en_US',
+  },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const c = COPY[await getLang()];
+  return {
+    metadataBase: new URL(SITE_URL),
+    applicationName: 'Naki',
+    title: { default: c.title, template: '%s · Naki' },
+    description: c.description,
+    openGraph: { type: 'website', locale: c.locale, siteName: 'Naki', url: '/', title: c.title, description: c.description },
+    twitter: { card: 'summary', site: '@nakichile' },
+  };
+}
 
 export const viewport: Viewport = { themeColor: '#0a1020', width: 'device-width', initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="es-CL">
+    <html lang={lang === 'en' ? 'en' : 'es-CL'}>
       <body className="min-h-dvh">
-        {children}
-        <CookieConsent />
+        <LangProvider lang={lang}>
+          {children}
+          <CookieConsent />
+        </LangProvider>
       </body>
     </html>
   );

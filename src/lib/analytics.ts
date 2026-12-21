@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { getSql } from './db/postgres';
 import { asService, type Sql } from './db/sql';
+import { makeI18n, type Lang } from './i18n';
 import { CONSENT_COOKIE, VISITOR_COOKIE, VISITOR_MAX_AGE, parseConsent } from './consent';
 
 export interface EventInput {
@@ -99,7 +100,8 @@ export interface MetricsOverview {
 }
 
 /** Admin dashboard. Visitor numbers count only people who accepted metric cookies. */
-export async function metricsOverview(days = 30): Promise<MetricsOverview> {
+export async function metricsOverview(days = 30, lang: Lang = 'es'): Promise<MetricsOverview> {
+  const { t } = makeI18n(lang);
   return asService(getSql(), async (tx) => {
     const since = `now() - make_interval(days => ${Math.max(1, Math.min(365, Math.floor(days)))})`;
     const [tot] = await tx.query<{ visitors: number; views: number; given: number; denied: number; cta: number }>(
@@ -146,12 +148,12 @@ export async function metricsOverview(days = 30): Promise<MetricsOverview> {
       devices,
       daily,
       funnel: [
-        { label: 'Visitantes (con métricas aceptadas)', value: tot.visitors, hint: 'Personas distintas que aceptaron cookies de métricas' },
-        { label: 'Hicieron clic en un botón principal', value: tot.cta, hint: '"Reservar", "Quiero trabajar", "Crear cuenta"' },
-        { label: 'Se unieron a la lista de espera', value: f.waitlist, hint: 'Todas, aceptaran o no cookies' },
-        { label: 'Cuentas nuevas', value: f.signups, hint: `${f.clients} clientes · ${f.cleaners} limpiadores` },
-        { label: 'Clientes que crearon una reserva', value: f.booked, hint: 'Distintos, en el periodo' },
-        { label: 'Clientes que pagaron', value: f.paid, hint: 'Pago retenido o transferencia confirmada' },
+        { label: t('Visitantes (con métricas aceptadas)', 'Visitors (analytics accepted)'), value: tot.visitors, hint: t('Personas distintas que aceptaron cookies de métricas', 'Unique people who accepted analytics cookies') },
+        { label: t('Hicieron clic en un botón principal', 'Clicked a main button'), value: tot.cta, hint: t('"Reservar", "Quiero trabajar", "Crear cuenta"', '"Book", "I want to work", "Create account"') },
+        { label: t('Se unieron a la lista de espera', 'Joined the waitlist'), value: f.waitlist, hint: t('Todas, aceptaran o no cookies', 'All of them, with or without cookies') },
+        { label: t('Cuentas nuevas', 'New accounts'), value: f.signups, hint: t(`${f.clients} clientes · ${f.cleaners} limpiadores`, `${f.clients} clients · ${f.cleaners} cleaners`) },
+        { label: t('Clientes que crearon una reserva', 'Clients who created a booking'), value: f.booked, hint: t('Distintos, en el periodo', 'Unique, in the period') },
+        { label: t('Clientes que pagaron', 'Clients who paid'), value: f.paid, hint: t('Pago retenido o transferencia confirmada', 'Payment held or transfer confirmed') },
       ],
       waitlist: { total: wt.n, bySegment, byComuna, recent },
     };

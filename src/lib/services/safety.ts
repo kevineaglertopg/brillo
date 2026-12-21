@@ -29,6 +29,12 @@ export const INCIDENT_KINDS = {
   other: 'Otro',
 } as const;
 export type IncidentKind = keyof typeof INCIDENT_KINDS;
+export const INCIDENT_KINDS_EN: Record<IncidentKind, string> = {
+  accidental_damage: 'Accidental damage',
+  missing_item: 'Missing item',
+  safety: 'Safety',
+  other: 'Other',
+};
 
 /** Which kinds each side can report. */
 export const KINDS_BY_ROLE: Record<'client' | 'cleaner', IncidentKind[]> = {

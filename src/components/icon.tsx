@@ -21,7 +21,7 @@ export type IconName = keyof typeof PATHS;
 export function Icon({ name, className = 'size-5' }: { name: IconName; className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={`inline-block shrink-0 fill-none stroke-current stroke-[1.9] ${className}`} strokeLinecap="round" strokeLinejoin="round">
-      <path d={PATHS[name]} />
+      <path d={PATHS[name]} pathLength={name === 'check' ? 1 : undefined} />
     </svg>
   );
 }
@@ -29,7 +29,7 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
 /** Done / not done marker for requirement lists. */
 export function Tick({ done }: { done: boolean }) {
   return (
-    <span className={`grid size-5 shrink-0 place-items-center rounded ${done ? 'bg-brand-600 text-white' : 'border-2 border-slate-300 bg-white'}`}>
+    <span className={`grid size-5 shrink-0 place-items-center rounded ${done ? 'bg-forest-600 text-white' : 'border-2 border-slate-300 bg-white'}`}>
       {done && <Icon name="check" className="size-4 stroke-[3]" />}
     </span>
   );

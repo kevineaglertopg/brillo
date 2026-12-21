@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh">
       {devAuth() && (
-        <div className="bg-brand-900 px-4 py-1.5 text-center text-xs font-medium text-brand-100">
+        <div className="bg-forest-900 px-4 py-1.5 text-center text-xs font-medium text-forest-100">
           {t('Demostración: datos de prueba y pagos simulados. No ingreses información real.', 'Demo: test data and simulated payments. Don’t enter real information.')}
         </div>
       )}

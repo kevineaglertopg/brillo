@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { formatCLP } from '@/core/pricing';
+import { DoorLeaf } from './door';
+import { Icon } from './icon';
 import type { BookingStatus } from '@/core/types';
 import { getI18n } from '@/lib/i18n/server';
 
@@ -11,7 +13,7 @@ export const STATUS: Record<BookingStatus, [string, string, string]> = {
   in_progress: ['En curso', 'In progress', 'bg-brand-600 text-white'],
   submitted: ['Por aprobar', 'To approve', 'bg-hold text-ink'],
   disputed: ['En revisión', 'Under review', 'bg-red-100 text-red-800'],
-  completed: ['Completada', 'Completed', 'bg-slate-100 text-brand-600'],
+  completed: ['Completada', 'Completed', 'bg-forest-600 text-white'],
   cancelled: ['Cancelada', 'Cancelled', 'bg-slate-200 text-slate-700'],
   refunded: ['Reembolsada', 'Refunded', 'bg-slate-200 text-slate-700'],
 };
@@ -51,7 +53,8 @@ export async function Flash({ ok, error }: { ok?: string; error?: string }) {
     );
   if (ok)
     return (
-      <div role="status" className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">
+      <div role="status" className="mb-4 flex items-center gap-2.5 rounded-xl border border-forest-200 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-600">
+        <Icon name="check" className="tick-draw size-5 stroke-[3]" />
         {tr(ok)}
       </div>
     );
@@ -82,15 +85,20 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
   );
 }
 
-export function Logo({ dark = false }: { dark?: boolean }) {
+/** "naki", drawn from one arch. The n is an open door with the light on; it swings when the logo is a link and is hovered. */
+export function Logo({ dark = false, className = 'h-10' }: { dark?: boolean; className?: string }) {
+  const letters = dark ? 'white' : 'var(--color-forest-600)';
   return (
-    <span className={`inline-flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>
-      {/* The "n" is an open door. Logo proposal, keep in sync with src/app/icon.svg */}
-      <svg aria-hidden viewBox="0 0 38 40" className="h-[0.95em] w-auto">
-        <path d="M0 40V19a19 19 0 0 1 38 0v21H26V20a7 7 0 0 0-14 0v20z" className={dark ? 'fill-hero' : 'fill-brand-600'} />
-      </svg>
-      Naki
-    </span>
+    <svg role="img" aria-label="Naki" viewBox="0 -17 154 67" className={`w-auto shrink-0 ${className}`}>
+      <path d="M11 42V20a9.500 9.500 0 0 1 19 0V42Z" className={dark ? 'fill-hold' : 'fill-lamp'} />
+      <g fill={letters}>
+        <path d="M0 42V20.500a20.500 20.500 0 0 1 41 0V42H30V20.500a9.500 9.500 0 0 0-19 0V42Z" />
+        <path d="M107 17 121 0h14L118 20.500 136 42h-14L107 24ZM141 0h11V42h-11z" />
+      </g>
+      <g fill="none" stroke={letters} strokeWidth="11"><circle cx="68" cy="21" r="15.500" /><path d="M83.500 0V42M101.500 -16V42" /></g>
+      <circle cx="146.500" cy="-9.500" r="6.500" className={dark ? 'fill-hero' : 'fill-brand-600'} />
+      <DoorLeaf className={dark ? 'fill-hero' : 'fill-brand-600'} knob={dark ? 'fill-forest-900' : 'fill-white'} />
+    </svg>
   );
 }
 

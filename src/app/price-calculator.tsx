@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatCLP, quote } from '@/core/pricing';
+import { DoorGlyph } from '@/components/door';
+import { RollingPrice } from '@/components/rolling-price';
 import { useI18n } from '@/lib/i18n/client';
 
 /** Uses the same pricing engine as the booking form. Dates only matter for the urgency surcharge, so they are fixed. */
@@ -41,14 +43,14 @@ export function PriceCalculator() {
       <div className="flex flex-col justify-between gap-6 bg-hero p-6 sm:p-8">
         <div aria-live="polite">
           <p className="font-semibold">{t('Pagas en total', 'You pay in total')}</p>
-          <p className="font-display text-6xl font-extrabold tracking-tight tabular-nums">{formatCLP(q.total)}</p>
+          <p className="font-display text-6xl font-extrabold tracking-tight tabular-nums"><RollingPrice value={q.total} /></p>
           <dl className="mt-5 space-y-1.5 text-sm">
             <Row k={t('Servicio, con productos incluidos', 'Service, products included')} v={formatCLP(q.service)} />
             <Row k={t('Tarifa de Naki', 'Naki fee')} v={formatCLP(q.fee)} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(q.durationHours).replace('.', ','), String(q.durationHours))} h`} />
           </dl>
         </div>
-        <Link href="/ingresar?registro=1&rol=client" className="btn-primary py-3 text-base">{t('Reservar una limpieza', 'Book a cleaning')}</Link>
+        <Link href="/ingresar?registro=1&rol=client" className="btn-primary btn-lg">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>
       </div>
     </div>
   );
@@ -59,7 +61,7 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 function Stepper({ label, value, min, max, onChange, less, more }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; less: string; more: string }) {
-  const b = 'grid size-11 place-items-center rounded-lg border border-slate-300 text-xl font-semibold hover:border-brand-600 hover:bg-brand-50 disabled:opacity-35';
+  const b = 'btn size-12 p-0 text-xl';
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="font-semibold">{label}</span>

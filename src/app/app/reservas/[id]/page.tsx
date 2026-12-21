@@ -81,7 +81,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             const on = !unpaid && states.includes(b.status);
             return (
               <li key={es} className={on ? 'text-ink' : ''}>
-                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-brand-600' : 'bg-hold'}`} />
+                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-forest-600' : 'bg-hold'}`} />
                 {t(es, en)}
               </li>
             );
@@ -116,7 +116,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <h2 className="h2">Checklist</h2>
               <span className="text-sm text-slate-500">{done}/{d.tasks.length} · {progress}%</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-500" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-forest-500 transition-[width] duration-700" style={{ width: `${progress}%` }} /></div>
             <div className="mt-3 space-y-2">
               {Object.entries(Object.groupBy(d.tasks, (t) => t.zone)).map(([zone, tasks]) => (
                 <details key={zone} open={isCleaner && b.status === 'in_progress'} className="rounded-xl border border-slate-200">
@@ -132,10 +132,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                             <input type="hidden" name="bookingId" value={b.id} />
                             <input type="hidden" name="taskId" value={task.id} />
                             <input type="hidden" name="done" value={task.done ? '0' : '1'} />
-                            <button aria-pressed={task.done} className={`grid size-6 shrink-0 place-items-center rounded-md border ${task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`} aria-label={`${task.done ? t('Desmarcar', 'Untick') : t('Marcar', 'Tick')}: ${tr(task.label)}`}>{task.done ? '✓' : ''}</button>
+                            <button aria-pressed={task.done} className={`grid size-6 shrink-0 place-items-center rounded-md border ${task.done ? 'border-forest-600 bg-forest-600 text-white' : 'border-slate-300'}`} aria-label={`${task.done ? t('Desmarcar', 'Untick') : t('Marcar', 'Tick')}: ${tr(task.label)}`}>{task.done ? '✓' : ''}</button>
                           </form>
                         ) : (
-                          <span className={`grid size-5 shrink-0 place-items-center rounded text-xs ${task.done ? 'bg-brand-600 text-white' : 'border border-slate-300'}`}>{task.done ? '✓' : ''}</span>
+                          <span className={`grid size-5 shrink-0 place-items-center rounded text-xs ${task.done ? 'bg-forest-600 text-white' : 'border border-slate-300'}`}>{task.done ? '✓' : ''}</span>
                         )}
                         <span className={task.done ? 'text-slate-400 line-through' : ''}>{tr(task.label)}</span>
                       </li>
@@ -233,7 +233,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           <section className="card space-y-2 text-sm">
             <h2 className="h2">{t('Pago', 'Payment')}</h2>
-            <Badge className={b.payment_state === 'authorized' ? 'bg-hold text-ink' : 'bg-brand-100 text-brand-700'}>{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
+            <Badge className={b.payment_state === 'authorized' ? 'bg-hold text-ink' : 'bg-forest-100 text-forest-600'}>{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
             {(isClient || isStaff) && (
               <>
                 <Row k={t('Servicio', 'Service')} v={formatCLP(b.price.service)} />

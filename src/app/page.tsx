@@ -5,7 +5,10 @@ import { quote, formatCLP } from '@/core/pricing';
 import { LangToggle } from '@/components/lang-toggle';
 import { FloorPlan } from '@/components/floor-plan';
 import { Icon } from '@/components/icon';
+import { DoorGlyph } from '@/components/door';
+import { RevealOnScroll } from '@/components/reveal';
 import { PriceCalculator } from './price-calculator';
+import { TaskStrip } from './task-strip';
 import { getI18n } from '@/lib/i18n/server';
 
 const example = quote({
@@ -21,7 +24,7 @@ export default async function Landing() {
     { where: t('En tu tarjeta', 'On your card'), cls: 'bg-slate-200' },
     { where: t('Retenida', 'On hold'), cls: 'bg-hold' },
     { where: t('Sigue retenida', 'Still on hold'), cls: 'bg-hold' },
-    { where: t('Pagada al limpiador', 'Paid to the cleaner'), cls: 'bg-brand-600 text-white' },
+    { where: t('Pagada al limpiador', 'Paid to the cleaner'), cls: 'bg-forest-600 text-white' },
   ];
   const steps = [
     [t('Reservas', 'Book'), t('Eliges propiedad, fecha y tipo de limpieza. Ves el precio exacto antes de confirmar.', 'Pick the property, date and type of cleaning. You see the exact price before you confirm.')],
@@ -57,25 +60,26 @@ export default async function Landing() {
   ];
   return (
     <main>
+      <RevealOnScroll />
       <section className="bg-hero">
         <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
           <nav className="flex items-center justify-between">
-            <Logo />
+            <Link href="/"><Logo className="h-11 sm:h-13" /></Link>
             <div className="flex items-center gap-2">
               <LangToggle />
-              <Link href="/ingresar" className="btn border-ink/25 bg-transparent hover:bg-hero-200">{t('Ingresar', 'Sign in')}</Link>
+              <Link href="/ingresar" className="btn border-0">{t('Ingresar', 'Sign in')}</Link>
               <span className="hidden sm:block"><Link href="/ingresar?registro=1" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
             </div>
           </nav>
           <div className="grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pb-20 lg:pt-14">
             <div>
-              <h1 className="text-[3.4rem] font-extrabold leading-[0.95] tracking-[-0.03em] sm:text-7xl lg:text-[5.4rem]">{t('Pagas cuando quedó limpio.', 'You pay once it’s clean.')}</h1>
+              <h1 className="wipe-in text-[3.4rem] font-extrabold leading-[0.95] tracking-[-0.03em] sm:text-7xl lg:text-[5.4rem]">{t('Pagas cuando quedó limpio.', 'You pay once it’s clean.')}</h1>
               <p className="mt-6 max-w-[34rem] text-lg leading-relaxed">
                 {t('Limpiadores verificados para tu Airbnb, tu hogar o tu oficina en Santiago. Cada ambiente tiene su checklist y sus fotos, y tu pago queda retenido hasta que apruebas el trabajo.', 'Verified cleaners for your Airbnb, home or office in Santiago. Every room gets its own checklist and photos, and your payment stays on hold until you approve the work.')}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3.5 text-base">{t('Reservar una limpieza', 'Book a cleaning')}</Link>
-                <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-ink/25 bg-transparent px-6 py-3.5 text-base hover:bg-hero-200">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+                <Link href="/ingresar?registro=1&rol=client" className="btn-primary btn-lg pr-5">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>
+                <Link href="/ingresar?registro=1&rol=cleaner" className="btn btn-lg border-0">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
               </div>
             </div>
             <div>
@@ -86,13 +90,15 @@ export default async function Landing() {
         </div>
       </section>
 
+      <TaskStrip />
+
       <section className="bg-white">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <h2 className="max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">{t('Dónde está tu plata en cada paso', 'Where your money is at each step')}</h2>
-          <ol className="mt-10 grid gap-8 lg:grid-cols-4 lg:gap-0">
+          <ol data-reveal="money" className="mt-10 grid gap-8 lg:grid-cols-4 lg:gap-0">
             {steps.map(([title, d], i) => (
               <li key={title} className="lg:pr-6 lg:last:pr-0">
-                <div className={`px-4 py-3 text-sm font-semibold max-lg:rounded-lg lg:-mr-6 ${money[i].cls} ${i === 0 ? 'lg:rounded-l-lg' : ''} ${i === 3 ? 'lg:mr-0! lg:rounded-r-lg' : ''}`}>
+                <div className={`money-bar px-4 py-3 text-sm font-semibold max-lg:rounded-lg lg:-mr-6 ${money[i].cls} ${i === 0 ? 'lg:rounded-l-lg' : ''} ${i === 3 ? 'lg:mr-0! lg:rounded-r-lg' : ''}`}>
                   <span className="flex items-center gap-2">{(i === 1 || i === 2) && <Icon name="lock" className="size-4" />}{i === 3 && <Icon name="check" className="size-4" />}{money[i].where}</span>
                 </div>
                 <h3 className="mt-4 text-xl font-bold">{i + 1}. {title}</h3>
@@ -113,27 +119,30 @@ export default async function Landing() {
 
       <section className="bg-white">
         <div className="mx-auto grid max-w-6xl gap-14 px-4 py-20 sm:px-6 md:grid-cols-2">
-          {([[t('Para anfitriones', 'For hosts'), forHosts], [t('Para tu hogar u oficina', 'For your home or office'), forHomes]] as const).map(([title, items]) => (
-            <div key={title}>
+          {([[t('Para anfitriones', 'For hosts'), forHosts], [t('Para tu hogar u oficina', 'For your home or office'), forHomes]] as const).map(([title, items], i) => (
+            <div key={i}>
               <h2 className="text-3xl font-bold tracking-tight">{title}</h2>
-              <ul className="mt-5 divide-y divide-slate-200 text-slate-700">
-                {items.map((x) => <li key={x} className="flex gap-3 py-3.5"><Icon name="check" className="mt-0.5 size-5 stroke-[2.6] text-brand-500" />{x}</li>)}
+              <ul data-reveal="ticks" className="mt-5 divide-y divide-slate-200 text-slate-700">
+                {items.map((x) => <li key={x} className="flex gap-3 py-3.5"><Icon name="check" className="mt-0.5 size-5 stroke-[2.6] text-forest-500" />{x}</li>)}
               </ul>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="bg-brand-600 text-white">
+      <section className="bg-forest-600 text-white">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{t('¿Trabajas limpiando? Aquí sales de tu casa con el pago asegurado.', 'Do you clean for a living? Here you leave home with your pay secured.')}</h2>
-            <p className="mt-6 max-w-md text-lg text-brand-100">
+            <p className="mt-6 max-w-md text-lg text-forest-100">
               {t('En el depto del ejemplo, el servicio vale', 'For the example apartment, the service costs')} {formatCLP(example.service)} {t('y tú recibes', 'and you get')} <b className="text-hero">{formatCLP(example.cleanerPay)}</b>.
             </p>
-            <Link href="/ingresar?registro=1&rol=cleaner" className="btn-hero mt-8 px-6 py-3.5 text-base">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+            <div data-reveal="share" aria-hidden className="mt-5 max-w-md overflow-hidden rounded-lg bg-white/15">
+              <div className="share-bar flex h-11 items-center rounded-lg bg-hero px-4 font-display text-lg font-bold text-ink" style={{ width: `${(100 * example.cleanerPay) / example.service}%` }}>{cleanerPct}%</div>
+            </div>
+            <Link href="/ingresar?registro=1&rol=cleaner" className="btn-hero btn-lg mt-8">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
           </div>
-          <ul className="divide-y divide-white/20 text-lg">
+          <ul data-reveal="ticks" className="divide-y divide-white/20 text-lg">
             {forCleaners.map((x) => <li key={x} className="flex gap-3 py-4 first:pt-0"><Icon name="check" className="mt-1 size-5 stroke-[2.6] text-hero" />{x}</li>)}
           </ul>
         </div>
@@ -143,7 +152,7 @@ export default async function Landing() {
         <h2 className="text-4xl font-bold tracking-tight">{t('Preguntas frecuentes', 'FAQ')}</h2>
         <div className="divide-y divide-slate-300 border-y border-slate-300">
           {faqs.map(([q, a]) => (
-            <details key={q} className="group">
+            <details key={q} className="faq group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">{q}<Icon name="plus" className="size-5 transition-transform group-open:rotate-45" /></summary>
               <p className="max-w-[65ch] pb-5 leading-relaxed text-slate-600">{a}</p>
             </details>
@@ -151,9 +160,9 @@ export default async function Landing() {
         </div>
       </section>
 
-      <footer className="bg-brand-900 text-brand-100">
+      <footer className="bg-forest-900 text-forest-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-10 text-sm sm:px-6">
-          <Logo dark />
+          <Logo dark className="h-12" />
           <span>© {new Date().getFullYear()} Naki SpA {t('(en formación)', '(being incorporated)')}</span>
           <span className="flex-1" />
           <a className="hover:text-white hover:underline" href="https://instagram.com/nakichile" target="_blank" rel="noopener noreferrer">@nakichile</a>

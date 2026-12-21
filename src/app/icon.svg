@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Naki: la "n" es una puerta abierta. Propuesta de logo, pendiente de aprobación. -->
-  <rect width="64" height="64" rx="15" fill="#b5def5"/>
-  <path d="M13 52V31a19 19 0 0 1 38 0v21H39V32a7 7 0 0 0-14 0v20z" fill="#1f45b0"/>
+  <!-- Naki: la "n" es una puerta abierta con la luz encendida. Mismo dibujo que src/components/door.tsx -->
+  <rect width="64" height="64" rx="15" fill="#0f4d37"/>
+  <g transform="translate(9 8) scale(1.12)">
+    <path d="M11 42V20a9.500 9.500 0 0 1 19 0V42Z" fill="#ffd68a"/>
+    <path d="M0 42V20.500a20.500 20.500 0 0 1 41 0V42H30V20.500a9.500 9.500 0 0 0-19 0V42Z" fill="#fff"/>
+    <path d="M11 42V20.500C11 14 14 12 17 13.500C20.500 15.200 23 19 23 24.500V49Z" fill="#b5def5"/>
+    <circle cx="19.300" cy="32" r="1.700" fill="#0f4d37"/>
+  </g>
 </svg>

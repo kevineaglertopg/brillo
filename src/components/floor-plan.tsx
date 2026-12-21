@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildChecklist } from '@/core/checklist';
 import { formatCLP } from '@/core/pricing';
 import { useI18n } from '@/lib/i18n/client';
@@ -88,14 +88,38 @@ export function FloorPlan({ total }: { total?: number }) {
   const [clean, setClean] = useState<Record<string, boolean>>(live ? {} : { 'Cocina': true, 'Baño 1': true, 'Dormitorio 1': true });
   const [active, setActive] = useState('Cocina');
 
-  // one opening moment: the kitchen gets cleaned, to show that rooms respond
+  const [hint, setHint] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const tour = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stopTour = () => {
+    tour.current.forEach(clearTimeout);
+    tour.current = [];
+  };
+
+  // Once the plan is on screen, three rooms get cleaned one after another. The last one is left for the visitor.
   useEffect(() => {
     if (!live) return;
-    const id = setTimeout(() => setClean((c) => ('Cocina' in c ? c : { ...c, Cocina: true })), 700);
-    return () => clearTimeout(id);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const rooms = still ? ['Cocina'] : ['Cocina', 'Baño 1', 'Dormitorio 1'];
+      tour.current = rooms.map((zone, i) => setTimeout(() => {
+        setActive(zone);
+        setClean((c) => ({ ...c, [zone]: true }));
+      }, still ? 0 : 1500 + i * 1500));
+      if (!still) tour.current.push(setTimeout(() => { setActive('Living'); setHint(true); }, 6000));
+    }, { threshold: 0.35 });
+    io.observe(box.current!);
+    return () => {
+      io.disconnect();
+      stopTour();
+    };
   }, [live]);
 
   const toggle = (zone: string) => {
+    stopTour();
+    setHint(false);
     setActive(zone);
     setClean((c) => ({ ...c, [zone]: !c[zone] }));
   };
@@ -103,8 +127,8 @@ export function FloorPlan({ total }: { total?: number }) {
   const room = ROOMS.find((r) => r.zone === active)!;
 
   return (
-    <div>
-      <svg viewBox="0 0 560 440" className="block w-full select-none" role={live ? 'group' : 'img'} aria-label={live ? t('Plano de un departamento. Elige un ambiente para limpiarlo.', 'Apartment floor plan. Choose a room to clean it.') : t('Plano de un departamento', 'Apartment floor plan')}>
+    <div ref={box}>
+      <svg viewBox="0 0 560 440" className={`block w-full select-none ${live ? 'plan-live' : ''}`} role={live ? 'group' : 'img'} aria-label={live ? t('Plano de un departamento. Elige un ambiente para limpiarlo.', 'Apartment floor plan. Choose a room to clean it.') : t('Plano de un departamento', 'Apartment floor plan')}>
         <defs>
           <pattern id="plan-tile" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M19 0H0V19" fill="none" stroke="var(--color-brand-100)" strokeWidth="1.5" /></pattern>
           <pattern id="plan-wood" width="90" height="22" patternUnits="userSpaceOnUse"><path d="M0 0H90M28 0V11M0 11H90M70 11V22" fill="none" stroke="var(--color-brand-100)" strokeWidth="1.5" /></pattern>
@@ -133,6 +157,7 @@ export function FloorPlan({ total }: { total?: number }) {
               <path d={r.floor} fill="var(--color-dust)" />
               <g fill="#cfc6b2" stroke="#8b8574" strokeWidth="2">{r.furniture}</g>
               <g fill="#a89f8a">{DUST[r.zone].map(([x, y, s], i) => <circle key={i} cx={x} cy={y} r={s} />)}</g>
+              <path d={r.floor} className="plan-wet" fill="var(--color-brand-200)" />
               <g className="plan-clean">
                 <path d={r.floor} fill="#fff" />
                 <path d={r.floor} fill={`url(#plan-${r.finish})`} />
@@ -140,18 +165,19 @@ export function FloorPlan({ total }: { total?: number }) {
               </g>
               <text x={r.label[0]} y={r.label[1]} textAnchor="middle" className="font-display" fontSize="21" fontWeight="700" fill="var(--color-ink)">{t(r.es, r.en)}</text>
               <path className="plan-focus" d={r.floor} fill="none" stroke="var(--color-brand-500)" strokeWidth="14" />
+              {hint && r.zone === 'Living' && <path className="plan-hint" d={r.floor} fill="var(--color-hero)" fillOpacity="0.5" opacity="0" />}
             </g>
           );
         })}
         {/* walls, drawn last; the gaps are doors and windows */}
-        <g fill="none" stroke="var(--color-brand-900)" strokeWidth="9" strokeLinecap="square" className="pointer-events-none">
-          <path d="M10 10H550V430H300M250 430H10V10" />
-          <path d="M10 180H150M200 180H300M345 180H365V10M235 10V180M365 180V200M365 245V265H550" />
+        <g fill="none" stroke="var(--color-brand-900)" strokeWidth="9" strokeLinecap="square" className="plan-walls pointer-events-none">
+          <path pathLength="1" d="M10 10H550V430H300M250 430H10V10" />
+          <path pathLength="1" d="M10 180H150M200 180H300M345 180H365V10M235 10V180M365 180V200M365 245V265H550" />
         </g>
-        <g fill="none" stroke="var(--color-brand-900)" strokeWidth="2" className="pointer-events-none">
+        <g fill="none" stroke="var(--color-brand-900)" strokeWidth="2" className="plan-openings pointer-events-none">
           <path d="M250 430V380A50 50 0 0 1 300 430M155 180V225A45 45 0 0 0 200 180M305 180V220A40 40 0 0 0 345 180" />
         </g>
-        <g stroke="var(--color-brand-200)" strokeWidth="5" className="pointer-events-none">
+        <g stroke="var(--color-brand-200)" strokeWidth="5" className="plan-openings pointer-events-none">
           <path d="M80 10H170M270 10H330M410 10H505M550 310V390M10 260V350" />
         </g>
       </svg>
@@ -163,13 +189,13 @@ export function FloorPlan({ total }: { total?: number }) {
             <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
               {TASKS[active]!.map(({ label }) => (
                 <li key={label} className="flex items-center gap-1.5">
-                  <span className={`grid size-4 place-items-center rounded-sm transition-colors duration-500 ${clean[active] ? 'bg-brand-600 text-white' : 'border-2 border-slate-300'}`}>{clean[active] && <Icon name="check" className="size-3 stroke-[3.5]" />}</span>
+                  <span className={`grid size-4 place-items-center rounded-sm transition-colors duration-500 ${clean[active] ? 'bg-forest-600 text-white' : 'border-2 border-slate-300'}`}>{clean[active] && <Icon name="check" className="tick-draw size-3 stroke-[3.5]" />}</span>
                   {tr(label)}
                 </li>
               ))}
             </ul>
           </div>
-          <div className={`mt-4 flex items-center justify-between gap-4 rounded-lg px-4 py-3 transition-colors duration-500 ${left ? 'bg-hold-100' : 'bg-brand-600 text-white'}`}>
+          <div className={`mt-4 flex items-center justify-between gap-4 rounded-lg px-4 py-3 transition-colors duration-500 ${left ? 'bg-hold-100' : 'bg-forest-600 text-white'}`}>
             <p className="flex items-center gap-2 text-sm font-semibold">
               <Icon name={left ? 'lock' : 'check'} />
               {left

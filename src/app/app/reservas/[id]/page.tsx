@@ -12,6 +12,7 @@ import { photoUrls } from '@/lib/storage';
 import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { bookingAction, disputeMessageAction, messageAction, toggleTaskAction } from '../actions';
+import { Icon, Tick } from '@/components/icon';
 import { PhotoUpload } from './photo-upload';
 import { getI18n } from '@/lib/i18n/server';
 
@@ -75,12 +76,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <Flash {...flash} />
 
       {!['cancelled', 'refunded'].includes(b.status) && (
-        <ol className="grid grid-cols-5 gap-1 text-center text-[10px] font-semibold text-slate-400 sm:text-xs">
+        <ol className="grid grid-cols-5 gap-1 text-xs font-semibold leading-tight text-slate-500 sm:text-sm">
           {STEPS.map(([es, en, states]) => {
             const on = !unpaid && states.includes(b.status);
             return (
               <li key={es} className={on ? 'text-ink' : ''}>
-                <div className={`mb-1 h-1.5 rounded-full ${on ? 'bg-gradient-to-r from-brand-500 to-indigo-500' : 'bg-slate-200'}`} />
+                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-brand-600' : 'bg-lemon'}`} />
                 {t(es, en)}
               </li>
             );
@@ -94,8 +95,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <ActionPanel transferPending={!!transfer} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} />
 
           {d.access && (isCleaner || isClient || isStaff) && (
-            <section className="card border-indigo-200 bg-indigo-50/50">
-              <h2 className="font-semibold">🔑 {t('Acceso a la propiedad', 'Property access')}</h2>
+            <section className="card border-brand-200 bg-brand-50">
+              <h2 className="h2 flex items-center gap-2"><Icon name="key" /> {t('Acceso a la propiedad', 'Property access')}</h2>
               <p className="mt-1 text-sm"><b>{d.access.address}</b></p>
               <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{d.access.instructions}</p>
               {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Visible solo para ti mientras la reserva esté activa. No compartas estos datos.', 'Visible only to you while the booking is active. Don’t share these details.')}</p>}
@@ -104,7 +105,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {(b.notes || b.property_notes) && (
             <section className="card">
-              <h2 className="font-semibold">{t('Instrucciones', 'Instructions')}</h2>
+              <h2 className="h2">{t('Instrucciones', 'Instructions')}</h2>
               {b.property_notes && <p className="mt-1 text-sm text-slate-700">{b.property_notes}</p>}
               {b.notes && <p className="mt-1 text-sm text-slate-700">{b.notes}</p>}
             </section>
@@ -112,10 +113,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           <section id="checklist" className="card">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold">Checklist</h2>
+              <h2 className="h2">Checklist</h2>
               <span className="text-sm text-slate-500">{done}/{d.tasks.length} · {progress}%</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-brand-500 to-indigo-500" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-500" style={{ width: `${progress}%` }} /></div>
             <div className="mt-3 space-y-2">
               {Object.entries(Object.groupBy(d.tasks, (t) => t.zone)).map(([zone, tasks]) => (
                 <details key={zone} open={isCleaner && b.status === 'in_progress'} className="rounded-xl border border-slate-200">
@@ -147,7 +148,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           <section className="card">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="flex-1 font-semibold">{t('Fotos', 'Photos')}</h2>
+              <h2 className="h2 flex-1">{t('Fotos', 'Photos')}</h2>
               {isCleaner && ['accepted', 'in_progress'].includes(b.status) && (
                 <>
                   <PhotoUpload bookingId={b.id} kind="before" label={t('Antes', 'Before')} />
@@ -175,7 +176,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {d.thread.length > 0 && (
             <section id="caso" className="card">
-              <h2 className="font-semibold">{t('Caso', 'Case')}: {REASONS[b.dispute?.reason] ? t(...REASONS[b.dispute?.reason]) : t('Reclamo', 'Claim')}</h2>
+              <h2 className="h2">{t('Caso', 'Case')}: {REASONS[b.dispute?.reason] ? t(...REASONS[b.dispute?.reason]) : t('Reclamo', 'Claim')}</h2>
               <ol className="mt-3 space-y-3 border-l-2 border-slate-200 pl-4">
                 {d.thread.map((m, i) => (
                   <li key={i} className="text-sm">
@@ -199,10 +200,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {(isClient || isCleaner || isStaff) && b.cleaner_id && (
             <section id="chat" className="card">
-              <h2 className="font-semibold">{t('Mensajes', 'Messages')}</h2>
+              <h2 className="h2">{t('Mensajes', 'Messages')}</h2>
               <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl bg-slate-50 p-2">
                 {d.messages.length ? d.messages.map((m) => (
-                  <div key={m.id} className={`max-w-[85%] rounded-xl border px-3 py-1.5 text-sm ${m.author_id === me.id ? 'self-end border-teal-200 bg-teal-50' : 'border-slate-200 bg-white'}`}>
+                  <div key={m.id} className={`max-w-[85%] rounded-xl border px-3 py-1.5 text-sm ${m.author_id === me.id ? 'self-end border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'}`}>
                     <div className="text-[10px] text-slate-500">{m.author} · {fmt(m.created_at, { hour: '2-digit', minute: '2-digit' })}</div>
                     {m.body}
                   </div>
@@ -221,7 +222,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
         <aside className="space-y-5 lg:sticky lg:top-24">
           <section className="card space-y-2 text-sm">
-            <h2 className="font-semibold">{t('Detalle', 'Details')}</h2>
+            <h2 className="h2">{t('Detalle', 'Details')}</h2>
             <Row k={t('Tipo', 'Type')} v={`${tr(cleaningLabel(b.cleaning_type, b.usage))}${b.usage === 'home' ? t(' · Hogar', ' · Home') : b.usage === 'office' ? t(' · Oficina', ' · Office') : t(' · Arriendo corto', ' · Short-term rental')}`} />
             <Row k={t('Propiedad', 'Property')} v={`${tr(b.kind)} · ${b.beds}${t('D', 'bd')}/${b.baths}${t('B', 'ba')} · ${b.sqm} m² · ${b.comuna}`} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(b.price.durationHours).replace('.', ','), String(b.price.durationHours))} h`} />
@@ -231,8 +232,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           </section>
 
           <section className="card space-y-2 text-sm">
-            <h2 className="font-semibold">{t('Pago', 'Payment')}</h2>
-            <Badge className="bg-indigo-100 text-indigo-800">{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
+            <h2 className="h2">{t('Pago', 'Payment')}</h2>
+            <Badge className={b.payment_state === 'authorized' ? 'bg-lemon text-ink' : 'bg-brand-100 text-brand-700'}>{PAYMENT[b.payment_state] ? t(...PAYMENT[b.payment_state]) : b.payment_state}</Badge>
             {(isClient || isStaff) && (
               <>
                 <Row k={t('Servicio', 'Service')} v={formatCLP(b.price.service)} />
@@ -265,14 +266,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
           {d.review && (
             <section className="card text-sm">
-              <h2 className="font-semibold">{t('Reseña', 'Review')}</h2>
+              <h2 className="h2">{t('Reseña', 'Review')}</h2>
               <Stars value={d.review.rating} />
               {d.review.comment && <p className="mt-1 text-slate-700">“{d.review.comment}”</p>}
             </section>
           )}
 
           <section className="card">
-            <h2 className="font-semibold">{t('Historial', 'History')}</h2>
+            <h2 className="h2">{t('Historial', 'History')}</h2>
             <ol className="mt-2 space-y-2 border-l-2 border-slate-200 pl-3 text-xs">
               {d.events.map((e, i) => (
                 <li key={i}><span className="text-slate-500">{fmt(e.created_at)}</span><br />{tr(e.text)}</li>
@@ -298,7 +299,7 @@ async function TransferPanel({ id, code, amount }: { id: string; code: string; a
   ];
   return (
     <section className="card border-amber-300 bg-amber-50">
-      <h2 className="font-semibold">{t('Transfiere para confirmar tu reserva', 'Send a transfer to confirm your booking')}</h2>
+      <h2 className="h2">{t('Transfiere para confirmar tu reserva', 'Send a transfer to confirm your booking')}</h2>
       <p className="mt-1 text-sm text-slate-700">{t('Usa el código', 'Use the code')} <b>{code}</b> {t('en el comentario de la transferencia. Publicamos la reserva apenas confirmemos el pago.', 'in the transfer comment. We publish the booking as soon as we confirm the payment.')}</p>
       {td.demo && <p className="mt-2 text-xs font-semibold text-amber-800">{t('Datos de ejemplo (demostración): no transfieras dinero real.', 'Sample details (demo): don’t send real money.')}</p>}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -436,9 +437,9 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
       const afters = d.photos.filter((p) => p.kind === 'after').length;
       panels.push(
         <Panel key="submit" title={t('Terminar y enviar', 'Finish and submit')} tone="brand">
-          <ul className="text-sm">
-            <li>{pending === 0 ? '✅' : '⬜'} {t('Checklist completo', 'Checklist complete')} {pending > 0 && t(`(faltan ${pending})`, `(${pending} left)`)}</li>
-            <li>{afters > 0 ? '✅' : '⬜'} {t('Al menos una foto del después', 'At least one "after" photo')}</li>
+          <ul className="space-y-1.5 text-sm">
+            <li className="flex items-center gap-2"><Tick done={pending === 0} /> {t('Checklist completo', 'Checklist complete')} {pending > 0 && t(`(faltan ${pending})`, `(${pending} left)`)}</li>
+            <li className="flex items-center gap-2"><Tick done={afters > 0} /> {t('Al menos una foto del después', 'At least one "after" photo')}</li>
           </ul>
           <form action={bookingAction} className="mt-3"><Hidden id={b.id} type="submit" /><button className="btn-primary" disabled={pending > 0 || afters === 0}>{t('Enviar al cliente', 'Send to client')}</button></form>
         </Panel>,
@@ -524,7 +525,7 @@ function Panel({ title, tone, children }: { title: string; tone?: 'brand' | 'amb
   const cls = tone === 'brand' ? 'border-brand-500/40 bg-brand-50/60' : tone === 'amber' ? 'border-amber-300 bg-amber-50' : tone === 'red' ? 'border-red-200 bg-red-50/50' : '';
   return (
     <section className={`card ${cls}`}>
-      <h2 className="mb-1 font-semibold">{title}</h2>
+      <h2 className="h2 mb-1">{title}</h2>
       {children}
     </section>
   );

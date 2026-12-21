@@ -7,11 +7,11 @@ import { getI18n } from '@/lib/i18n/server';
 export const STATUS: Record<BookingStatus, [string, string, string]> = {
   requested: ['Solicitud directa', 'Direct request', 'bg-amber-100 text-amber-800'],
   open: ['Buscando limpiador', 'Finding a cleaner', 'bg-sky-100 text-sky-800'],
-  accepted: ['Confirmada', 'Confirmed', 'bg-indigo-100 text-indigo-800'],
-  in_progress: ['En curso', 'In progress', 'bg-teal-100 text-teal-800'],
-  submitted: ['Por aprobar', 'To approve', 'bg-amber-100 text-amber-800'],
+  accepted: ['Confirmada', 'Confirmed', 'bg-brand-100 text-brand-700'],
+  in_progress: ['En curso', 'In progress', 'bg-brand-600 text-white'],
+  submitted: ['Por aprobar', 'To approve', 'bg-lemon text-ink'],
   disputed: ['En revisión', 'Under review', 'bg-red-100 text-red-800'],
-  completed: ['Completada', 'Completed', 'bg-green-100 text-green-800'],
+  completed: ['Completada', 'Completed', 'bg-slate-100 text-brand-600'],
   cancelled: ['Cancelada', 'Cancelled', 'bg-slate-200 text-slate-700'],
   refunded: ['Reembolsada', 'Refunded', 'bg-slate-200 text-slate-700'],
 };
@@ -27,7 +27,7 @@ export const PAYMENT: Record<string, [string, string]> = {
 };
 
 export function Badge({ children, className = 'bg-slate-100 text-slate-700' }: { children: React.ReactNode; className?: string }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${className}`}>{children}</span>;
+  return <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
 
 export async function StatusBadge({ status, paymentPending }: { status: BookingStatus; paymentPending?: boolean }) {
@@ -51,7 +51,7 @@ export async function Flash({ ok, error }: { ok?: string; error?: string }) {
     );
   if (ok)
     return (
-      <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+      <div role="status" className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">
         {tr(ok)}
       </div>
     );
@@ -61,7 +61,7 @@ export async function Flash({ ok, error }: { ok?: string; error?: string }) {
 export function Empty({ title, children, href, cta }: { title: string; children?: React.ReactNode; href?: string; cta?: string }) {
   return (
     <div className="card py-10 text-center">
-      <p className="font-semibold">{title}</p>
+      <p className="h2">{title}</p>
       {children && <p className="muted mt-1 text-sm">{children}</p>}
       {href && cta && (
         <Link href={href} className="btn-primary mt-4">
@@ -74,9 +74,9 @@ export function Empty({ title, children, href, cta }: { title: string; children?
 
 export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="card">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-bold tracking-tight">{value}</div>
+    <div className="border-t-2 border-ink pt-2.5">
+      <div className="text-sm font-medium text-slate-600">{label}</div>
+      <div className="mt-0.5 font-display text-3xl font-bold tracking-tight tabular-nums">{value}</div>
       {hint && <div className="muted mt-0.5 text-xs">{hint}</div>}
     </div>
   );
@@ -84,11 +84,11 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
 
 export function Logo({ dark = false }: { dark?: boolean }) {
   return (
-    <span className={`flex items-center gap-2 text-xl font-extrabold ${dark ? 'text-white' : 'text-ink'}`}>
-      {/* Logo provisorio: reemplazar por el definitivo cuando esté listo (ver src/app/icon.svg) */}
-      <i aria-hidden className="not-italic inline-flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-indigo-500 text-sm font-black leading-none text-white shadow-lg shadow-brand-500/40">
-        n
-      </i>
+    <span className={`inline-flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>
+      {/* The "n" is an open door. Logo proposal, keep in sync with src/app/icon.svg */}
+      <svg aria-hidden viewBox="0 0 38 40" className="h-[0.95em] w-auto">
+        <path d="M0 40V19a19 19 0 0 1 38 0v21H26V20a7 7 0 0 0-14 0v20z" className={dark ? 'fill-lemon' : 'fill-brand-600'} />
+      </svg>
       Naki
     </span>
   );
@@ -97,7 +97,7 @@ export function Logo({ dark = false }: { dark?: boolean }) {
 export async function Stars({ value }: { value: number }) {
   const { t } = await getI18n();
   return (
-    <span aria-label={`${value.toFixed(1)} ${t('de', 'out of')} 5`} className="text-amber-500">
+    <span aria-label={`${value.toFixed(1)} ${t('de', 'out of')} 5`} className="text-lemon-600">
       {'★'.repeat(Math.round(value))}
       <span className="text-slate-300">{'★'.repeat(5 - Math.round(value))}</span>
     </span>
@@ -113,8 +113,8 @@ export async function flashFrom(searchParams: SP) {
 
 const USAGE_BADGE: Record<string, [string, string, string]> = {
   short_rental: ['Airbnb', 'Airbnb', 'bg-sky-100 text-sky-800'],
-  home: ['Hogar', 'Home', 'bg-violet-100 text-violet-800'],
-  office: ['Oficina', 'Office', 'bg-emerald-100 text-emerald-800'],
+  home: ['Hogar', 'Home', 'bg-brand-100 text-brand-700'],
+  office: ['Oficina', 'Office', 'bg-slate-200 text-slate-700'],
 };
 export async function UsageBadge({ usage }: { usage: string }) {
   const { t } = await getI18n();

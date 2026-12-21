@@ -48,7 +48,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         <h2 className="text-lg font-bold">{t('Incidencias de limpiadores', 'Cleaner incidents')}</h2>
         <p className="muted text-sm">{t('Cancelaciones con menos de 24 h e inasistencias. No hay multas: solo bajan el índice de cumplimiento. Justifica las de fuerza mayor (por ejemplo, con certificado médico).', 'Cancellations with less than 24 h notice and no-shows. There are no fines: they only lower the reliability score. Excuse emergencies (for example, with a medical certificate).')}</p>
         {incidents.length ? (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {incidents.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <div className="min-w-48 flex-1">

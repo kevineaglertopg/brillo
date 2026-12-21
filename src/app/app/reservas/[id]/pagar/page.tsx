@@ -9,6 +9,7 @@ import { withPrepay } from '@/core';
 import { formatChile } from '@/lib/services/time';
 import { payMockAction, payTransferAction } from '../../actions';
 import { MercadoPagoCard } from './mp-card';
+import { Icon } from '@/components/icon';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -43,7 +44,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{formatCLP(cardTotal)}</span></div>
       </section>
       <section className="card space-y-2 bg-brand-50/60 text-sm text-slate-700">
-        <p className="font-semibold text-ink">🔒 {t('Cómo funciona la garantía', 'How the guarantee works')}</p>
+        <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="lock" /> {t('Cómo funciona la garantía', 'How the guarantee works')}</p>
         {daysAhead <= 5 ? (
           <p>{t('Tu tarjeta queda', 'Your card is')} <b>{t('autorizada', 'authorized')}</b> {t('por', 'for')} {formatCLP(cardTotal)}{t(', pero no se cobra. Se cobra cuando apruebas la limpieza (o 24 h después de terminada si no respondes). Si cancelas con más de 24 h, la autorización se libera.', ", but not charged. It's charged when you approve the cleaning (or 24 h after it's done if you don't respond). If you cancel more than 24 h ahead, the authorization is released.")}</p>
         ) : (
@@ -52,7 +53,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         <p className="text-xs text-slate-500">{t('Naki no almacena los datos de tu tarjeta. El pago lo procesa', "Naki doesn't store your card details. The payment is processed by")} {provider.name === 'mercadopago' ? 'Mercado Pago' : t('el proveedor de pagos', 'the payment provider')}.</p>
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">{t('Pagar con tarjeta', 'Pay by card')}</h2>
+        <h2 className="h2">{t('Pagar con tarjeta', 'Pay by card')}</h2>
         {provider.needsCardForm ? (
           <MercadoPagoCard bookingId={id} amount={cardTotal} publicKey={process.env.NEXT_PUBLIC_MP_PUBLIC_KEY ?? ''} />
         ) : (
@@ -65,7 +66,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
         <p className="text-xs text-slate-500">{t('Recomendado: la reserva se publica al instante.', 'Recommended: the booking is published instantly.')}</p>
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">{t('O pagar por transferencia bancaria', 'Or pay by bank transfer')}</h2>
+        <h2 className="h2">{t('O pagar por transferencia bancaria', 'Or pay by bank transfer')}</h2>
         <form action={payTransferAction} className="card space-y-2 text-sm">
           <input type="hidden" name="bookingId" value={id} />
           <p className="text-slate-600">{t('Te mostraremos los datos de la cuenta. Publicamos la reserva cuando confirmemos que llegó el dinero (normalmente el mismo día hábil).', "We'll show you the account details. We publish the booking once we confirm the money arrived (usually the same business day).")}</p>

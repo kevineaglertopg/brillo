@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { Gabarito, Onest } from 'next/font/google';
 import { LangProvider } from '@/lib/i18n/client';
 import { getLang } from '@/lib/i18n/server';
 import './globals.css';
+
+const gabarito = Gabarito({ subsets: ['latin'], variable: '--font-gabarito' });
+const onest = Onest({ subsets: ['latin'], variable: '--font-onest' });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://naki.cl';
 const COPY = {
@@ -31,12 +35,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: '#0a1020', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#ffde38', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang === 'en' ? 'en' : 'es-CL'}>
+    <html lang={lang === 'en' ? 'en' : 'es-CL'} className={`${gabarito.variable} ${onest.variable}`}>
       <body className="min-h-dvh">
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>

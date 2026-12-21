@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { EXTRAS, extrasFor, type ExtraKey, type PriceSnapshot } from '@/core/types';
 import { formatCLP } from '@/core/pricing';
+import { Icon } from '@/components/icon';
 import { useI18n } from '@/lib/i18n/client';
 
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
@@ -64,7 +65,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
     <form action={async (f) => { setPending(true); await action(f); setPending(false); }} className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
       <div className="space-y-5">
         <section className="card space-y-4">
-          <h2 className="font-semibold">{t('¿Dónde y cuándo?', 'Where and when?')}</h2>
+          <h2 className="h2">{t('¿Dónde y cuándo?', 'Where and when?')}</h2>
           <label className="label">{t('Propiedad', 'Property')}
             <select className="input" name="propertyId" value={propertyId} onChange={(e) => setPropertyId(e.target.value)} required>
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</option>)}
@@ -78,13 +79,13 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-semibold">{t('Tipo de limpieza', 'Type of cleaning')}</h2>
+          <h2 className="h2">{t('Tipo de limpieza', 'Type of cleaning')}</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {([
               ['turnover', office ? t('Limpieza de oficina', 'Office cleaning') : home ? t('Limpieza regular', 'Regular cleaning') : t('Entre huéspedes', 'Between guests'), office ? t('Puestos de trabajo, salas, cocina, baños y áreas comunes.', 'Workstations, rooms, kitchen, bathrooms and common areas.') : home ? t('Cocina, baños, dormitorios, living y pisos.', 'Kitchen, bathrooms, bedrooms, living room and floors.') : t('Cocina, baños, camas, pisos y basura.', 'Kitchen, bathrooms, beds, floors and trash.')],
               ['deep', t('Profunda', 'Deep'), t('Incluye horno, juntas, bajo camas. ~1,7× el tiempo.', 'Includes oven, grout, under beds. ~1.7× the time.')],
             ] as const).map(([v, title, d]) => (
-              <label key={v} className="flex cursor-pointer gap-3 rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+              <label key={v} className="flex cursor-pointer gap-3 rounded-lg border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="type" value={v} checked={type === v} onChange={() => setType(v)} />
                 <span><span className="block text-sm font-semibold">{title}</span><span className="text-xs text-slate-500">{d}</span></span>
               </label>
@@ -114,14 +115,14 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-semibold">{t('¿Quién limpia?', 'Who cleans?')}</h2>
+          <h2 className="h2">{t('¿Quién limpia?', 'Who cleans?')}</h2>
           <div className="grid gap-2 sm:grid-cols-3">
             {([
               ['market', t('Cualquier verificado', 'Any verified cleaner'), t('Publicamos a limpiadores de la comuna.', 'We post it to cleaners in the area.')],
               ['direct', t('Uno en particular', 'A specific one'), t('Solicitud directa a quien elijas.', 'A direct request to whoever you choose.')],
               ['byoc', t('Mi propio limpiador', 'My own cleaner'), t('Tarifa reducida (4%).', 'Reduced fee (4%).')],
             ] as const).map(([v, title, d]) => (
-              <label key={v} className="flex cursor-pointer gap-2 rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+              <label key={v} className="flex cursor-pointer gap-2 rounded-lg border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => { setMode(v); setCleanerId(''); }} />
                 <span><span className="block text-sm font-semibold">{title}</span><span className="text-xs text-slate-500">{d}</span></span>
               </label>
@@ -146,7 +147,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
       </div>
 
       <aside className="card space-y-2 lg:sticky lg:top-24">
-        <h2 className="font-semibold">{t('Resumen', 'Summary')}</h2>
+        <h2 className="h2">{t('Resumen', 'Summary')}</h2>
         {err && <p className="text-sm text-red-700">{err}</p>}
         {q ? (
           <>
@@ -154,9 +155,9 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             {q.extras > 0 && <Line label="Extras" value={q.extras} />}
             {q.urgent && <Line label={t('Recargo por urgencia (< 24 h)', 'Urgency surcharge (< 24 h)')} value={q.urgency} />}
             <Line label={`${t('Tarifa de servicio Naki', 'Naki service fee')} (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
-            <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 text-lg font-bold"><span>Total</span><span>{formatCLP(q.total)}</span></div>
-            <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">
-              🔒 {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
+            <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(q.total)}</span></div>
+            <p className="flex gap-2 rounded-lg bg-lemon-100 p-3 text-[13px] leading-snug">
+              <Icon name="lock" /> {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
             </p>
             <p className="text-xs text-slate-500">{t('Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.', "Guaranteed replacement: if your cleaner cancels, we send another verified one with the same checklist; if nobody can, you get 100% back.")}</p>
           </>

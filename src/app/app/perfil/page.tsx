@@ -9,6 +9,7 @@ import { cleanerEarnings, cleanerProfile } from '@/lib/queries';
 import { loadSettings } from '@/lib/services/bookings';
 import { payoutDueAt, payoutPromise } from '@/lib/services/time';
 import { saveCleanerProfileAction } from './actions';
+import { Tick } from '@/components/icon';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -52,7 +53,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <Flash {...await flashFrom(searchParams)} />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card space-y-3">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Tu nivel', 'Your level')}</h2><Badge className="bg-brand-50 text-brand-700">{tr(tier.label)} · {t('comisión', 'commission')} {Math.round(tier.commissionPct * 100)}%</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="h2">{t('Tu nivel', 'Your level')}</h2><Badge className="bg-brand-50 text-brand-700">{tr(tier.label)} · {t('comisión', 'commission')} {Math.round(tier.commissionPct * 100)}%</Badge></div>
           <p className="text-sm text-slate-600">
             {record.jobsCompleted} {t('trabajos', 'jobs')} · {record.reliabilityPct == null ? t('sin historial de cumplimiento', 'no reliability history') : `${record.reliabilityPct}% ${t('de cumplimiento', 'reliability')}`} · {record.ratingCount ? `${record.ratingAvg.toFixed(1)}★` : t('sin calificaciones', 'no ratings')}
           </p>
@@ -74,16 +75,16 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           )}
         </section>
         <section className="card space-y-3">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Verificación', 'Verification')}</h2><Badge className={cls}>{label}</Badge></div>
+          <div className="flex items-center justify-between"><h2 className="h2">{t('Verificación', 'Verification')}</h2><Badge className={cls}>{label}</Badge></div>
           <ul className="space-y-2 text-sm">
-            {steps.map(([t, ok]) => <li key={t} className="flex items-center gap-2"><span>{ok ? '✅' : '⬜'}</span>{t}</li>)}
+            {steps.map(([t, ok]) => <li key={t} className="flex items-center gap-2"><Tick done={!!ok} />{t}</li>)}
           </ul>
           <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
             {t('La verificación la hace el equipo de Naki. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@naki.cl). La integración con un proveedor de verificación de identidad está planificada.', 'The Naki team does the verification. To move forward, send your documents to the verification channel (for now: soporte@naki.cl). Integration with an identity verification provider is planned.')}
           </p>
         </section>
         <form action={saveCleanerProfileAction} className="card space-y-3">
-          <h2 className="font-semibold">{t('Datos del perfil', 'Profile details')}</h2>
+          <h2 className="h2">{t('Datos del perfil', 'Profile details')}</h2>
           <label className="label">{t('Sobre ti', 'About you')}<textarea name="bio" className="input min-h-20" maxLength={1000} defaultValue={p?.bio ?? ''} placeholder={t('Experiencia, especialidades, disponibilidad…', 'Experience, specialties, availability…')} /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="label">{t('Teléfono', 'Phone')}<input name="phone" className="input" maxLength={30} defaultValue={p?.phone ?? ''} placeholder="+56 9 …" /></label>

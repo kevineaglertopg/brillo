@@ -4,6 +4,7 @@ import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
 import { myProperties } from '@/lib/queries';
 import { archivePropertyAction, savePropertyAction } from './actions';
+import { Icon } from '@/components/icon';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -32,7 +33,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
                   <p className="text-xs text-slate-500">{p.usage === 'home' ? t('Hogar', 'Home') : p.usage === 'office' ? t('Oficina', 'Office') : t('Arriendo corto', 'Short-term rental')} · {tr(p.kind)} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</p>
                 </div>
               </div>
-              <p className="truncate text-sm text-slate-600">📍 {p.address ?? t('Sin dirección', 'No address')}</p>
+              <p className="flex items-center gap-1.5 text-sm text-slate-600"><Icon name="pin" className="size-4" /> {p.address ?? t('Sin dirección', 'No address')}</p>
               <p className="text-xs text-slate-500">{p.bookings} {t('reservas', 'bookings')} · {t('productos', 'products')}: {p.equipment_by === 'client' ? t('en la propiedad', 'at the property') : t('los trae el limpiador', 'the cleaner brings them')}</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
                 <Link href={`/app/reservas/nueva?propiedad=${p.id}`} className="btn-primary btn-sm">{t('Programar limpieza', 'Schedule cleaning')}</Link>
@@ -47,12 +48,12 @@ export default async function Properties({ searchParams }: { searchParams: Promi
         </div>
 
         <form action={savePropertyAction} className="card space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
-          <h2 className="font-semibold">{editing ? t('Editar propiedad', 'Edit property') : t('Agregar propiedad', 'Add property')}</h2>
+          <h2 className="h2">{editing ? t('Editar propiedad', 'Edit property') : t('Agregar propiedad', 'Add property')}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <fieldset className="grid grid-cols-3 gap-2">
             <legend className="label mb-1">{t('Uso', 'Use')}</legend>
             {([['short_rental', t('Arriendo corto', 'Short-term rental'), 'Airbnb, Booking…'], ['home', t('Vivienda', 'Home'), t('Mi casa o depto', 'My house or apartment')], ['office', t('Oficina', 'Office'), t('Oficina o local', 'Office or shop')]] as const).map(([v, title, d]) => (
-              <label key={v} className="flex cursor-pointer flex-col rounded-xl border-2 border-slate-200 p-2 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+              <label key={v} className="flex cursor-pointer flex-col rounded-lg border-2 border-slate-200 p-2 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="usage" value={v} defaultChecked={(editing?.usage ?? 'short_rental') === v} className="sr-only" />
                 <span className="text-sm font-semibold">{title}</span>
                 <span className="text-xs text-slate-500">{d}</span>
@@ -68,7 +69,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
               <select name="kind" className="input" defaultValue={editing?.kind ?? 'Departamento'}>{['Departamento', 'Casa', 'Loft', 'Estudio', 'Oficina'].map((c) => <option key={c} value={c}>{tr(c)}</option>)}</select>
             </label>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 items-end gap-3">
             <label className="label">m²<input name="sqm" type="number" min={10} max={2000} className="input" required defaultValue={editing?.sqm ?? 50} /></label>
             <label className="label">{t('Dormitorios / salas', 'Bedrooms / rooms')}<input name="beds" type="number" min={0} max={20} className="input" required defaultValue={editing?.beds ?? 1} /></label>
             <label className="label">{t('Baños', 'Bathrooms')}<input name="baths" type="number" min={0} max={20} className="input" required defaultValue={editing?.baths ?? 1} /></label>
@@ -77,7 +78,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
           <label className="label">{t('Acceso (códigos, conserjería, llaves)', 'Access (codes, concierge, keys)')}
             <textarea name="instructions" className="input min-h-20" maxLength={2000} defaultValue={editing?.instructions ?? ''} placeholder={t('Caja de llaves #3, código 4821', 'Key box #3, code 4821')} />
           </label>
-          <p className="text-xs text-slate-500">🔒 {t('La dirección y el acceso solo los ve el limpiador asignado, desde 48 h antes del servicio.', 'Only the assigned cleaner sees the address and access details, starting 48 h before the service.')}</p>
+          <p className="flex gap-1.5 text-xs text-slate-500"><Icon name="lock" className="size-4" /> {t('La dirección y el acceso solo los ve el limpiador asignado, desde 48 h antes del servicio.', 'Only the assigned cleaner sees the address and access details, starting 48 h before the service.')}</p>
           <label className="label">{t('Notas para el limpiador', 'Notes for the cleaner')}<textarea name="notes" className="input min-h-16" maxLength={2000} defaultValue={editing?.notes ?? ''} placeholder={t('No usar cloro en el piso de madera', "Don't use bleach on the wooden floor")} /></label>
           <label className="label">{t('Productos y equipo', 'Products and equipment')}
             <select name="equipmentBy" className="input" defaultValue={editing?.equipment_by ?? 'cleaner'}>

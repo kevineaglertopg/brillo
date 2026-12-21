@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DateTile } from '@/components/booking-list';
 import { Badge, Empty, Flash, UsageBadge, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { cleaningLabel } from '@/core/types';
@@ -29,14 +30,15 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {jobs.map((j) => (
             <article key={j.id} className="card flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold">{j.comuna} <UsageBadge usage={j.usage} /></h2>
-                  <p className="text-xs text-slate-500">{formatChile(j.starts_at, undefined, locale)}</p>
+              <div className="flex items-start gap-3">
+                <DateTile at={j.starts_at} locale={locale} />
+                <div className="flex-1">
+                  <h2 className="h2">{j.comuna} <UsageBadge usage={j.usage} /></h2>
+                  <p className="text-xs text-slate-500">{formatChile(j.starts_at, { hour: '2-digit', minute: '2-digit' }, locale)}</p>
                 </div>
                 <div className="text-right">
-                  <div className="text-lg font-bold">{formatCLP(j.cleaner_pay + j.bonus)}</div>
-                  {j.bonus > 0 && <Badge className="bg-amber-100 text-amber-800">+{formatCLP(j.bonus)} {t('urgente', 'urgent')}</Badge>}
+                  <div className="font-display text-2xl font-bold tabular-nums">{formatCLP(j.cleaner_pay + j.bonus)}</div>
+                  {j.bonus > 0 && <Badge className="bg-lemon text-ink">+{formatCLP(j.bonus)} {t('urgente', 'urgent')}</Badge>}
                 </div>
               </div>
               <p className="text-sm text-slate-600">
@@ -48,9 +50,9 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
                 <form action={bookingAction}>
                   <input type="hidden" name="bookingId" value={j.id} />
                   <input type="hidden" name="type" value="accept" />
-                  <button className="btn-primary btn-sm">{t('Aceptar', 'Accept')}</button>
+                  <button className="btn-primary">{t('Aceptar', 'Accept')}</button>
                 </form>
-                <Link href={`/app/reservas/${j.id}`} className="btn btn-sm">{t('Ver detalle', 'View details')}</Link>
+                <Link href={`/app/reservas/${j.id}`} className="btn">{t('Ver detalle', 'View details')}</Link>
               </div>
             </article>
           ))}

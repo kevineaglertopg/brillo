@@ -46,19 +46,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
         <Stat label={t('Completadas', 'Completed')} value={o.kpi.completed} hint={`GMV ${formatCLP(o.kpi.gmv)}`} />
         <Stat label={t('Ingresos netos Naki', 'Naki net revenue')} value={formatCLP(o.rev.revenue)} />
         <Stat label={t('Retenido en garantía', 'Held in escrow')} value={formatCLP(o.rev.held)} hint={t('En el proveedor de pagos', 'At the payment provider')} />
-        <Stat label={t('Por pagar a limpiadores', 'Owed to cleaners')} value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} hint={overdue ? `⚠️ ${overdue} ${t('fuera de plazo', 'overdue')}` : t('Al día', 'Up to date')} />
+        <Stat label={t('Por pagar a limpiadores', 'Owed to cleaners')} value={formatCLP(o.payouts.reduce((s, p) => s + p.amount, 0))} hint={overdue ? `${overdue} ${t('fuera de plazo', 'overdue')}` : t('Al día', 'Up to date')} />
       </div>
 
       {(o.transfers.length > 0 || o.manualRefunds.length > 0) && (
         <section className="card border-amber-300">
-          <h2 className="font-semibold">{t('Transferencias bancarias', 'Bank transfers')}</h2>
+          <h2 className="h2">{t('Transferencias bancarias', 'Bank transfers')}</h2>
           <p className="muted mt-1 text-xs">{t('Revisa la cuenta del banco. Confirma solo cuando el dinero haya llegado con el código de la reserva en el comentario.', 'Check the bank account. Only confirm once the money has arrived with the booking code in the comment.')}</p>
           {o.transfers.length > 0 && (
             <ul className="mt-3 space-y-2">
               {o.transfers.map((tx) => (
                 <li key={tx.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
                   <div className="min-w-40 flex-1">
-                    <Link href={`/app/reservas/${tx.booking_id}`} className="font-semibold underline">{tx.booking_code}</Link> · {tx.client_name}
+                    <Link href={`/app/reservas/${tx.booking_id}`} className="link">{tx.booking_code}</Link> · {tx.client_name}
                     <div className="text-xs text-slate-500">{t('Por recibir desde', 'Expected since')} {fmt(tx.created_at)}{tx.status === 'cancelled' && t(' · reserva cancelada: si llega el dinero, devuélvelo', ' · booking cancelled: if the money arrives, return it')}</div>
                   </div>
                   <div className="font-bold tabular-nums">{formatCLP(tx.amount)}</div>
@@ -79,7 +79,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                     <form action={markRefundsAction} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
                       <input type="hidden" name="ids" value={r.id} />
                       <div className="min-w-40 flex-1">
-                        <Link href={`/app/reservas/${r.booking_id}`} className="font-semibold underline">{r.booking_code}</Link> · {t('devolver a', 'refund to')} {r.client_name}
+                        <Link href={`/app/reservas/${r.booking_id}`} className="link">{r.booking_code}</Link> · {t('devolver a', 'refund to')} {r.client_name}
                       </div>
                       <div className="font-bold tabular-nums">{formatCLP(r.amount)}</div>
                       <input name="ref" className="input w-44" placeholder={t('N° de transferencia', 'Transfer no.')} required />
@@ -95,7 +95,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{t('Pagos a limpiadores pendientes', 'Pending cleaner payouts')}</h2>
+          <h2 className="h2">{t('Pagos a limpiadores pendientes', 'Pending cleaner payouts')}</h2>
           {o.payouts.length > 0 && <Link href="/api/admin/payouts.csv" className="btn btn-sm">{t('Descargar CSV para el banco', 'Download CSV for the bank')}</Link>}
         </div>
         <p className="muted mt-1 text-xs">{t(`Se generan cuando se libera un pago. Compromiso: lo liberado antes de las ${settings.payoutCutoffHour}:00 se transfiere el mismo día; lo posterior, al día siguiente antes de las 12:00. Transfiere y registra el número de operación.`, `Created when a payment is released. Promise: anything released before ${settings.payoutCutoffHour}:00 is transferred the same day; later releases, the next day before 12:00. Transfer and record the operation number.`)}</p>
@@ -106,7 +106,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                 {c.ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
                 <div className="min-w-40 flex-1">
                   <div className="font-semibold">{c.name}</div>
-                  <div className="text-xs text-slate-500">RUT {c.rut ?? t('⚠️ falta', '⚠️ missing')} · {c.codes.join(', ')}</div>
+                  <div className="text-xs text-slate-500">RUT {c.rut ?? t('falta', 'missing')} · {c.codes.join(', ')}</div>
                   <div className={`text-xs font-semibold ${c.due < now ? 'text-red-700' : 'text-slate-600'}`}>{c.due < now ? `${t('Atrasado: vencía', 'Late: was due')} ${fmt(c.due)}` : `${t('Pagar', 'Pay')} ${payoutPromise(c.due, now, lang)}`}</div>
                 </div>
                 <div className="font-bold tabular-nums">{formatCLP(c.total)}</div>
@@ -120,7 +120,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{t('Clientes frecuentes y prepago', 'Frequent clients and prepay')}</h2>
+          <h2 className="h2">{t('Clientes frecuentes y prepago', 'Frequent clients and prepay')}</h2>
           <span className="text-xs text-slate-500">{o.levels.plus} Plus · {o.levels.pro} Pro</span>
         </div>
         <p className="muted mt-1 text-xs">{t(`Los niveles se ganan solos (Plus desde ${settings.clientPlusTurns} turnos en ${settings.clientLevelWindowDays} días, Pro desde ${settings.clientProTurns}) y no se publican. El prepago por transferencia baja la tarifa ${Math.round(settings.prepayFeeDiscountPct * 100)} puntos: habilítalo solo para oficinas con factura o administradores que lo pidan.`, `Levels are earned automatically (Plus from ${settings.clientPlusTurns} jobs in ${settings.clientLevelWindowDays} days, Pro from ${settings.clientProTurns}) and aren't advertised. Prepay by transfer lowers the fee by ${Math.round(settings.prepayFeeDiscountPct * 100)} points: only enable it for offices that need an invoice or property managers who ask for it.`)}</p>
@@ -140,7 +140,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       {o.quietPairs.length > 0 && (
         <section className="card border-amber-300">
-          <h2 className="font-semibold">{t('Clientes que dejaron de reservar con su limpiadora habitual', 'Clients who stopped booking with their usual cleaner')}</h2>
+          <h2 className="h2">{t('Clientes que dejaron de reservar con su limpiadora habitual', 'Clients who stopped booking with their usual cleaner')}</h2>
           <p className="muted mt-1 text-xs">{t(`Trabajaron juntos varias veces y el cliente no reserva hace más de ${o.churnAlertDays} días: puede que estén acordando por fuera. Llama al cliente para saber cómo le fue y recordarle la garantía y el reemplazo que tiene en la app.`, `They worked together several times and the client hasn't booked in over ${o.churnAlertDays} days: they may be arranging it outside the app. Call the client to ask how it went and remind them of the guarantee and replacement they get in the app.`)}</p>
           <ul className="mt-2 space-y-1 text-sm">
             {o.quietPairs.map((q) => (
@@ -155,17 +155,17 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
           <h2 className="font-semibold text-red-800">{t('Operaciones de pago con problemas', 'Payment operations with problems')}</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {o.failedOps.map((f) => (
-              <li key={f.id}><Link href={`/app/reservas/${f.booking_id}`} className="font-semibold underline">{f.booking_code}</Link> · {f.op} {f.amount ? formatCLP(f.amount) : ''} · <span className="text-red-700">{tr(f.last_error)}</span></li>
+              <li key={f.id}><Link href={`/app/reservas/${f.booking_id}`} className="link">{f.booking_code}</Link> · {f.op} {f.amount ? formatCLP(f.amount) : ''} · <span className="text-red-700">{tr(f.last_error)}</span></li>
             ))}
           </ul>
         </section>
       )}
 
       <section className="card">
-        <h2 className="font-semibold">{t('Limpiadores', 'Cleaners')}</h2>
+        <h2 className="h2">{t('Limpiadores', 'Cleaners')}</h2>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="text-left text-xs text-slate-500">
               <tr><th className="py-2">{t('Nombre', 'Name')}</th><th>{t('Estado', 'Status')}</th><th>{t('Verificación', 'Verification')}</th><th>{t('Trabajos', 'Jobs')}</th><th>{t('Incidencias', 'Incidents')}</th><th /></tr>
             </thead>
             <tbody>
@@ -201,7 +201,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       </section>
 
       <section className="card">
-        <h2 className="font-semibold">{t('Auditoría', 'Audit log')}</h2>
+        <h2 className="h2">{t('Auditoría', 'Audit log')}</h2>
         <ul className="mt-2 space-y-1 text-xs">
           {o.audit.map((a, i) => (
             <li key={i}><span className="text-slate-500">{fmt(a.created_at)}</span> · <b>{a.full_name ?? t('Sistema', 'System')}</b> · {tr(a.action)} <span className="text-slate-500">{a.detail}</span></li>

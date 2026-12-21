@@ -19,7 +19,7 @@ export default async function Notifications() {
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="h1">{t('Notificaciones', 'Notifications')}</h1>
       {items.length ? (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
           {items.map((n) => {
             const body = (
               <>

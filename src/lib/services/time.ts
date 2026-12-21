@@ -22,8 +22,8 @@ function tzOffsetMs(at: Date): number {
   return asUtc - Math.floor(at.getTime() / 1000) * 1000;
 }
 
-export function formatChile(d: Date | string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) {
-  return new Date(d).toLocaleString('es-CL', { timeZone: TZ, ...opts });
+export function formatChile(d: Date | string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale = 'es-CL') {
+  return new Date(d).toLocaleString(locale, { timeZone: TZ, ...(locale.startsWith('en') && (opts.hour || opts.minute) ? { hourCycle: 'h23' as const } : {}), ...opts });
 }
 
 /** Calendar date (YYYY-MM-DD) and hour of an instant, in Chile. */
@@ -50,9 +50,11 @@ export function payoutDueAt(releasedAt: Date | string, cutoffHour: number): Date
 }
 
 /** "hoy antes de las 23:59" / "mañana antes de las 12:00", relative to `now`. */
-export function payoutPromise(due: Date, now: Date): string {
+export function payoutPromise(due: Date, now: Date, lang: 'es' | 'en' = 'es'): string {
   const d = chileParts(due).date;
   const today = chileParts(now).date;
-  const when = d === today ? 'hoy' : d === addDays(today, 1) ? 'mañana' : formatChile(due, { weekday: 'long', day: 'numeric', month: 'short' });
-  return `${when} antes de las ${formatChile(due, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+  const en = lang === 'en';
+  const locale = en ? 'en-US' : 'es-CL';
+  const when = d === today ? (en ? 'today' : 'hoy') : d === addDays(today, 1) ? (en ? 'tomorrow' : 'mañana') : formatChile(due, { weekday: 'long', day: 'numeric', month: 'short' }, locale);
+  return `${when} ${en ? 'before' : 'antes de las'} ${formatChile(due, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, locale)}`;
 }

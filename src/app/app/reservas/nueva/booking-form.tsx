@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { EXTRAS, extrasFor, type ExtraKey, type PriceSnapshot } from '@/core/types';
 import { formatCLP } from '@/core/pricing';
+import { useI18n } from '@/lib/i18n/client';
 
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
 interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null }
@@ -16,6 +17,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   initialProperty?: string;
   action: (f: FormData) => Promise<void>;
 }) {
+  const { t, tr } = useI18n();
   const [propertyId, setPropertyId] = useState(initialProperty ?? properties[0]?.id ?? '');
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState('11:00');
@@ -41,47 +43,50 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   useEffect(() => {
     if (!propertyId || !date || !time) return;
     const ctrl = new AbortController();
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const r = await fetch('/api/quote', { method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ propertyId, date, time, type, extras, equipmentBy, mode }) });
         const j = await r.json();
-        if (!r.ok) throw new Error(j.error);
+        if (!r.ok) throw new Error(j.error ? tr(j.error) : '');
         setQ(j);
         setErr(null);
       } catch (e) {
-        if ((e as Error).name !== 'AbortError') setErr((e as Error).message || 'No se pudo calcular el precio');
+        if ((e as Error).name !== 'AbortError') setErr((e as Error).message || t('No se pudo calcular el precio', 'Could not calculate the price'));
       }
     }, 200);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       ctrl.abort();
     };
-  }, [propertyId, date, time, type, extras, equipmentBy, mode]);
+  }, [propertyId, date, time, type, extras, equipmentBy, mode, t, tr]);
 
   return (
     <form action={async (f) => { setPending(true); await action(f); setPending(false); }} className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
       <div className="space-y-5">
         <section className="card space-y-4">
-          <h2 className="font-semibold">¿Dónde y cuándo?</h2>
-          <label className="label">Propiedad
+          <h2 className="font-semibold">{t('¿Dónde y cuándo?', 'Where and when?')}</h2>
+          <label className="label">{t('Propiedad', 'Property')}
             <select className="input" name="propertyId" value={propertyId} onChange={(e) => setPropertyId(e.target.value)} required>
-              {properties.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.comuna} · {p.beds}D/{p.baths}B · {p.sqm} m²</option>)}
+              {properties.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</option>)}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label className="label">Fecha<input className="input" type="date" name="date" value={date} min={defaultDate} onChange={(e) => setDate(e.target.value)} required /></label>
-            <label className="label">Hora de inicio<input className="input" type="time" name="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} required /></label>
-            <label className="label col-span-2 sm:col-span-1">Debe terminar antes de<input className="input" type="time" name="deadline" step={900} placeholder={usage === 'short_rental' ? 'Check-in del huésped' : 'Opcional'} /></label>
+            <label className="label">{t('Fecha', 'Date')}<input className="input" type="date" name="date" value={date} min={defaultDate} onChange={(e) => setDate(e.target.value)} required /></label>
+            <label className="label">{t('Hora de inicio', 'Start time')}<input className="input" type="time" name="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} required /></label>
+            <label className="label col-span-2 sm:col-span-1">{t('Debe terminar antes de', 'Must finish by')}<input className="input" type="time" name="deadline" step={900} placeholder={usage === 'short_rental' ? t('Check-in del huésped', 'Guest check-in') : t('Opcional', 'Optional')} /></label>
           </div>
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-semibold">Tipo de limpieza</h2>
+          <h2 className="font-semibold">{t('Tipo de limpieza', 'Type of cleaning')}</h2>
           <div className="grid gap-2 sm:grid-cols-2">
-            {([['turnover', office ? 'Limpieza de oficina' : home ? 'Limpieza regular' : 'Entre huéspedes', office ? 'Puestos de trabajo, salas, cocina, baños y áreas comunes.' : home ? 'Cocina, baños, dormitorios, living y pisos.' : 'Cocina, baños, camas, pisos y basura.'], ['deep', 'Profunda', 'Incluye horno, juntas, bajo camas. ~1,7× el tiempo.']] as const).map(([v, t, d]) => (
+            {([
+              ['turnover', office ? t('Limpieza de oficina', 'Office cleaning') : home ? t('Limpieza regular', 'Regular cleaning') : t('Entre huéspedes', 'Between guests'), office ? t('Puestos de trabajo, salas, cocina, baños y áreas comunes.', 'Workstations, rooms, kitchen, bathrooms and common areas.') : home ? t('Cocina, baños, dormitorios, living y pisos.', 'Kitchen, bathrooms, bedrooms, living room and floors.') : t('Cocina, baños, camas, pisos y basura.', 'Kitchen, bathrooms, beds, floors and trash.')],
+              ['deep', t('Profunda', 'Deep'), t('Incluye horno, juntas, bajo camas. ~1,7× el tiempo.', 'Includes oven, grout, under beds. ~1.7× the time.')],
+            ] as const).map(([v, title, d]) => (
               <label key={v} className="flex cursor-pointer gap-3 rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="type" value={v} checked={type === v} onChange={() => setType(v)} />
-                <span><span className="block text-sm font-semibold">{t}</span><span className="text-xs text-slate-500">{d}</span></span>
+                <span><span className="block text-sm font-semibold">{title}</span><span className="text-xs text-slate-500">{d}</span></span>
               </label>
             ))}
           </div>
@@ -91,71 +96,75 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
               {(Object.entries(EXTRAS) as [ExtraKey, { label: string; price: number }][]).filter(([k]) => allowedExtras.includes(k)).map(([k, e]) => (
                 <label key={k} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                   <input type="checkbox" name="extras" value={k} checked={extras.includes(k)} onChange={(ev) => setExtras((x) => (ev.target.checked ? [...x, k] : x.filter((y) => y !== k)))} />
-                  <span className="flex-1">{e.label}</span>
+                  <span className="flex-1">{tr(e.label)}</span>
                   <span className="text-slate-500">+{formatCLP(e.price)}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <label className="label">Equipo y productos
+          <label className="label">{t('Equipo y productos', 'Equipment and products')}
             <select className="input" name="equipmentBy" value={equipmentBy} onChange={(e) => setEquipmentBy(e.target.value)}>
-              <option value="cleaner">Los trae el limpiador (+10%)</option>
-              <option value="client">Están en la propiedad</option>
+              <option value="cleaner">{t('Los trae el limpiador (+10%)', 'The cleaner brings them (+10%)')}</option>
+              <option value="client">{t('Están en la propiedad', 'They are at the property')}</option>
             </select>
           </label>
-          <label className="label">Instrucciones para esta limpieza
-            <textarea className="input min-h-20" name="notes" maxLength={2000} placeholder={office ? 'Ej: entrar después de las 19:00; no mover documentos de los escritorios.' : home ? 'Ej: hay un gato en casa; no mover los papeles del escritorio.' : 'Ej: el huésped deja la llave en la mesa; reponer 2 rollos de papel.'} />
+          <label className="label">{t('Instrucciones para esta limpieza', 'Instructions for this cleaning')}
+            <textarea className="input min-h-20" name="notes" maxLength={2000} placeholder={office ? t('Ej: entrar después de las 19:00; no mover documentos de los escritorios.', "E.g. come in after 7 pm; don't move documents on the desks.") : home ? t('Ej: hay un gato en casa; no mover los papeles del escritorio.', "E.g. there's a cat at home; don't move the papers on the desk.") : t('Ej: el huésped deja la llave en la mesa; reponer 2 rollos de papel.', 'E.g. the guest leaves the key on the table; restock 2 rolls of paper.')} />
           </label>
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-semibold">¿Quién limpia?</h2>
+          <h2 className="font-semibold">{t('¿Quién limpia?', 'Who cleans?')}</h2>
           <div className="grid gap-2 sm:grid-cols-3">
-            {([['market', 'Cualquier verificado', 'Publicamos a limpiadores de la comuna.'], ['direct', 'Uno en particular', 'Solicitud directa a quien elijas.'], ['byoc', 'Mi propio limpiador', 'Tarifa reducida (4%).']] as const).map(([v, t, d]) => (
+            {([
+              ['market', t('Cualquier verificado', 'Any verified cleaner'), t('Publicamos a limpiadores de la comuna.', 'We post it to cleaners in the area.')],
+              ['direct', t('Uno en particular', 'A specific one'), t('Solicitud directa a quien elijas.', 'A direct request to whoever you choose.')],
+              ['byoc', t('Mi propio limpiador', 'My own cleaner'), t('Tarifa reducida (4%).', 'Reduced fee (4%).')],
+            ] as const).map(([v, title, d]) => (
               <label key={v} className="flex cursor-pointer gap-2 rounded-xl border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => { setMode(v); setCleanerId(''); }} />
-                <span><span className="block text-sm font-semibold">{t}</span><span className="text-xs text-slate-500">{d}</span></span>
+                <span><span className="block text-sm font-semibold">{title}</span><span className="text-xs text-slate-500">{d}</span></span>
               </label>
             ))}
           </div>
           {fixed && mode === 'direct' && cleanerId === fixed.user_id && (
-            <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">Se la pedimos primero a {fixed.full_name}. Si no puede, la publicamos para otros limpiadores verificados con prioridad.</p>
+            <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">{t(`Se la pedimos primero a ${fixed.full_name}. Si no puede, la publicamos para otros limpiadores verificados con prioridad.`, `We ask ${fixed.full_name} first. If they can't, we post it to other verified cleaners with priority.`)}</p>
           )}
           {mode !== 'market' && (
             eligible.length ? (
-              <label className="label">Limpiador
+              <label className="label">{t('Limpiador', 'Cleaner')}
                 <select className="input" name="cleanerId" value={cleanerId} onChange={(e) => setCleanerId(e.target.value)} required>
-                  <option value="">Elige…</option>
-                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? '⭐ Tu limpiadora fija: ' : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? 'nuevo' : `${c.reliability_pct}% cumplimiento`} · {c.jobs_completed} trabajos</option>)}
+                  <option value="">{t('Elige…', 'Choose…')}</option>
+                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? t('⭐ Tu limpiadora fija: ', '⭐ Your regular cleaner: ') : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? t('nuevo', 'new') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.jobs_completed} {t('trabajos', 'jobs')}</option>)}
                 </select>
               </label>
             ) : (
-              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{mode === 'byoc' ? 'Aún no has invitado a tu limpiador. Pídele que cree su cuenta y escríbenos a soporte para vincularlo.' : 'No hay limpiadores verificados en esta comuna todavía.'}</p>
+              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{mode === 'byoc' ? t('Aún no has invitado a tu limpiador. Pídele que cree su cuenta y escríbenos a soporte para vincularlo.', "You haven't invited your cleaner yet. Ask them to create an account and write to support so we can link them.") : t('No hay limpiadores verificados en esta comuna todavía.', 'There are no verified cleaners in this area yet.')}</p>
             )
           )}
         </section>
       </div>
 
       <aside className="card space-y-2 lg:sticky lg:top-24">
-        <h2 className="font-semibold">Resumen</h2>
+        <h2 className="font-semibold">{t('Resumen', 'Summary')}</h2>
         {err && <p className="text-sm text-red-700">{err}</p>}
         {q ? (
           <>
-            <Line label={`Servicio (${q.durationHours.toString().replace('.', ',')} h estimadas)`} value={q.base} />
+            <Line label={t(`Servicio (${q.durationHours.toString().replace('.', ',')} h estimadas)`, `Service (${q.durationHours} h estimated)`)} value={q.base} />
             {q.extras > 0 && <Line label="Extras" value={q.extras} />}
-            {q.urgent && <Line label="Recargo por urgencia (< 24 h)" value={q.urgency} />}
-            <Line label={`Tarifa de servicio Naki (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
+            {q.urgent && <Line label={t('Recargo por urgencia (< 24 h)', 'Urgency surcharge (< 24 h)')} value={q.urgency} />}
+            <Line label={`${t('Tarifa de servicio Naki', 'Naki service fee')} (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
             <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 text-lg font-bold"><span>Total</span><span>{formatCLP(q.total)}</span></div>
             <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">
-              🔒 No cobramos ahora: el proveedor de pagos retiene {formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.
+              🔒 {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
             </p>
-            <p className="text-xs text-slate-500">Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.</p>
+            <p className="text-xs text-slate-500">{t('Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.', "Guaranteed replacement: if your cleaner cancels, we send another verified one with the same checklist; if nobody can, you get 100% back.")}</p>
           </>
         ) : (
-          <p className="muted text-sm">Calculando…</p>
+          <p className="muted text-sm">{t('Calculando…', 'Calculating…')}</p>
         )}
         <button className="btn-primary w-full py-3" disabled={pending || !q || (mode !== 'market' && !cleanerId)}>
-          {pending ? 'Creando…' : 'Continuar al pago'}
+          {pending ? t('Creando…', 'Creating…') : t('Continuar al pago', 'Continue to payment')}
         </button>
       </aside>
     </form>

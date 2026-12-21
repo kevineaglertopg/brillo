@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from 'next';
-import { Gabarito, Onest } from 'next/font/google';
+import { Archivo, Gabarito, Onest, Schibsted_Grotesk, Young_Serif } from 'next/font/google';
+import { DesignSwitcher } from '@/components/design-switcher';
+import { getDesign } from '@/lib/design-server';
 import { LangProvider } from '@/lib/i18n/client';
 import { getLang } from '@/lib/i18n/server';
 import './globals.css';
 
 const gabarito = Gabarito({ subsets: ['latin'], variable: '--font-gabarito' });
 const onest = Onest({ subsets: ['latin'], variable: '--font-onest' });
+const young = Young_Serif({ subsets: ['latin'], weight: '400', variable: '--font-young', preload: false });
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo', preload: false });
+const schibsted = Schibsted_Grotesk({ subsets: ['latin'], variable: '--font-schibsted', preload: false });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://naki.cl';
 const COPY = {
@@ -39,10 +44,11 @@ export const viewport: Viewport = { themeColor: '#b5def5', width: 'device-width'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
+  const design = await getDesign();
   return (
-    <html lang={lang === 'en' ? 'en' : 'es-CL'} className={`${gabarito.variable} ${onest.variable}`}>
+    <html lang={lang === 'en' ? 'en' : 'es-CL'} className={`${gabarito.variable} ${onest.variable} ${young.variable} ${archivo.variable} ${schibsted.variable}`} data-design={design}>
       <body className="min-h-dvh">
-        <LangProvider lang={lang}>{children}</LangProvider>
+        <LangProvider lang={lang}>{children}<DesignSwitcher current={design} /></LangProvider>
       </body>
     </html>
   );

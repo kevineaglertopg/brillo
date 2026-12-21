@@ -5,6 +5,10 @@ import { quote, formatCLP } from '@/core/pricing';
 import { LangToggle } from '@/components/lang-toggle';
 import { FloorPlan } from '@/components/floor-plan';
 import { Icon } from '@/components/icon';
+import { getDesign } from '@/lib/design-server';
+import { BeforeAfter } from './heroes/before-after';
+import { PriceSentence } from './heroes/price-sentence';
+import { TurnoverClock } from './heroes/turnover-clock';
 import { PriceCalculator } from './price-calculator';
 import { getI18n } from '@/lib/i18n/server';
 
@@ -15,6 +19,7 @@ const example = quote({
 
 export default async function Landing() {
   const { t } = await getI18n();
+  const design = await getDesign();
   const cleanerPct = Math.round((1 - S.cleanerCommissionPct) * 100);
   /** where the client's money is during each step */
   const money = [
@@ -55,18 +60,20 @@ export default async function Landing() {
     t('Compensación si el cliente cancela a última hora.', 'Compensation if the client cancels at the last minute.'),
     t('Tú eliges qué trabajos tomar y puedes cancelar sin costo con 24 h de anticipación. Sin multas.', 'You choose which jobs to take and can cancel for free with 24 h notice. No fines.'),
   ];
-  return (
-    <main>
+  const nav = (dark = false) => (
+    <nav className="flex items-center justify-between">
+      <Logo dark={dark} />
+      <div className="flex items-center gap-2">
+        <LangToggle dark={dark} />
+        <Link href="/ingresar" className={`btn bg-transparent ${dark ? 'border-white/35 text-white hover:border-white hover:bg-white/10' : 'border-ink/25 hover:bg-hero-200'}`}>{t('Ingresar', 'Sign in')}</Link>
+        <span className="hidden sm:block"><Link href="/ingresar?registro=1" className={dark ? 'btn-hero' : 'btn-primary'}>{t('Crear cuenta', 'Sign up')}</Link></span>
+      </div>
+    </nav>
+  );
+  const heroA = (
       <section className="bg-hero">
         <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
-          <nav className="flex items-center justify-between">
-            <Logo />
-            <div className="flex items-center gap-2">
-              <LangToggle />
-              <Link href="/ingresar" className="btn border-ink/25 bg-transparent hover:bg-hero-200">{t('Ingresar', 'Sign in')}</Link>
-              <span className="hidden sm:block"><Link href="/ingresar?registro=1" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
-            </div>
-          </nav>
+          {nav()}
           <div className="grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pb-20 lg:pt-14">
             <div>
               <h1 className="text-[3.4rem] font-extrabold leading-[0.95] tracking-[-0.03em] sm:text-7xl lg:text-[5.4rem]">{t('Pagas cuando quedó limpio.', 'You pay once it’s clean.')}</h1>
@@ -85,7 +92,8 @@ export default async function Landing() {
           </div>
         </div>
       </section>
-
+  );
+  const steps_ = (
       <section className="bg-white">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <h2 className="max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">{t('Dónde está tu plata en cada paso', 'Where your money is at each step')}</h2>
@@ -102,7 +110,8 @@ export default async function Landing() {
           </ol>
         </div>
       </section>
-
+  );
+  const calc = (
       <section className="bg-brand-100">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{t('Calcula tu precio', 'Work out your price')}</h2>
@@ -110,7 +119,8 @@ export default async function Landing() {
           <PriceCalculator />
         </div>
       </section>
-
+  );
+  const audiences = (
       <section className="bg-white">
         <div className="mx-auto grid max-w-6xl gap-14 px-4 py-20 sm:px-6 md:grid-cols-2">
           {([[t('Para anfitriones', 'For hosts'), forHosts], [t('Para tu hogar u oficina', 'For your home or office'), forHomes]] as const).map(([title, items]) => (
@@ -123,7 +133,8 @@ export default async function Landing() {
           ))}
         </div>
       </section>
-
+  );
+  const cleaners = (
       <section className="bg-brand-600 text-white">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
           <div>
@@ -138,7 +149,8 @@ export default async function Landing() {
           </ul>
         </div>
       </section>
-
+  );
+  const faq = (
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
         <h2 className="text-4xl font-bold tracking-tight">{t('Preguntas frecuentes', 'FAQ')}</h2>
         <div className="divide-y divide-slate-300 border-y border-slate-300">
@@ -150,6 +162,59 @@ export default async function Landing() {
           ))}
         </div>
       </section>
+  );
+  const heroB = (
+    <section className="bg-hero">
+      <div className="mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-6 lg:pb-20">
+        {nav()}
+        <div className="grid items-end gap-x-12 gap-y-6 pb-10 pt-12 lg:grid-cols-[1.45fr_1fr]">
+          <h1 className="text-5xl leading-[1.04] sm:text-6xl lg:text-7xl">{t('Que el próximo huésped no note que hubo otro.', 'So the next guest never knows there was a last one.')}</h1>
+          <div>
+            <p className="text-lg leading-relaxed">{t('Limpiadores verificados para tu Airbnb, tu hogar o tu oficina en Santiago. Ves las fotos del antes y el después, y recién ahí se libera el pago.', 'Verified cleaners for your Airbnb, home or office in Santiago. You see the before and after photos, and only then is the payment released.')}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3.5 text-base">{t('Reservar una limpieza', 'Book a cleaning')}</Link>
+              <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-ink/25 bg-transparent px-6 py-3.5 text-base hover:bg-hero-200">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+            </div>
+          </div>
+        </div>
+        <BeforeAfter />
+        <p className="mt-4">{t('Desliza para limpiar la pieza. Un depto de 1 dormitorio y 55 m² cuesta', 'Slide to clean the room. A 55 m², 1-bedroom apartment costs')} <b>{formatCLP(example.total)}</b>.</p>
+      </div>
+    </section>
+  );
+  const heroC = (
+    <section className="bg-brand-900 text-white">
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-5 sm:px-6 lg:pb-20">
+        {nav(true)}
+        <h1 className="pt-12 text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-6xl lg:text-7xl"><span className="block">{t('Sale un huésped a las\u00a011.', 'One guest leaves at\u00a011.')}</span> <span className="block text-hero">{t('A las 3 entra otro.', 'The next arrives at\u00a03.')}</span></h1>
+        <div className="mb-12 mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <p className="max-w-xl text-lg leading-relaxed text-brand-100">{t('Naki se encarga de lo que pasa entremedio: limpiador verificado, checklist por ambiente, fotos y un pago que se libera solo cuando apruebas. También para hogares y oficinas en Santiago.', 'Naki takes care of what happens in between: a verified cleaner, a room-by-room checklist, photos, and a payment released only when you approve. Also for homes and offices in Santiago.')}</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/ingresar?registro=1&rol=client" className="btn-hero px-6 py-3.5 text-base">{t('Reservar una limpieza', 'Book a cleaning')}</Link>
+            <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-white/35 bg-transparent px-6 py-3.5 text-base text-white hover:border-white hover:bg-white/10">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+          </div>
+        </div>
+        <TurnoverClock />
+      </div>
+    </section>
+  );
+  const heroD = (
+    <section className="bg-hero">
+      <div className="mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-6 lg:pb-20">
+        {nav()}
+        <div className="pt-12 lg:pt-16"><PriceSentence /></div>
+      </div>
+    </section>
+  );
+  const layout = {
+    a: <>{heroA}{steps_}{calc}{audiences}{cleaners}{faq}</>,
+    b: <>{heroB}{audiences}{steps_}{calc}{cleaners}{faq}</>,
+    c: <>{heroC}{steps_}{audiences}{calc}{cleaners}{faq}</>,
+    d: <>{heroD}{steps_}{audiences}{cleaners}{faq}</>,
+  }[design];
+  return (
+    <main>
+      {layout}
 
       <footer className="bg-brand-900 text-brand-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-10 text-sm sm:px-6">

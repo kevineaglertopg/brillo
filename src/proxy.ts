@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { DESIGN_COOKIE, isDesign } from '@/lib/design';
 import { LANG_COOKIE, isLang } from '@/lib/i18n';
 
 /**
@@ -13,6 +14,14 @@ export async function proxy(request: NextRequest) {
     url.searchParams.delete('lang');
     const res = NextResponse.redirect(url);
     res.cookies.set(LANG_COOKIE, lang, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+    return res;
+  }
+  const design = request.nextUrl.searchParams.get('diseno');
+  if (isDesign(design)) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete('diseno');
+    const res = NextResponse.redirect(url);
+    res.cookies.set(DESIGN_COOKIE, design, { path: '/', maxAge: 60 * 60 * 24 * 30, sameSite: 'lax' });
     return res;
   }
   const { pathname } = request.nextUrl;

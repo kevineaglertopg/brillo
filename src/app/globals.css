@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./designs.css";
 
 /*
  * Naki visual system. The whole palette lives here (plus icon.svg, themeColor in layout.tsx and the email template).

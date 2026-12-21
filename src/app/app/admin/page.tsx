@@ -33,7 +33,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">Administración</h1>
-        <form action={runTickAction}><button className="btn btn-sm">Ejecutar tareas programadas ahora</button></form>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/admin/metricas" className="btn btn-sm">📊 Métricas y lista de espera</Link>
+          <form action={runTickAction}><button className="btn btn-sm">Ejecutar tareas programadas ahora</button></form>
+        </div>
       </div>
       <Flash {...await flashFrom(searchParams)} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -169,6 +172,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                   <td>
                     <Badge className={c.verification_status === 'verified' ? 'bg-green-100 text-green-800' : c.verification_status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{c.verification_status}</Badge>
                     {c.suspended && <Badge className="ml-1 bg-red-100 text-red-800">suspendido</Badge>}
+                    <div className="mt-1 text-[11px] text-slate-500">{c.conduct_ok ? '✅ Código de conducta' : '⬜ Falta aceptar el código'}</div>
                   </td>
                   <td colSpan={3} className="py-2">
                     <form action={updateCleanerAction} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

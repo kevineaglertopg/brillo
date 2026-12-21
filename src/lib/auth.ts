@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { asService } from './db/sql';
 import { getSql } from './db/postgres';
 import { DEMO_EMAILS } from './demo-users';
+import { conductAccepted } from '@/core/conduct';
 
 export const DEV_COOKIE = 'brillo_dev_user';
 
@@ -50,6 +51,8 @@ export interface Me {
   fullName: string;
   email: string;
   verification: string | null;
+  /** cleaners: accepted the current conduct code */
+  conductOk: boolean;
   unread: number;
 }
 
@@ -57,8 +60,8 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const id = await currentUserId();
   if (!id) return null;
   const [row] = await asService(getSql(), (tx) =>
-    tx.query<{ role: Me['role']; full_name: string; email: string; verification_status: string | null; suspended: boolean; unread: number }>(
-      `select p.role, p.full_name, u.email, c.verification_status, p.suspended,
+    tx.query<{ role: Me['role']; full_name: string; email: string; verification_status: string | null; conduct_version: string | null; suspended: boolean; unread: number }>(
+      `select p.role, p.full_name, u.email, c.verification_status, c.conduct_version, p.suspended,
               (select count(*)::int from public.notifications n where n.user_id = p.id and n.read_at is null) unread
          from public.profiles p join public.user_directory u on u.id = p.id
          left join public.cleaner_profiles c on c.user_id = p.id where p.id = $1`,
@@ -66,7 +69,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
     ),
   );
   if (!row || row.suspended) return null;
-  return { id, role: row.role, fullName: row.full_name, email: row.email, verification: row.verification_status, unread: row.unread };
+  return { id, role: row.role, fullName: row.full_name, email: row.email, verification: row.verification_status, conductOk: conductAccepted(row.conduct_version), unread: row.unread };
 });
 
 export async function requireMe(...roles: Me['role'][]): Promise<Me> {

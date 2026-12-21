@@ -2,21 +2,45 @@ import Link from 'next/link';
 import { Badge, Empty, Flash, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
-import { disputeQueue, recentIncidents } from '@/lib/queries';
-import { excuseIncidentAction } from './actions';
+import { disputeQueue, openIncidentReports, recentIncidents } from '@/lib/queries';
+import { closeIncidentReportAction, excuseIncidentAction } from './actions';
+import { INCIDENT_KINDS } from '@/lib/services/safety';
 import { formatChile } from '@/lib/services/time';
 
 export const metadata = { title: 'Casos' };
 
-const REASONS: Record<string, string> = { incomplete: 'Limpieza incompleta', quality: 'Calidad', damage: 'Daños', no_show: 'No se presentó', late: 'Atraso', other: 'Otro' };
+const REASONS: Record<string, string> = { incomplete: 'Limpieza incompleta', quality: 'Calidad', damage: 'Daños', missing_item: '🚨 Objeto faltante', no_show: 'No se presentó', late: 'Atraso', other: 'Otro' };
 
 export default async function Cases({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('support', 'admin');
-  const [cases, incidents] = await Promise.all([disputeQueue(me.id), recentIncidents(me.id)]);
+  const [cases, incidents, reports] = await Promise.all([disputeQueue(me.id), recentIncidents(me.id), openIncidentReports(me.id)]);
   return (
     <div className="space-y-4">
-      <h1 className="h1">Casos de reembolso</h1>
+      <h1 className="h1">Casos</h1>
       <Flash {...await flashFrom(searchParams)} />
+      {reports.length > 0 && (
+        <section className="card border-red-300">
+          <h2 className="font-semibold text-red-800">Reportes de seguridad abiertos ({reports.length})</h2>
+          <p className="muted mt-1 text-xs">Objetos faltantes y problemas de seguridad primero. No suspendas a nadie solo por un reporte: revisa la hora de check-in, las fotos del antes y el después, el checklist y el chat, y habla con ambas partes. Si confirmas una falta grave, suspende la cuenta desde Administración.</p>
+          <ul className="mt-3 space-y-2">
+            {reports.map((r) => (
+              <li key={r.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className={['missing_item', 'safety'].includes(r.kind) ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{INCIDENT_KINDS[r.kind as keyof typeof INCIDENT_KINDS]}</Badge>
+                  <Link href={`/app/reservas/${r.booking_id}`} className="font-semibold underline">{r.booking_code}</Link>
+                  <span className="text-xs text-slate-500">reporta {r.reporter_name} ({r.reporter_role === 'client' ? 'cliente' : 'limpiador'}) · {r.client_name} → {r.cleaner_name ?? '—'} · {formatChile(r.created_at)}</span>
+                </div>
+                <p className="mt-1 text-slate-700">{r.detail}</p>
+                <form action={closeIncidentReportAction} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="id" value={r.id} />
+                  <input name="resolution" className="input min-w-48 flex-1" placeholder="Cómo se resolvió (se le envía a quien reportó)" required minLength={5} maxLength={2000} />
+                  <button className="btn btn-sm">Cerrar reporte</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p className="muted text-sm">Primero los escalados. Mientras un caso está abierto, el pago sigue retenido por el proveedor.</p>
       {cases.length ? (
         <ul className="grid gap-3 md:grid-cols-2">

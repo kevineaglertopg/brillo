@@ -9,6 +9,8 @@ import { cleanerEarnings, cleanerProfile } from '@/lib/queries';
 import { loadSettings } from '@/lib/services/bookings';
 import { payoutDueAt, payoutPromise } from '@/lib/services/time';
 import { saveCleanerProfileAction } from './actions';
+import { ConductCard } from '@/components/conduct-card';
+import { conductAccepted } from '@/core/conduct';
 
 export const metadata = { title: 'Mi perfil' };
 
@@ -44,6 +46,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     <div className="space-y-5">
       <h1 className="h1">Mi perfil</h1>
       <Flash {...await flashFrom(searchParams)} />
+      <ConductCard accepted={conductAccepted(p?.conduct_version)} at={p?.conduct_accepted_at ?? null} back="/app/perfil" />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Tu nivel</h2><Badge className="bg-brand-50 text-brand-700">{tier.label} · comisión {Math.round(tier.commissionPct * 100)}%</Badge></div>
@@ -109,3 +112,4 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     </div>
   );
 }
+

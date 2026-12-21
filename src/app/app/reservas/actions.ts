@@ -12,6 +12,8 @@ import {
   setTaskDone,
   type UserAction,
 } from '@/lib/services/bookings';
+import { reportIncident } from '@/lib/services/safety';
+import { track } from '@/lib/analytics';
 
 const page = (id: string) => `/app/reservas/${id}`;
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -36,6 +38,7 @@ export async function createBookingAction(formData: FormData) {
       notes: str(formData, 'notes'),
     });
     id = b.id;
+    await track('booking_created', { path: '/app/reservas/nueva', userId: me.id });
   } catch (e) {
     error = userMessage(e);
   }
@@ -100,11 +103,26 @@ export async function toggleTaskAction(formData: FormData) {
 export async function messageAction(formData: FormData) {
   const me = await requireMe();
   const id = str(formData, 'bookingId');
-  await act(() => postMessage(deps(), me.id, id, str(formData, 'body')), page(id) + '#chat', 'Mensaje enviado');
+  let masked = false;
+  await act(
+    async () => ({ masked } = await postMessage(deps(), me.id, id, str(formData, 'body'))),
+    page(id) + '#chat',
+    () => (masked ? 'Mensaje enviado. Ocultamos un dato de contacto: coordina por aquí para que la garantía te proteja.' : 'Mensaje enviado'),
+  );
 }
 
 export async function disputeMessageAction(formData: FormData) {
   const me = await requireMe();
   const id = str(formData, 'bookingId');
   await act(() => postDisputeMessage(deps(), me.id, id, str(formData, 'body')), page(id) + '#caso', 'Mensaje agregado al caso');
+}
+
+export async function reportIncidentAction(formData: FormData) {
+  const me = await requireMe();
+  const id = str(formData, 'bookingId');
+  await act(
+    () => reportIncident(deps(), me.id, id, { kind: str(formData, 'kind'), detail: str(formData, 'detail') }),
+    page(id),
+    'Reporte enviado. Soporte lo revisará con prioridad y te contactará.',
+  );
 }

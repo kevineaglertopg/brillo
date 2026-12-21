@@ -134,6 +134,16 @@ describe('permissions and guards', () => {
 describe('disputes', () => {
   const dispute: [BookingAction, Actor, number] = [{ type: 'open_dispute', reason: 'incomplete', detail: 'El baño quedó con polvo', refundPct: 60 }, client, 76];
 
+  it('a missing item goes straight to Support: no negotiation, payment stays held', () => {
+    const { b, fx } = run(booking(), [...toSubmitted, [{ type: 'open_dispute', reason: 'missing_item', detail: 'Falta un reloj del velador', refundPct: 100 }, client, 76]]);
+    expect(b.status).toBe('disputed');
+    expect(b.dispute).toMatchObject({ reason: 'missing_item', escalated: true });
+    expect(b.payment).toBe('authorized');
+    expect(fx.at(-1)!.notify.some((n) => n.to === 'staff' && n.text.startsWith('URGENTE'))).toBe(true);
+    expectErr(() => transition(b, { type: 'propose', refundPct: 10 }, cleaner, at(77)), 'forbidden');
+    expect(dueSystemAction(b, at(200), DEFAULT_SETTINGS)).toBeNull();
+  });
+
   it('settles by agreement after a counter-proposal', () => {
     const { b, fx } = run(booking(), [
       ...toSubmitted,

@@ -18,6 +18,8 @@ import {
   levelUpMessage,
   nextClientLevel,
   withPrepay,
+  conductAccepted,
+  maskContacts,
   type ClientLevel,
   quote,
   transition,
@@ -82,12 +84,12 @@ async function getActor(tx: Sql, userId: string): Promise<Actor> {
   return { id: userId, role: u.role, verified: u.verification_status === 'verified', invitedBy: u.invited_by };
 }
 
-async function staffIds(tx: Sql): Promise<string[]> {
+export async function staffIds(tx: Sql): Promise<string[]> {
   const rows = await tx.query<{ id: string }>(`select id from public.profiles where role in ('support', 'admin') and not suspended`);
   return rows.map((r) => r.id);
 }
 
-async function audit(tx: Sql, actorId: string | null, action: string, detail = '') {
+export async function audit(tx: Sql, actorId: string | null, action: string, detail = '') {
   await tx.query('insert into public.audit_log (actor_id, action, detail) values ($1, $2, $3)', [actorId, action, detail.slice(0, 500)]);
 }
 
@@ -285,7 +287,7 @@ export type UserAction =
   | { type: 'check_in' }
   | { type: 'submit' }
   | { type: 'approve'; rating?: number; comment?: string; tip?: number }
-  | { type: 'open_dispute'; reason: 'incomplete' | 'quality' | 'damage' | 'no_show' | 'late' | 'other'; detail: string; refundPct: number }
+  | { type: 'open_dispute'; reason: 'incomplete' | 'quality' | 'damage' | 'missing_item' | 'no_show' | 'late' | 'other'; detail: string; refundPct: number }
   | { type: 'propose'; refundPct: number; message?: string }
   | { type: 'accept_proposal' }
   | { type: 'withdraw_dispute' }
@@ -301,7 +303,7 @@ export const UserActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('check_in') }),
   z.object({ type: z.literal('submit') }),
   z.object({ type: z.literal('approve'), rating: z.number().int().min(1).max(5).optional(), comment: z.string().max(1000).optional(), tip: z.number().int().min(0).max(100000).optional() }),
-  z.object({ type: z.literal('open_dispute'), reason: z.enum(['incomplete', 'quality', 'damage', 'no_show', 'late', 'other']), detail: z.string().min(10).max(2000), refundPct: z.number().int().min(1).max(100) }),
+  z.object({ type: z.literal('open_dispute'), reason: z.enum(['incomplete', 'quality', 'damage', 'missing_item', 'no_show', 'late', 'other']), detail: z.string().min(10).max(2000), refundPct: z.number().int().min(1).max(100) }),
   z.object({ type: z.literal('propose'), refundPct: z.number().int().min(0).max(100), message: z.string().max(2000).optional() }),
   z.object({ type: z.literal('accept_proposal') }),
   z.object({ type: z.literal('withdraw_dispute') }),
@@ -332,6 +334,11 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
               && tstzrange($3::timestamptz, $4::timestamptz)`,
           [userId, bookingId, row.starts_at, new Date(new Date(row.starts_at).getTime() + row.price.durationHours * 3_600_000).toISOString()],
         );
+        if (actor.role === 'cleaner') {
+          const [cp] = await tx.query<{ conduct_version: string | null }>('select conduct_version from public.cleaner_profiles where user_id = $1', [userId]);
+          if (!conductAccepted(cp?.conduct_version))
+            throw new DomainError('Antes de tomar trabajos debes leer y aceptar el código de conducta (en Mi perfil).', 'forbidden');
+        }
         const loyalty = actor.role === 'cleaner' ? commissionFor(await trackRecord(tx, userId, row.client_id), settings) : null;
         domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason };
         break;
@@ -341,6 +348,13 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
           'select count(*)::int total, count(*) filter (where done)::int done from public.booking_tasks where booking_id = $1', [bookingId]);
         const [ph] = await tx.query<{ n: number }>(`select count(*)::int n from public.booking_photos where booking_id = $1 and kind = 'after'`, [bookingId]);
         domainAction = { type: 'submit', evidence: { tasksDone: t.done, tasksTotal: t.total, afterPhotos: ph.n } };
+        break;
+      }
+      case 'check_in': {
+        const [ph] = await tx.query<{ n: number }>(`select count(*)::int n from public.booking_photos where booking_id = $1 and kind = 'before'`, [bookingId]);
+        if (row.cleaner_id === userId && ph.n < settings.minBeforePhotos)
+          throw new DomainError(`Sube al menos ${settings.minBeforePhotos} foto del antes para hacer check-in: muestra cómo encontraste la propiedad y te protege si hay un reclamo.`, 'invalid_input');
+        domainAction = { type: 'check_in' };
         break;
       }
       case 'approve':
@@ -516,14 +530,22 @@ export async function addPhoto(deps: Deps, userId: string, bookingId: string, ki
 }
 
 export async function postMessage(deps: Deps, userId: string, bookingId: string, body: string) {
-  const text = body.trim();
+  let text = body.trim();
   if (!text || text.length > 2000) throw new DomainError('Mensaje inválido', 'invalid_input');
+  const { mask } = await asService(deps.sql, async (tx) => {
+    const actor = await getActor(tx, userId);
+    const settings = await loadSettings(tx);
+    return { mask: settings.maskContactsInChat && (actor.role === 'client' || actor.role === 'cleaner') };
+  });
+  let masked = false;
+  if (mask) ({ text, masked } = maskContacts(text));
   // RLS decides who may write here
-  return asUser(deps.sql, userId, (tx) =>
+  await asUser(deps.sql, userId, (tx) =>
     tx.query('insert into public.booking_messages (booking_id, author_id, body) values ($1,$2,$3)', [bookingId, userId, text]),
   ).catch(() => {
     throw new DomainError('No puedes escribir en esta reserva', 'forbidden');
   });
+  return { masked };
 }
 
 export async function postDisputeMessage(deps: Deps, userId: string, bookingId: string, body: string) {
@@ -611,6 +633,9 @@ export async function systemTick(deps: Deps) {
   // client levels: quiet downgrades for clients who stopped booking
   const leveled = await asService(deps.sql, (tx) => tx.query<{ id: string }>(`select id from public.profiles where role = 'client' and client_level <> 'basic' limit 500`));
   for (const c of leveled) await asService(deps.sql, async (tx) => refreshClientLevel(tx, c.id, await loadSettings(tx), now));
+
+  // metrics (cookie-consented) are kept 13 months
+  await asService(deps.sql, (tx) => tx.query(`delete from public.analytics_events where created_at < $1::timestamptz - interval '13 months'`, [now.toISOString()]));
 
   await processPaymentOps(deps);
   return out;

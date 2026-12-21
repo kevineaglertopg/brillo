@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Flash, flashFrom } from '@/components/ui';
+import { HOST_SAFETY_TIPS } from '@/core/conduct';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
 import { myProperties } from '@/lib/queries';
@@ -17,6 +18,13 @@ export default async function Properties({ searchParams }: { searchParams: Promi
     <div className="space-y-5">
       <h1 className="h1">Propiedades</h1>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
+      <details className="card border-indigo-200 bg-indigo-50/50 text-sm">
+        <summary className="cursor-pointer font-semibold">🔒 Cómo cuidar tu propiedad en cada limpieza</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
+          {HOST_SAFETY_TIPS.map((t) => <li key={t}>{t}</li>)}
+          <li>Cada limpiador verificó identidad y antecedentes y aceptó nuestro <Link href="/conducta" className="underline">código de conducta</Link>.</li>
+        </ul>
+      </details>
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="grid content-start gap-3 sm:grid-cols-2">
           {props.map((p) => (

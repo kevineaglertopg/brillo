@@ -1,12 +1,14 @@
 'use server';
 
 import { z } from 'zod';
+import { DomainError } from '@/core';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
 import { getSql } from '@/lib/db/postgres';
 import { asUser } from '@/lib/db/sql';
 import { validRut } from '@/lib/rut';
-import { act } from '@/lib/server';
+import { act, deps } from '@/lib/server';
+import { acceptConduct } from '@/lib/services/safety';
 
 const Profile = z.object({
   bio: z.string().trim().max(1000),
@@ -34,4 +36,14 @@ export async function saveCleanerProfileAction(formData: FormData) {
       await tx.query('update public.profile_private set phone = $2, rut = $3 where user_id = $1', [me.id, p.phone || null, rut || null]);
     });
   }, '/app/perfil', 'Perfil actualizado');
+}
+
+export async function acceptConductAction(formData: FormData) {
+  const me = await requireMe('cleaner');
+  const back = String(formData.get('back') ?? '');
+  const target = /^\/app\/(reservas\/[0-9a-f-]{36}|trabajos|perfil)$/.test(back) ? back : '/app/perfil';
+  await act(async () => {
+    if (formData.get('accept') !== 'on') throw new DomainError('Marca la casilla para confirmar que leíste y aceptas el código', 'invalid_input');
+    await acceptConduct(deps(), me.id);
+  }, target, 'Gracias. Ya puedes tomar trabajos.');
 }

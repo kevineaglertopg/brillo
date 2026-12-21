@@ -9,6 +9,7 @@ import { MockProvider } from './payments/mock';
 import { addPhoto, authorizePayment, createBooking, performAction, setTaskDone, type Deps } from './services/bookings';
 import { chileToUtc } from './services/time';
 import { DEMO_USERS } from './demo-users';
+import { CONDUCT_VERSION } from '@/core/conduct';
 
 export { DEMO_USERS };
 
@@ -37,6 +38,8 @@ export async function seedDemo(sql: Sql) {
   await q(`update public.cleaner_profiles set verification_status = 'verified', id_verified = true, selfie_verified = true, background_checked = true, payout_ready = true,
            comunas = $2, equipment = $3, bio = $4 where user_id = $1`,
     [camila, ['Ñuñoa', 'Macul', 'La Reina', 'Providencia', 'Las Condes', 'Vitacura'], ['Aspiradora', 'Mopa y balde'], 'Disponible tardes y fines de semana.']);
+  // Marta and Camila already accepted the conduct code; Diego (in review) has not
+  await q(`update public.cleaner_profiles set conduct_version = $2, conduct_accepted_at = now() where user_id = any($1::uuid[])`, [[marta, camila], CONDUCT_VERSION]);
   await q(`update public.cleaner_profiles set verification_status = 'in_review', id_verified = true, comunas = $2 where user_id = $1`, [diego, ['Santiago', 'Ñuñoa']]);
   await q(`update public.profile_private set phone = '+56 9 5555 0001', rut = '12345678-5' where user_id = $1`, [marta]);
 
@@ -79,8 +82,8 @@ export async function seedDemo(sql: Sql) {
     await performAction(deps, o.cleaner, b.id, { type: 'accept' });
     if (o.stage === 'accepted') return b.id;
     clock = startsAt.getTime() - 15 * 60e3;
-    await performAction(deps, o.cleaner, b.id, { type: 'check_in' });
     await photo(b.id, o.cleaner, 'before', 'Antes · Living', 20);
+    await performAction(deps, o.cleaner, b.id, { type: 'check_in' });
     for (const t of await q('select id from public.booking_tasks where booking_id = $1', [b.id])) await setTaskDone(deps, o.cleaner, b.id, t.id, true);
     await photo(b.id, o.cleaner, 'after', 'Después · Cocina', 160);
     await photo(b.id, o.cleaner, 'after', 'Después · Baño', 185);

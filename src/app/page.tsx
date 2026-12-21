@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui';
+import { CookieSettingsLink } from '@/components/cookie-consent';
+import { WaitlistForm } from './waitlist-form';
 import { DEFAULT_SETTINGS as S } from '@/core/settings';
 import { quote, formatCLP } from '@/core/pricing';
 
@@ -13,6 +15,13 @@ const steps = [
   ['Pago en garantía', 'El proveedor de pagos retiene el monto en tu tarjeta. Nadie cobra todavía.'],
   ['Limpieza con evidencia', 'Un limpiador verificado completa el checklist por ambiente y sube fotos del resultado.'],
   [`Apruebas en ${S.reviewHours} h`, 'Si todo está bien, se libera el pago. Si no, reportas el problema y el dinero sigue retenido.'],
+] as const;
+
+const trust = [
+  ['Personas verificadas', 'Cédula, selfie y certificado de antecedentes revisados por nuestro equipo antes del primer trabajo.'],
+  ['Código de conducta firmado', 'Prohíbe tomar o revisar objetos personales, entrar acompañado o usar la propiedad. Las faltas graves cierran la cuenta.'],
+  ['Todo queda registrado', 'Hora de llegada, fotos del antes y el después, checklist y mensajes. Sirven de evidencia si algo pasa.'],
+  ['Si falta algo, Soporte actúa', 'Reportas desde la reserva y el caso pasa directo a Soporte, con el pago retenido mientras se revisa.'],
 ] as const;
 
 const faqs = [
@@ -33,7 +42,7 @@ export default function Landing() {
             <Logo dark />
             <div className="flex gap-2">
               <Link href="/ingresar" className="btn border-white/20 bg-white/5 text-white hover:bg-white/10">Ingresar</Link>
-              <Link href="/ingresar?registro=1" className="btn-primary hidden sm:inline-flex">Crear cuenta</Link>
+              <Link href="/ingresar?registro=1" data-track="crear-cuenta" className="btn-primary hidden sm:inline-flex">Crear cuenta</Link>
             </div>
           </nav>
           <div className="mt-16 max-w-2xl">
@@ -43,8 +52,8 @@ export default function Landing() {
               Limpiadores verificados, checklist por ambiente con fotos y pago retenido en garantía hasta que apruebas el trabajo. Para anfitriones, administradores de propiedades, hogares y oficinas.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/ingresar?registro=1&rol=client" className="btn-primary px-6 py-3 text-base">Reservar una limpieza</Link>
-              <Link href="/ingresar?registro=1&rol=cleaner" className="btn border-white/20 bg-white/5 px-6 py-3 text-base text-white hover:bg-white/10">Quiero trabajar limpiando</Link>
+              <Link href="/ingresar?registro=1&rol=client" data-track="reservar" className="btn-primary px-6 py-3 text-base">Reservar una limpieza</Link>
+              <Link href="/ingresar?registro=1&rol=cleaner" data-track="quiero-trabajar" className="btn border-white/20 bg-white/5 px-6 py-3 text-base text-white hover:bg-white/10">Quiero trabajar limpiando</Link>
             </div>
             <p className="mt-6 text-sm text-slate-400">
               Ejemplo: depto 1D/1B de 55 m² → <b className="text-white">{formatCLP(example.total)}</b> todo incluido.
@@ -99,6 +108,30 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h2 className="text-3xl font-bold tracking-tight">Tu casa queda en buenas manos</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {trust.map(([t, d]) => (
+            <div key={t} className="card">
+              <h3 className="font-semibold">{t}</h3>
+              <p className="muted mt-1 text-sm">{d}</p>
+            </div>
+          ))}
+        </div>
+        <p className="muted mt-4 text-sm">Lee el <Link href="/conducta" className="underline">código de conducta</Link> que firma cada limpiador antes de su primer trabajo.</p>
+      </section>
+
+      <section id="lista-de-espera" className="border-y border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Súmate a la lista de espera</h2>
+            <p className="mt-3 text-slate-600">Estamos abriendo Naki por comunas. Déjanos tu correo y te avisamos apenas llegue a la tuya.</p>
+            <p className="mt-3 text-sm text-slate-500">¿Limpias casas o departamentos? Inscríbete también: estamos formando el primer equipo verificado.</p>
+          </div>
+          <WaitlistForm />
+        </div>
+      </section>
+
       <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <h2 className="text-3xl font-bold tracking-tight">Preguntas frecuentes</h2>
         <div className="mt-6 space-y-3">
@@ -117,8 +150,10 @@ export default function Landing() {
           <span>© {new Date().getFullYear()} Naki SpA (en formación)</span>
           <span className="flex-1" />
           <a href="https://instagram.com/nakichile" target="_blank" rel="noopener noreferrer">@nakichile</a>
+          <Link href="/conducta">Código de conducta</Link>
           <Link href="/terminos">Términos</Link>
           <Link href="/privacidad">Privacidad</Link>
+          <CookieSettingsLink />
         </div>
       </footer>
     </main>

@@ -113,6 +113,7 @@ export type DisputeReason =
   | 'incomplete'
   | 'quality'
   | 'damage'
+  | 'missing_item' // possible theft: goes straight to Support, no negotiation
   | 'no_show'
   | 'late'
   | 'other';

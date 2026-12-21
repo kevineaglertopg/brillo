@@ -20,11 +20,11 @@ export function userMessage(e: unknown): string {
 }
 
 /** Run a mutation, then redirect back with a success or error message. */
-export async function act(fn: () => Promise<unknown>, back: string, ok?: string): Promise<never> {
+export async function act(fn: () => Promise<unknown>, back: string, ok?: string | (() => string)): Promise<never> {
   let target: string;
   try {
     await fn();
-    target = withParam(back, 'ok', ok ?? 'Listo');
+    target = withParam(back, 'ok', (typeof ok === 'function' ? ok() : ok) ?? 'Listo');
   } catch (e) {
     target = withParam(back, 'error', userMessage(e));
   }

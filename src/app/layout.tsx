@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { CookieConsent } from '@/components/cookie-consent';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://naki.cl';
 const DESCRIPTION =
@@ -26,7 +27,10 @@ export const viewport: Viewport = { themeColor: '#0a1020', width: 'device-width'
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-CL">
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <CookieConsent />
+      </body>
     </html>
   );
 }

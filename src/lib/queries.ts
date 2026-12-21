@@ -1,5 +1,6 @@
 import 'server-only';
 import type { BookingStatus, ClientLevel } from '@/core/types';
+import { CONDUCT_VERSION } from '@/core/conduct';
 import { loadSettings, regularCleaner } from './services/bookings';
 import { getSql } from './db/postgres';
 import { asService, asUser } from './db/sql';
@@ -175,11 +176,11 @@ export function adminOverview() {
     const failedOps = await tx.query<{ id: string; op: string; amount: number | null; last_error: string; booking_code: string; booking_id: string }>(
       `select o.id, o.op, o.amount, o.last_error, b.code booking_code, b.id booking_id from public.payment_ops o join public.bookings b on b.id = o.booking_id
         where o.status = 'failed' or (o.status = 'pending' and o.attempts > 0) order by o.updated_at desc limit 50`);
-    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; incidents: number; reliability_pct: number | null; jobs_completed: number; rating_avg: string; suspended: boolean }>(
-      `select c.user_id, p.full_name, u.email, c.verification_status, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.jobs_completed, c.rating_avg, p.suspended, c.reliability_pct,
+    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; incidents: number; reliability_pct: number | null; jobs_completed: number; rating_avg: string; suspended: boolean; conduct_ok: boolean }>(
+      `select c.user_id, p.full_name, u.email, c.verification_status, (c.conduct_version = $1) conduct_ok, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.jobs_completed, c.rating_avg, p.suspended, c.reliability_pct,
               (select count(*)::int from public.cleaner_incidents i where i.cleaner_id = c.user_id and not i.excused) incidents
          from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join public.user_directory u on u.id = c.user_id
-        order by (c.verification_status = 'verified'), p.created_at desc`);
+        order by (c.verification_status = 'verified'), p.created_at desc`, [CONDUCT_VERSION]);
     const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
       `select a.action, a.detail, a.created_at, p.full_name from public.audit_log a left join public.profiles p on p.id = a.actor_id order by a.id desc limit 30`);
     const transfers = await tx.query<{ id: string; amount: number; created_at: string; booking_id: string; booking_code: string; status: string; client_name: string }>(
@@ -227,5 +228,39 @@ export function recentIncidents(uid: string) {
     `select i.id, i.kind, i.excused, i.note, i.created_at, p.full_name cleaner_name, i.booking_id, b.code booking_code
        from public.cleaner_incidents i join public.profiles p on p.id = i.cleaner_id left join public.bookings b on b.id = i.booking_id
       order by i.created_at desc limit 30`,
+  );
+}
+
+export interface IncidentReportRow {
+  id: number;
+  booking_id: string;
+  reporter_role: 'client' | 'cleaner';
+  kind: string;
+  detail: string;
+  status: 'open' | 'closed';
+  resolution: string | null;
+  created_at: string;
+}
+
+/** Incident reports of one booking that the user may see (their own; staff see all). RLS decides. */
+export function bookingIncidents(uid: string, bookingId: string) {
+  return userQuery<IncidentReportRow>(
+    uid,
+    'select id, booking_id, reporter_role, kind, detail, status, resolution, created_at from public.incident_reports where booking_id = $1 order by id',
+    [bookingId],
+  );
+}
+
+/** Open safety reports for Support, most serious first. */
+export function openIncidentReports(uid: string) {
+  return userQuery<IncidentReportRow & { booking_code: string; reporter_name: string; cleaner_name: string | null; client_name: string }>(
+    uid,
+    `select r.id, r.booking_id, r.reporter_role, r.kind, r.detail, r.status, r.resolution, r.created_at,
+            b.code booking_code, rp.full_name reporter_name, k.full_name cleaner_name, c.full_name client_name
+       from public.incident_reports r join public.bookings b on b.id = r.booking_id
+       join public.profiles rp on rp.id = r.reporter_id join public.profiles c on c.id = b.client_id
+       left join public.profiles k on k.id = b.cleaner_id
+      where r.status = 'open'
+      order by (r.kind in ('missing_item', 'safety')) desc, r.created_at`,
   );
 }

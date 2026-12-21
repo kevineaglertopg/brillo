@@ -61,6 +61,10 @@ export interface PlatformSettings {
   /** admin alert: host–cleaner pairs with at least `churnMinJobs` completed jobs that stopped booking for `churnAlertDays` */
   churnMinJobs: number;
   churnAlertDays: number;
+  /** "before" photos the cleaner must upload before checking in (they protect the cleaner against false claims) */
+  minBeforePhotos: number;
+  /** hide phone numbers, emails and WhatsApp links in booking chats between hosts and cleaners */
+  maskContactsInChat: boolean;
 }
 
 export interface LoyaltyTier {
@@ -111,4 +115,6 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   directRequestTimeoutHours: 18,
   churnMinJobs: 3,
   churnAlertDays: 21,
+  minBeforePhotos: 1,
+  maskContactsInChat: true,
 };

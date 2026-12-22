@@ -277,16 +277,28 @@ export function transition(
       if (action.refundPct === 0) throw new DomainError('Indica qué porcentaje de reembolso solicitas', 'invalid_input');
       const detail = action.detail.trim();
       if (detail.length < 10) throw new DomainError('Describe el problema (mínimo 10 caracteres)', 'invalid_input');
+      // A missing item is not a price negotiation between the parties: Support takes it right away.
+      const missing = action.reason === 'missing_item';
       next.status = 'disputed';
       next.dispute = {
         reason: action.reason,
         detail: detail.slice(0, 2000),
         openedAt: now.toISOString(),
         proposal: { by: 'client', refundPct: action.refundPct },
-        escalated: false,
-        escalatedAt: null,
+        escalated: missing,
+        escalatedAt: missing ? now.toISOString() : null,
         resolution: null,
       };
+      if (missing) {
+        fx.events.push('Cliente reportó un objeto faltante: caso enviado directo a Soporte');
+        fx.notify.push({
+          to: 'cleaner',
+          text: 'El cliente reportó que falta un objeto después de la limpieza. Soporte revisará el caso con las fotos y el registro del turno; tu pago queda retenido mientras tanto. Si viste algo o tienes información, agrégala al caso.',
+        });
+        fx.notify.push({ to: 'staff', text: `URGENTE: objeto faltante reportado en la reserva ${b.id}. Revisa evidencias y contacta a ambas partes.` });
+        fx.notify.push({ to: 'client', text: 'Recibimos tu reporte. Soporte lo revisará con prioridad y el pago sigue retenido. Si crees que hubo un robo, también puedes hacer la denuncia en Carabineros o la PDI.' });
+        break;
+      }
       fx.events.push(`Cliente solicitó reembolso del ${action.refundPct}%`);
       fx.notify.push({
         to: 'cleaner',

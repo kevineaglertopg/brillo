@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Flash, flashFrom } from '@/components/ui';
+import { conductTexts } from '@/core/conduct';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
 import { myProperties } from '@/lib/queries';
@@ -16,13 +17,21 @@ export async function generateMetadata() {
 export default async function Properties({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('client');
   const sp = await searchParams;
-  const { t, tr } = await getI18n();
+  const { t, tr, lang } = await getI18n();
+  const hostTips = conductTexts(lang).hostTips;
   const props = await myProperties(me.id);
   const editing = props.find((p) => p.id === sp.editar);
   return (
     <div className="space-y-5">
       <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
+      <details className="card border-indigo-200 bg-indigo-50/50 text-sm">
+        <summary className="cursor-pointer font-semibold">🔒 {t('Cómo cuidar tu propiedad en cada limpieza', 'How to protect your property at every cleaning')}</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
+          {hostTips.map((tip) => <li key={tip}>{tip}</li>)}
+          <li>{t('Cada limpiador verificó identidad y antecedentes y aceptó nuestro', 'Every cleaner verified their identity and background and accepted our')} <Link href="/conducta" className="underline">{t('código de conducta', 'code of conduct')}</Link>.</li>
+        </ul>
+      </details>
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="grid content-start gap-3 sm:grid-cols-2">
           {props.map((p) => (

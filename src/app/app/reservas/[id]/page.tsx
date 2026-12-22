@@ -14,6 +14,14 @@ import { asService } from '@/lib/db/sql';
 import { bookingAction, disputeMessageAction, messageAction, toggleTaskAction } from '../actions';
 import { Icon, Tick } from '@/components/icon';
 import { PhotoUpload } from './photo-upload';
+import { ConductReminder } from '@/components/conduct';
+import { ConductCard } from '@/components/conduct-card';
+import { conductTexts } from '@/core/conduct';
+import { RecordBadge } from '@/components/vetting';
+import { OUTCOMES, cleanerPromise, type Outcome } from '@/core/damage-policy';
+import { CLIENT_REPORT_DAYS, INCIDENT_KINDS, INCIDENT_KINDS_EN, KINDS_BY_ROLE } from '@/lib/services/safety';
+import { bookingIncidents } from '@/lib/queries';
+import { reportIncidentAction } from '../actions';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -25,6 +33,7 @@ const REASONS: Record<string, [string, string]> = {
   incomplete: ['Limpieza incompleta', 'Incomplete cleaning'],
   quality: ['Calidad deficiente', 'Poor quality'],
   damage: ['Daños a la propiedad', 'Damage to the property'],
+  missing_item: ['Falta un objeto (posible robo)', 'Something is missing (possible theft)'],
   no_show: ['No se presentó', "Didn't show up"],
   late: ['Llegó tarde / no terminó a tiempo', "Late / didn't finish on time"],
   other: ['Otro', 'Other'],
@@ -55,6 +64,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const isStaff = me.role === 'support' || me.role === 'admin';
   const unpaid = b.payment_state === 'pending';
   const transfer = isClientOf(b, me.id) && unpaid ? await pendingTransfer(b.id) : null;
+  const incidents = isClient || isCleaner || isStaff ? await bookingIncidents(me.id, b.id) : [];
   const done = d.tasks.filter((t) => t.done).length;
   const progress = d.tasks.length ? Math.round((100 * done) / d.tasks.length) : 0;
 
@@ -92,14 +102,15 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           {transfer && <TransferPanel id={b.id} code={b.code} amount={transfer.amount} />}
-          <ActionPanel transferPending={!!transfer} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} />
+          <ActionPanel transferPending={!!transfer} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} minBeforePhotos={settings.minBeforePhotos} />
+          <IncidentPanel b={b} isClient={isClient} isCleaner={isCleaner} incidents={incidents} />
 
           {d.access && (isCleaner || isClient || isStaff) && (
             <section className="card border-brand-200 bg-brand-50">
               <h2 className="h2 flex items-center gap-2"><Icon name="key" /> {t('Acceso a la propiedad', 'Property access')}</h2>
               <p className="mt-1 text-sm"><b>{d.access.address}</b></p>
               <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{d.access.instructions}</p>
-              {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Visible solo para ti mientras la reserva esté activa. No compartas estos datos.', 'Visible only to you while the booking is active. Don’t share these details.')}</p>}
+              {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Visible solo para ti mientras la reserva esté activa. No compartas la dirección ni los códigos con nadie y no hagas copias de llaves: cada acceso queda registrado.', 'Visible only to you while the booking is active. Don’t share the address or codes with anyone and don’t copy keys: every access is on record.')}</p>}
             </section>
           )}
 
@@ -209,6 +220,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                   </div>
                 )) : <p className="muted p-2 text-sm">{t('Sin mensajes.', 'No messages.')}</p>}
               </div>
+              {!isStaff && settings.maskContactsInChat && <p className="mt-2 text-[11px] text-slate-500">{t('Por seguridad, los teléfonos, correos y enlaces de WhatsApp se ocultan. Coordina todo por aquí: así el pago y la garantía te protegen. Si es urgente, escribe a Soporte.', 'For safety, phone numbers, emails and WhatsApp links are hidden. Coordinate everything here so the payment and the guarantee protect you. If it is urgent, write to Support.')}</p>}
               {b.status !== 'cancelled' && (
                 <form action={messageAction} className="mt-2 flex gap-2">
                   <input type="hidden" name="bookingId" value={b.id} />
@@ -227,7 +239,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <Row k={t('Propiedad', 'Property')} v={`${tr(b.kind)} · ${b.beds}${t('D', 'bd')}/${b.baths}${t('B', 'ba')} · ${b.sqm} m² · ${b.comuna}`} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(b.price.durationHours).replace('.', ','), String(b.price.durationHours))} h`} />
             <Row k={t('Cliente', 'Client')} v={b.client_name} />
-            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} /></span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
+            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} />{b.cleaner_record_checked && <> <RecordBadge /></>}</span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
             {b.extras?.length > 0 && <Row k="Extras" v={b.extras.length} />}
           </section>
 
@@ -330,8 +342,8 @@ function Hidden({ id, type }: { id: string; type: string }) {
   );
 }
 
-async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct }: {
-  transferPending: boolean; d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number;
+async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct, minBeforePhotos }: {
+  transferPending: boolean; d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number; minBeforePhotos: number;
 }) {
   const { b } = d;
   const { t, locale } = await getI18n();
@@ -339,6 +351,7 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
   const hoursLeft = (new Date(b.starts_at).getTime() - Date.now()) / 3_600_000;
   const dispute = b.dispute as null | { proposal: { by: string; refundPct: number }; escalated: boolean; detail: string };
   const panels: React.ReactNode[] = [];
+  const befores = d.photos.filter((p) => p.kind === 'before').length;
 
   // ── client ──
   if (isClient) {
@@ -383,7 +396,7 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
                   {[10, 20, 30, 50, 70, 100].map((p) => <option key={p} value={p}>{p}% ({formatCLP(Math.round(b.total * p / 100))})</option>)}
                 </select>
               </label>
-              <p className="text-xs text-slate-500">{t('El pago seguirá retenido. El limpiador puede aceptar o contraproponer; si no hay acuerdo, Soporte decide con las evidencias.', 'The payment stays on hold. The cleaner can accept or counter-offer; if there is no agreement, Support decides based on the evidence.')}</p>
+              <p className="text-xs text-slate-500">{t('El pago seguirá retenido. El limpiador puede aceptar o contraproponer; si no hay acuerdo, Soporte decide con las evidencias. Si falta un objeto, elige "Falta un objeto": el caso pasa directo a Soporte, sin negociación.', 'The payment stays on hold. The cleaner can accept or counter-offer; if there is no agreement, Support decides based on the evidence. If something is missing, choose "Something is missing": the case goes straight to Support, with no negotiation.')}</p>
               <button className="btn-danger w-full">{t('Enviar reclamo', 'Submit claim')}</button>
             </form>
           </details>
@@ -415,8 +428,9 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
         <Panel key="accept" title={b.status === 'requested' ? t('Te pidieron esta limpieza', 'You were asked for this cleaning') : t('Trabajo disponible', 'Job available')} tone="brand">
           <p className="text-sm">{t('Recibirás', "You'll get")} <b>{formatCLP(b.cleaner_pay + b.bonus)}</b>{b.bonus > 0 && t(' (incluye bono de urgencia)', ' (includes urgency bonus)')}. {t('El pago del cliente ya está retenido en garantía.', "The client's payment is already held in escrow.")}</p>
           {me.verification !== 'verified' && <p className="mt-2 text-sm text-amber-700">{t('Debes completar tu verificación antes de aceptar.', 'You must complete your verification before accepting.')}</p>}
+          {me.verification === 'verified' && !me.conductOk && <div className="mt-3"><ConductCard accepted={false} at={null} back={`/app/reservas/${b.id}`} /></div>}
           <div className="mt-3 flex gap-2">
-            <form action={bookingAction}><Hidden id={b.id} type="accept" /><button className="btn-primary" disabled={me.verification !== 'verified'}>{t('Aceptar trabajo', 'Accept job')}</button></form>
+            <form action={bookingAction}><Hidden id={b.id} type="accept" /><button className="btn-primary" disabled={me.verification !== 'verified' || !me.conductOk}>{t('Aceptar trabajo', 'Accept job')}</button></form>
             {b.status === 'requested' && <form action={bookingAction}><Hidden id={b.id} type="decline" /><button className="btn">{t('Rechazar', 'Decline')}</button></form>}
           </div>
         </Panel>,
@@ -424,9 +438,11 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
     if (isCleaner && b.status === 'accepted')
       panels.push(
         <Panel key="checkin" title={t('Cuando llegues', 'When you arrive')} tone="brand">
-          <p className="text-sm">{t('Toma fotos del', 'Take')} <b>{t('antes', 'before')}</b> {t('y haz check-in para empezar el checklist (disponible desde 60 min antes).', 'photos and check in to start the checklist (available from 60 min before).')}</p>
+          <p className="text-sm">{t('Apenas entres, saca fotos del', 'As soon as you get in, take')} <b>{t('antes', 'before')}</b> {t('(en la sección Fotos) y luego haz check-in para empezar el checklist (disponible desde 60 min antes). Las fotos muestran cómo encontraste la propiedad y te protegen si después hay un reclamo.', 'photos (in the Photos section), then check in to start the checklist (available from 60 min before). The photos show how you found the property and protect you if there is a claim later.')}</p>
+          <p className="mt-1 text-xs">{befores >= minBeforePhotos ? '✅' : '⬜'} {t('Fotos del antes', 'Before photos')}: {befores}{minBeforePhotos > 0 && ` ${t('de', 'of')} ${minBeforePhotos} ${t('mínimo', 'minimum')}`}</p>
+          <ConductReminder />
           <div className="mt-3 flex flex-wrap gap-2">
-            <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary">{t('Hacer check-in', 'Check in')}</button></form>
+            <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary" disabled={befores < minBeforePhotos}>{t('Hacer check-in', 'Check in')}</button></form>
             <form action={bookingAction}><Hidden id={b.id} type="cancel" /><button className="btn-danger">{t('No puedo ir', "I can't make it")}</button></form>
           </div>
           {<p className="mt-2 text-xs text-slate-500">{t(`Cancelar con más de ${freeCancelHours} h de anticipación no tiene consecuencias. Con menos, el trabajo se republica con bono de urgencia y baja tu índice de cumplimiento (visible para los clientes). Si es por fuerza mayor, escribe a Soporte para justificarlo.`, `Cancelling more than ${freeCancelHours} h ahead has no consequences. With less notice, the job is reposted with an urgency bonus and your reliability score drops (clients can see it). If it's due to an emergency, write to Support to have it excused.`)}</p>}
@@ -527,6 +543,57 @@ function Panel({ title, tone, children }: { title: string; tone?: 'brand' | 'amb
     <section className={`card ${cls}`}>
       <h2 className="h2 mb-1">{title}</h2>
       {children}
+    </section>
+  );
+}
+
+type IncidentRow = Awaited<ReturnType<typeof bookingIncidents>>[number];
+
+/** "Something happened": the cleaner reports an accident, the host a missing item or a safety problem. */
+async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail['b']; isClient: boolean; isCleaner: boolean; incidents: IncidentRow[] }) {
+  const { t, lang, locale } = await getI18n();
+  const kindLabel = (k: string) => (lang === 'en' ? INCIDENT_KINDS_EN : INCIDENT_KINDS)[k as keyof typeof INCIDENT_KINDS];
+  const daysSince = (Date.now() - new Date(b.starts_at).getTime()) / 864e5;
+  const cleanerCan = isCleaner && ['accepted', 'in_progress', 'submitted', 'disputed'].includes(b.status);
+  const clientCan = isClient && ['in_progress', 'submitted', 'disputed', 'completed'].includes(b.status) && daysSince <= CLIENT_REPORT_DAYS;
+  const kinds = (isCleaner ? KINDS_BY_ROLE.cleaner : KINDS_BY_ROLE.client).filter((k) => !(k === 'missing_item' && b.status === 'submitted'));
+  if (!incidents.length && !cleanerCan && !clientCan && !isClient) return null;
+  return (
+    <section className="card">
+      <h2 className="font-semibold">{isCleaner ? t('¿Pasó algo durante el trabajo?', 'Did something happen during the job?') : t('Seguridad y reportes', 'Safety and reports')}</h2>
+      {incidents.length > 0 && (
+        <ul className="mt-2 space-y-2 text-sm">
+          {incidents.map((i) => (
+            <li key={i.id} className="rounded-xl border border-slate-200 p-2">
+              <Badge className={i.status === 'open' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>{i.status === 'open' ? t('En revisión', 'Under review') : t('Cerrado', 'Closed')}</Badge>{' '}
+              <b>{kindLabel(i.kind)}</b> · {i.reporter_role === 'client' ? t('cliente', 'client') : t('limpiador', 'cleaner')} · {formatChile(i.created_at, undefined, locale)}
+              <p className="mt-1 text-slate-600">{i.detail}</p>
+              {i.resolution && <p className="mt-1 text-xs text-green-800">{t('Soporte', 'Support')}{i.outcome && ` · ${(lang === 'en' ? OUTCOMES[i.outcome as Outcome]?.[1] : OUTCOMES[i.outcome as Outcome]?.[0]) ?? ''}`}{i.compensation_clp ? ` · ${t('compensación', 'compensation')} ${formatCLP(i.compensation_clp)}` : ''}: {i.resolution}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isClient && !incidents.length && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-500">
+          {conductTexts(lang).hostTips.map((tip) => <li key={tip}>{tip}</li>)}
+        </ul>
+      )}
+      {(cleanerCan || clientCan) && (
+        <details className="mt-3 rounded-xl border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-semibold">{isCleaner ? t('Reportar un daño accidental o un problema', 'Report accidental damage or a problem') : t('Reportar que falta algo o un problema de seguridad', 'Report a missing item or a safety problem')}</summary>
+          {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Si rompiste o dañaste algo sin querer, avísalo ahora con una foto (súbela en Fotos como "Antes" o "Después"). Reportarlo a tiempo no baja tu índice de cumplimiento.', 'If you broke or damaged something by accident, report it now with a photo (upload it under Photos as "Before" or "After"). Reporting it on time does not lower your reliability score.')} <b>{cleanerPromise(lang)}</b></p>}
+          {isClient && b.status === 'submitted' && <p className="mt-2 text-xs text-slate-500">{t('Si falta un objeto, usa "Reportar un problema" más arriba con el motivo "Falta un objeto": así el pago sigue retenido.', 'If an item is missing, use "Report a problem" above with the reason "Missing item" so the payment stays on hold.')} {t('Lo mismo si algo se dañó: usa el motivo de daños.', 'The same if something was damaged: use the damage reason.')}</p>}
+          <form action={reportIncidentAction} className="mt-3 space-y-3">
+            <input type="hidden" name="bookingId" value={b.id} />
+            <label className="label">{t('Tipo', 'Type')}
+              <select name="kind" className="input">{kinds.map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}</select>
+            </label>
+            <label className="label">{t('¿Qué pasó?', 'What happened?')}<textarea name="detail" className="input min-h-20" minLength={10} maxLength={2000} required placeholder={isCleaner ? t('Ej.: se me cayó un vaso en la cocina y se quebró.', 'E.g.: I dropped a glass in the kitchen and it broke.') : t('Ej.: no encuentro el reloj que estaba en el velador del dormitorio principal.', 'E.g.: I cannot find the watch that was on the nightstand in the main bedroom.')} /></label>
+            <button className="btn-danger w-full">{t('Enviar a Soporte', 'Send to Support')}</button>
+          </form>
+          {isClient && <p className="mt-2 text-xs text-slate-500">{t('Soporte revisa con prioridad el registro del turno (hora de llegada, fotos y checklist). Si crees que hubo un robo, también puedes denunciarlo en Carabineros (133) o la PDI (134).', 'Support reviews the shift record first (arrival time, photos and checklist). If you think there was a theft, you can also report it to Carabineros (133) or the PDI (134).')}</p>}
+        </details>
+      )}
     </section>
   );
 }

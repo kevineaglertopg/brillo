@@ -4,6 +4,7 @@ import { Badge, Empty, Flash, UsageBadge, flashFrom } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { cleaningLabel } from '@/core/types';
 import { requireMe } from '@/lib/auth';
+import { ConductCard } from '@/components/conduct-card';
 import { openJobs } from '@/lib/queries';
 import { formatChile } from '@/lib/services/time';
 import { bookingAction } from '../reservas/actions';
@@ -22,6 +23,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
     <div className="space-y-4">
       <h1 className="h1">{t('Trabajos disponibles', 'Available jobs')}</h1>
       <Flash {...await flashFrom(searchParams)} />
+      {me.verification === 'verified' && !me.conductOk && <ConductCard accepted={false} at={null} back="/app/trabajos" />}
       {me.verification !== 'verified' ? (
         <Empty title={t('Completa tu verificación para ver trabajos', 'Complete your verification to see jobs')} href="/app/perfil" cta={t('Ir a mi verificación', 'Go to my verification')}>{t('Por seguridad de los anfitriones, solo limpiadores verificados ven las propiedades.', 'For the safety of hosts, only verified cleaners can see properties.')}</Empty>
       ) : jobs.length === 0 ? (

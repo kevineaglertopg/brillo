@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
+import { CONDUCT_VERSION } from '../../src/core/conduct';
 import { MockProvider } from '../../src/lib/payments/mock';
 import { addPhoto, authorizePayment, createBooking, performAction, setTaskDone, systemTick, type Deps } from '../../src/lib/services/bookings';
 import { TransferProvider } from '../../src/lib/payments/transfer';
@@ -39,6 +40,7 @@ async function completeJob(daysAhead: number, prop = propId, who = cleaner) {
   await performAction(deps, who, b.id, { type: 'accept' });
   const startsAt = chileToUtc(inDays(daysAhead), '11:00');
   setClockTo(new Date(startsAt.getTime() - 20 * 60e3));
+  await addPhoto(deps, who, b.id, 'before', `${b.id}/before.jpg`);
   await performAction(deps, who, b.id, { type: 'check_in' });
   for (const t of await q<{ id: string }>('select id from public.booking_tasks where booking_id = $1', [b.id])) await setTaskDone(deps, who, b.id, t.id, true);
   await addPhoto(deps, who, b.id, 'after', `${b.id}/after.jpg`);
@@ -59,7 +61,7 @@ beforeAll(async () => {
   support = await signUp(db, 'sup@x.cl');
   await q(`update public.profiles set role = 'admin' where id = $1`, [admin]);
   await q(`update public.profiles set role = 'support' where id = $1`, [support]);
-  await q(`update public.cleaner_profiles set verification_status = 'verified', comunas = '{Providencia}' where user_id = $1`, [cleaner]);
+  await q(`update public.cleaner_profiles set verification_status = 'verified', conduct_version = '${CONDUCT_VERSION}', comunas = '{Providencia}' where user_id = $1`, [cleaner]);
   propId = await property(host, 'Depto');
   prop2 = await property(host, 'Loft');
 });

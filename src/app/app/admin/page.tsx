@@ -39,7 +39,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">{t('Administración', 'Admin')}</h1>
-        <form action={runTickAction}><button className="btn btn-sm">{t('Ejecutar tareas programadas ahora', 'Run scheduled tasks now')}</button></form>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/admin/metricas" className="btn btn-sm">📊 {t('Métricas y lista de espera', 'Metrics and waitlist')}</Link>
+          <form action={runTickAction}><button className="btn btn-sm">{t('Ejecutar tareas programadas ahora', 'Run scheduled tasks now')}</button></form>
+        </div>
       </div>
       <Flash {...await flashFrom(searchParams)} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -175,14 +178,17 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                   <td>
                     <Badge className={c.verification_status === 'verified' ? 'bg-green-100 text-green-800' : c.verification_status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{c.verification_status}</Badge>
                     {c.suspended && <Badge className="ml-1 bg-red-100 text-red-800">{t('suspendido', 'suspended')}</Badge>}
+                    <div className="mt-1 text-[11px] text-slate-500">{c.conduct_ok ? t('✅ Compromiso y prueba', '✅ Commitment and quiz') : t('⬜ Falta el compromiso y la prueba', '⬜ Commitment and quiz pending')}</div>
                   </td>
                   <td colSpan={3} className="py-2">
                     <form action={updateCleanerAction} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                       <input type="hidden" name="userId" value={c.user_id} />
-                      {([['id_verified', t('Cédula', 'ID card')], ['selfie_verified', 'Selfie'], ['background_checked', t('Antecedentes', 'Background check')], ['payout_ready', t('Cuenta/RUT', 'Account/RUT')]] as const).map(([k, l]) => (
+                      {([['id_verified', t('Cédula', 'ID card')], ['selfie_verified', 'Selfie'], ['background_checked', t('Antecedentes (opcional)', 'Record certificate (optional)')], ['minors_registry_checked', t('Reg. inhabilidades', 'Minors registry')], ['references_checked', t('Referencias', 'References')], ['payout_ready', t('Cuenta/RUT', 'Account/RUT')]] as const).map(([k, l]) => (
                         <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={c[k]} />{l}</label>
                       ))}
+                      <label className="flex items-center gap-1" title={t('Fecha en que revisaste el certificado (vence en 12 meses). No se guarda el documento.', 'Date you checked the certificate (expires in 12 months). The document is not kept.')}>{t('revisado el', 'checked on')}<input type="date" name="background_checked_at" defaultValue={c.background_checked_at ?? ''} className="input w-auto py-0.5 text-xs" /></label>
                       <span className="text-slate-500">· {c.jobs_completed} {t('trabajos', 'jobs')} · {c.reliability_pct == null ? t('sin historial', 'no history') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.incidents} {t('incidencias', 'incidents')} · {Number(c.rating_avg).toFixed(1)}★</span>
+                      {c.faults > 0 && <Badge className="bg-red-100 text-red-800">{t(`${c.faults} falta(s) por daños o robo`, `${c.faults} damage/theft fault(s)`)}</Badge>}
                       <select name="decision" className="input w-auto py-1 text-xs" defaultValue="">
                         <option value="">{t('Guardar checks', 'Save checks')}</option>
                         <option value="verify">{t('Aprobar', 'Approve')}</option>

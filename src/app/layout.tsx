@@ -3,6 +3,7 @@ import { Gabarito, Onest } from 'next/font/google';
 import { LangProvider } from '@/lib/i18n/client';
 import { getLang } from '@/lib/i18n/server';
 import './globals.css';
+import { CookieConsent } from '@/components/cookie-consent';
 
 const gabarito = Gabarito({ subsets: ['latin'], variable: '--font-gabarito' });
 const onest = Onest({ subsets: ['latin'], variable: '--font-onest' });
@@ -42,7 +43,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang === 'en' ? 'en' : 'es-CL'} className={`${gabarito.variable} ${onest.variable}`}>
       <body className="min-h-dvh">
-        <LangProvider lang={lang}>{children}</LangProvider>
+        <LangProvider lang={lang}>
+          {children}
+          <CookieConsent />
+        </LangProvider>
       </body>
     </html>
   );

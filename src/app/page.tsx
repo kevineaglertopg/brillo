@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui';
+import { CookieSettingsLink } from '@/components/cookie-consent';
+import { WaitlistForm } from './waitlist-form';
 import { DEFAULT_SETTINGS as S } from '@/core/settings';
 import { quote, formatCLP } from '@/core/pricing';
 import { LangToggle } from '@/components/lang-toggle';
@@ -37,7 +39,7 @@ export default async function Landing() {
   const faqs = [
     [t('¿Naki se queda con mi dinero?', 'Does Naki hold my money?'), t('No. El pago queda retenido por el procesador de pagos (no en una cuenta de Naki) y solo se cobra cuando el trabajo se completa. Si cancelas a tiempo, la retención se libera completa.', "No. The payment is held by the payment processor (not in a Naki account) and is only charged when the work is done. If you cancel in time, the hold is released in full.")],
     [t('¿Y si la limpieza quedó mal?', 'What if the cleaning was bad?'), t(`Tienes ${S.reviewHours} horas para reportarlo con fotos. Propones un reembolso, el limpiador puede aceptar o contraproponer, y si no hay acuerdo en ${S.autoEscalateHours} h, Soporte revisa las evidencias y decide.`, `You have ${S.reviewHours} hours to report it with photos. You propose a refund, the cleaner can accept or counter-offer, and if there's no agreement within ${S.autoEscalateHours} h, Support reviews the evidence and decides.`)],
-    [t('¿Quiénes son los limpiadores?', 'Who are the cleaners?'), t(`Personas que verificaron identidad, selfie y antecedentes, y registraron su cuenta para recibir pagos. Reciben el ${cleanerPct}% del valor del servicio y el 100% de las propinas.`, `People who verified their ID, a selfie and a background check, and registered an account to get paid. They receive ${cleanerPct}% of the service price and 100% of tips.`)],
+    [t('¿Quiénes son los limpiadores?', 'Who are the cleaners?'), t(`Personas que verificaron su identidad con selfie, el registro de inhabilidades y sus referencias, y registraron su cuenta para recibir pagos. Reciben el ${cleanerPct}% del valor del servicio y el 100% de las propinas.`, `People who verified their ID with a selfie, the barred-persons registry and their references, and registered an account to get paid. They receive ${cleanerPct}% of the service price and 100% of tips.`)],
     [t('¿Puedo traer a mi propio limpiador?', 'Can I bring my own cleaner?'), t(`Sí. Con "trae tu limpiador" pagas solo ${Math.round(S.byocFeePct * 100)}% de tarifa y tu limpiador recibe el 100% del servicio, con el mismo checklist, fotos y garantía.`, `Yes. With "bring your own cleaner" you pay only a ${Math.round(S.byocFeePct * 100)}% fee and your cleaner gets 100% of the service, with the same checklist, photos and guarantee.`)],
     [t('¿Qué pasa si cancelo?', 'What if I cancel?'), t(`Gratis hasta ${S.freeCancelHours} h antes. Después se cobra el ${Math.round(S.lateCancelPct * 100)}% para compensar al limpiador que reservó ese horario.`, `Free up to ${S.freeCancelHours} h before. After that, ${Math.round(S.lateCancelPct * 100)}% is charged to compensate the cleaner who reserved that slot.`)],
   ] as const;
@@ -60,6 +62,12 @@ export default async function Landing() {
     t('Compensación si el cliente cancela a última hora.', 'Compensation if the client cancels at the last minute.'),
     t('Tú eliges qué trabajos tomar y puedes cancelar sin costo con 24 h de anticipación. Sin multas.', 'You choose which jobs to take and can cancel for free with 24 h notice. No fines.'),
   ];
+  const trust = [
+    [t('Personas verificadas', 'Verified people'), t('Identidad con selfie, registro de inhabilidades y referencias, revisados por nuestro equipo antes del primer trabajo. Quien además muestra su certificado de antecedentes lleva una insignia.', 'ID with selfie, barred-persons registry and references, checked by our team before the first job. Those who also show their criminal record certificate carry a badge.')],
+    [t('Código de conducta firmado', 'Signed code of conduct'), t('Prohíbe tomar o revisar objetos personales, entrar acompañado o usar la propiedad. Las faltas graves cierran la cuenta.', 'No taking or going through personal belongings, no bringing anyone along, no using the property. Serious breaches close the account.')],
+    [t('Todo queda registrado', 'Everything is on record'), t('Hora de llegada, fotos del antes y el después, checklist y mensajes. Sirven de evidencia si algo pasa.', 'Arrival time, before and after photos, checklist and messages. They serve as evidence if something happens.')],
+    [t('Si falta algo, Soporte actúa', 'If something is missing, Support acts'), t('Reportas desde la reserva y el caso pasa directo a Soporte, con el pago retenido mientras se revisa.', 'You report it from the booking and the case goes straight to Support, with the payment on hold while it is reviewed.')],
+  ] as const;
   return (
     <main>
       <RevealOnScroll />
@@ -70,7 +78,7 @@ export default async function Landing() {
             <div className="flex items-center gap-2">
               <LangToggle />
               <Link href="/ingresar" className="btn border-0">{t('Ingresar', 'Sign in')}</Link>
-              <span className="hidden sm:block"><Link href="/ingresar?registro=1" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
+              <span className="hidden sm:block"><Link href="/ingresar?registro=1" data-track="crear-cuenta" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
             </div>
           </nav>
           <div className="grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1fr_1.12fr] lg:gap-10 lg:pb-20 lg:pt-14">
@@ -80,8 +88,8 @@ export default async function Landing() {
                 {t('Limpiadores verificados para tu Airbnb, tu hogar o tu oficina en Santiago. Cada ambiente tiene su checklist y sus fotos, y tu pago queda retenido hasta que apruebas el trabajo.', 'Verified cleaners for your Airbnb, home or office in Santiago. Every room gets its own checklist and photos, and your payment stays on hold until you approve the work.')}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/ingresar?registro=1&rol=client" className="btn-primary btn-lg pr-5">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>
-                <Link href="/ingresar?registro=1&rol=cleaner" className="btn btn-lg border-0">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+                <Link href="/ingresar?registro=1&rol=client" data-track="reservar" className="btn-primary btn-lg pr-5">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>
+                <Link href="/ingresar?registro=1&rol=cleaner" data-track="quiero-trabajar" className="btn btn-lg border-0">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
               </div>
             </div>
             <div>
@@ -132,6 +140,23 @@ export default async function Landing() {
         </div>
       </section>
 
+      <section className="bg-hero-200">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
+          <div>
+            <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{t('Tu casa queda en buenas manos', 'Your home is in good hands')}</h2>
+            <p className="mt-5 max-w-md text-lg text-slate-700">{t('Lee las', 'Read the')} <Link href="/conducta" className="link">{t('verificaciones y reglas', 'checks and rules')}</Link> {t('que acepta cada limpiador antes de su primer trabajo, y quién responde si algo se daña.', 'every cleaner accepts before their first job, and who answers if something gets damaged.')}</p>
+          </div>
+          <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            {trust.map(([title, d]) => (
+              <div key={title} className="border-t-2 border-ink pt-4">
+                <dt className="font-display text-xl font-bold">{title}</dt>
+                <dd className="mt-1.5 text-slate-700">{d}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
       <section className="bg-forest-600 text-white">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
           <div>
@@ -142,11 +167,22 @@ export default async function Landing() {
             <div data-reveal="share" aria-hidden className="mt-5 max-w-md overflow-hidden rounded-lg bg-white/15">
               <div className="share-bar flex h-11 items-center rounded-lg bg-hero px-4 font-display text-lg font-bold text-ink" style={{ width: `${(100 * example.cleanerPay) / example.service}%` }}>{cleanerPct}%</div>
             </div>
-            <Link href="/ingresar?registro=1&rol=cleaner" className="btn-hero btn-lg mt-8">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
+            <Link href="/ingresar?registro=1&rol=cleaner" data-track="quiero-trabajar" className="btn-hero btn-lg mt-8">{t('Quiero trabajar limpiando', 'I want to work as a cleaner')}</Link>
           </div>
           <ul data-reveal="ticks" className="divide-y divide-white/20 text-lg">
             {forCleaners.map((x) => <li key={x} className="flex gap-3 py-4 first:pt-0"><Icon name="check" className="mt-1 size-5 stroke-[2.6] text-hero" />{x}</li>)}
           </ul>
+        </div>
+      </section>
+
+      <section id="lista-de-espera" className="scroll-mt-6 bg-brand-100">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 md:grid-cols-2">
+          <div>
+            <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">{t('Súmate a la lista de espera', 'Join the waitlist')}</h2>
+            <p className="mt-5 max-w-md text-lg text-slate-700">{t('Estamos abriendo Naki por comunas. Déjanos tu correo y te avisamos apenas llegue a la tuya.', "We're opening Naki one district at a time. Leave your email and we'll let you know as soon as it reaches yours.")}</p>
+            <p className="mt-4 max-w-md text-slate-600">{t('¿Limpias casas o departamentos? Inscríbete también: estamos formando el primer equipo verificado.', 'Do you clean homes or apartments? Sign up too: we are building our first verified team.')}</p>
+          </div>
+          <WaitlistForm />
         </div>
       </section>
 
@@ -168,8 +204,10 @@ export default async function Landing() {
           <span>© {new Date().getFullYear()} Naki SpA {t('(en formación)', '(being incorporated)')}</span>
           <span className="flex-1" />
           <a className="hover:text-white hover:underline" href="https://instagram.com/nakichile" target="_blank" rel="noopener noreferrer">@nakichile</a>
+          <Link className="hover:text-white hover:underline" href="/conducta">{t('Conducta y verificación', 'Conduct and vetting')}</Link>
           <Link className="hover:text-white hover:underline" href="/terminos">{t('Términos', 'Terms')}</Link>
           <Link className="hover:text-white hover:underline" href="/privacidad">{t('Privacidad', 'Privacy')}</Link>
+          <CookieSettingsLink />
         </div>
         <figure aria-label={t('Versículo del día', 'Verse of the day')} className="ml-auto w-fit max-w-72 px-4 pb-4 text-right text-xs leading-snug text-forest-200">
           <blockquote className="text-pretty">{t(verseEs, verseEn)}</blockquote>

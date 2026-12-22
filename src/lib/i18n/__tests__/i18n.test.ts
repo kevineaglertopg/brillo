@@ -46,4 +46,17 @@ describe('i18n', () => {
     expect(translateToEnglish('Reembolso 30% (decisión de Soporte)')).toBe('30% refund (Support decision)');
     expect(translateToEnglish('Limpiador aceptó la reserva (comisión 5%: Cliente recurrente)')).toBe('Cleaner accepted the booking (commission 5%: Repeat client)');
   });
+  it('translates safety notifications and messages', () => {
+    expect(translateToEnglish('URGENTE: Objeto faltante reportado en NK-12. Revisa la reserva y contacta a ambas partes.')).toBe(
+      'URGENT: Missing item reported on NK-12. Check the booking and contact both sides.',
+    );
+    expect(translateToEnglish('Daño accidental reportado en NK-12. Revisa la reserva y contacta a ambas partes.')).toBe(
+      'Accidental damage reported on NK-12. Check the booking and contact both sides.',
+    );
+    expect(translateToEnglish('El limpiador reportó: Daño accidental')).toBe('The cleaner reported: Accidental damage');
+    expect(translateToEnglish('Puedes reportar desde que empieza la limpieza y hasta 7 días después')).toBe('You can report from the start of the cleaning until 7 days later');
+    expect(hasEnglish('Antes de tomar trabajos debes leer y aceptar el código de conducta (en Mi perfil).')).toBe(true);
+    expect(hasEnglish('Cliente reportó un objeto faltante: caso enviado directo a Soporte')).toBe(true);
+    expect(hasEnglish('Sube al menos 1 foto del antes para hacer check-in: muestra cómo encontraste la propiedad y te protege si hay un reclamo.')).toBe(true);
+  });
 });

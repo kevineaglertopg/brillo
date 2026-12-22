@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
+import { CONDUCT_VERSION } from '../../src/core/conduct';
 import { MockProvider } from '../../src/lib/payments/mock';
 import { TransferProvider } from '../../src/lib/payments/transfer';
 import {
@@ -48,7 +49,7 @@ beforeAll(async () => {
   admin = await signUp(db, 'adm@x.cl');
   await q(`update public.profiles set role = 'support' where id = $1`, [support]);
   await q(`update public.profiles set role = 'admin' where id = $1`, [admin]);
-  await q(`update public.cleaner_profiles set verification_status = 'verified', comunas = '{Providencia}' where user_id = any($1::uuid[])`, [[cleaner, cleaner2]]);
+  await q(`update public.cleaner_profiles set verification_status = 'verified', conduct_version = '${CONDUCT_VERSION}', comunas = '{Providencia}' where user_id = any($1::uuid[])`, [[cleaner, cleaner2]]);
 
   await asUser(db, host);
   propId = (await db.query<{ id: string }>(`insert into public.properties (owner_id, name, comuna, sqm, beds, baths) values ($1, 'Depto', 'Providencia', 55, 1, 1) returning id`, [host])).rows[0].id;
@@ -64,6 +65,7 @@ async function readyForReview(daysAhead = 2, who = cleaner) {
   await performAction(deps, who, b.id, { type: 'accept' });
   const startsAt = chileToUtc(inDays(daysAhead), '11:00');
   setClockTo(new Date(startsAt.getTime() - 20 * 60e3));
+  await addPhoto(deps, who, b.id, 'before', `${b.id}/before.jpg`);
   await performAction(deps, who, b.id, { type: 'check_in' });
   for (const t of await q<{ id: string }>('select id from public.booking_tasks where booking_id = $1', [b.id])) await setTaskDone(deps, who, b.id, t.id, true);
   await addPhoto(deps, who, b.id, 'after', `${b.id}/after-1.jpg`);
@@ -210,6 +212,7 @@ describe('booking lifecycle with escrow', () => {
     await performAction(deps, cleaner, b.id, { type: 'accept' });
     const startsAt = chileToUtc(inDays(2), '11:00');
     setClockTo(new Date(startsAt.getTime() - 20 * 60e3));
+    await addPhoto(deps, cleaner, b.id, 'before', `${b.id}/before.jpg`);
     await performAction(deps, cleaner, b.id, { type: 'check_in' });
     for (const t of await q<{ id: string }>('select id from public.booking_tasks where booking_id = $1', [b.id])) await setTaskDone(deps, cleaner, b.id, t.id, true);
     await addPhoto(deps, cleaner, b.id, 'after', `${b.id}/a.jpg`);

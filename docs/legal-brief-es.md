@@ -16,7 +16,7 @@ Competencia directa identificada: Tasky (modelo distinto).
 | Reserva pagada (≤ 3 días antes) | Se **autoriza** la tarjeta por el total (no se cobra) | Emisor de la tarjeta / proveedor de pagos (PSP) |
 | Pago voluntario antes de esos 3 días, o retención que cumple 6 días sin cerrarse (reclamo largo) | Se **cobra** el total y queda pendiente de liquidación | PSP (cuenta de Naki en el PSP) |
 | Limpiador envía checklist + fotos | Empieza ventana de revisión de **24 h** | Igual |
-| Cliente aprueba o vence la ventana | Se **captura** el total. Se registra: pago al limpiador (90 % del servicio + bonos + propinas), ingreso Naki (tarifa 10 % + comisión 10 %) | PSP → transferencia al limpiador |
+| Cliente aprueba o vence la ventana | Se **captura** el total. Se registra: pago al limpiador (90 % del servicio + bonos + propinas), ingreso Naki (tarifa de 15 % en las 3 primeras limpiezas con cada limpiador y 10 % después, mínimo $2.500, + comisión 10 %) | PSP → transferencia al limpiador |
 | Reclamo | Negociación de % de reembolso → acuerdo o decisión de Soporte. Se captura solo la parte no reembolsada (o se anula la autorización si es 100 %) | PSP |
 | Cancelación ≥ 24 h | Se anula la autorización / reembolso 100 % | — |
 | Cancelación < 24 h con limpiador asignado | Se cobra 50 %; el limpiador recibe 50 % de su pago | PSP |
@@ -55,7 +55,7 @@ Tratamos: RUT, cédula, selfie, **certificado de antecedentes**, fotos dentro de
 
 ## 4. Preguntas para el contador
 
-15. **IVA**: ¿Naki emite boleta/factura solo por su tarifa (10 %) y comisión (10 %), o por el total?
+15. **IVA**: ¿Naki emite boleta/factura solo por su tarifa (15 % o 10 %) y comisión (10 %), o por el total?
 16. Limpiadores personas naturales: ¿emiten **boleta de honorarios** al anfitrión o a Naki? ¿Quién retiene (15,25 % en 2026)? ¿Naki puede emitir boletas de prestación de servicios de terceros por cuenta del limpiador?
 17. Tratamiento contable del dinero en tránsito (cobrado, no liquidado) y de los reembolsos parciales.
 18. Propinas: ¿son renta del limpiador? ¿Cómo documentarlas?

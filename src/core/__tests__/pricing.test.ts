@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChecklist, estimateDuration, quote, formatCLP } from '..';
+import { DEFAULT_SETTINGS, buildChecklist, estimateDuration, formatCLP, isMinimumFee, quote, withKnownCleaner, withPrepay } from '..';
 
 const now = new Date('2026-12-01T10:00:00Z');
 const inDays = (d: number) => new Date(now.getTime() + d * 864e5);
@@ -14,8 +14,8 @@ describe('pricing', () => {
   it('quotes a standard marketplace turnover', () => {
     const q = quote({ property: depto, type: 'turnover', extras: [], equipmentBy: 'client', mode: 'market', recurrence: 'none', startsAt: inDays(3), now });
     expect(q.service).toBe(20500); // 2.75h * 7500 = 20625 -> 20500
-    expect(q.fee).toBe(2050); // 10%
-    expect(q.total).toBe(22550);
+    expect(q.fee).toBe(3075); // 15%: the cleaner is not known yet
+    expect(q.total).toBe(23575);
     expect(q.cleanerPay).toBe(18450); // 90%
     expect(q.commission + q.cleanerPay).toBe(q.service);
     expect(q.urgent).toBe(false);
@@ -35,6 +35,50 @@ describe('pricing', () => {
     const byoc = quote({ ...base, mode: 'byoc', recurrence: 'none' });
     expect(byoc.feePct).toBe(0.08);
     expect(byoc.cleanerPay).toBe(byoc.service);
+  });
+
+  describe('first cleanings with a new cleaner', () => {
+    const big = { property: { sqm: 110, beds: 3, baths: 2 }, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, mode: 'direct' as const, recurrence: 'none' as const, startsAt: inDays(3), now };
+
+    it('charges 15% at first and the regular 10% once the cleaner is known', () => {
+      const first = quote(big);
+      expect(first).toMatchObject({ feePct: 0.15, fee: Math.round(first.service * 0.15), newPair: { jobs: 3, feePct: 0.1 } });
+      const later = quote({ ...big, knownCleaner: true });
+      expect(later).toMatchObject({ feePct: 0.1, fee: Math.round(later.service * 0.1) });
+      expect(later.newPair).toBeUndefined();
+      expect(later.cleanerPay).toBe(first.cleanerPay); // the cleaner is paid the same
+      expect(withKnownCleaner(first)).toEqual(later);
+      expect(withKnownCleaner(later)).toBe(later);
+    });
+
+    it('never charges less than $2.500, except to hosts with their own cleaner', () => {
+      const small = { ...big, property: { sqm: 20, beds: 0, baths: 1 } };
+      const q = quote({ ...small, knownCleaner: true });
+      expect(q.service * 0.1).toBeLessThan(2500);
+      expect(q).toMatchObject({ fee: 2500, total: q.service + 2500 });
+      expect(isMinimumFee(q)).toBe(true);
+      expect(quote({ ...small, recurrence: 'weekly' }).fee).toBe(2500);
+      const own = quote({ ...small, mode: 'byoc' });
+      expect(own.fee).toBe(Math.round(own.service * DEFAULT_SETTINGS.byocFeePct));
+      expect(own.fee).toBeLessThan(2500);
+      expect(isMinimumFee(own)).toBe(false);
+    });
+
+    it('keeps the minimum and the regular rate when switching between prepay and card', () => {
+      const first = quote(big);
+      const prepaid = withPrepay(first, true);
+      expect(prepaid.feePct).toBe(0.12);
+      expect(withPrepay(prepaid, false).total).toBe(first.total);
+      expect(withKnownCleaner(prepaid)).toMatchObject({ feePct: 0.07, listFeePct: 0.1, prepay: true });
+      const small = quote({ ...big, property: { sqm: 20, beds: 0, baths: 1 }, knownCleaner: true });
+      expect(withPrepay(small, true).fee).toBe(2500);
+    });
+
+    it('does not reprice bookings made before the change', () => {
+      const old = { ...quote({ ...big, property: { sqm: 20, beds: 0, baths: 1 }, knownCleaner: true }), fee: 1500, total: 16500, service: 15000, minFee: undefined };
+      expect(withPrepay(old, false).total).toBe(16500);
+      expect(withKnownCleaner(old)).toBe(old);
+    });
   });
 
   it('rejects absurd properties and unknown extras', () => {

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatCLP, quote } from '@/core/pricing';
+import { formatCLP, quote, withKnownCleaner } from '@/core/pricing';
+import { feeLabel } from '@/components/fee';
 import { DoorGlyph } from '@/components/door';
 import { RollingPrice } from '@/components/rolling-price';
 import { useI18n } from '@/lib/i18n/client';
@@ -21,6 +22,7 @@ export function PriceCalculator() {
   const [baths, setBaths] = useState(1);
   const [type, setType] = useState<'turnover' | 'deep'>('turnover');
   const q = price(sqm, beds, baths, type);
+  const later = q.newPair && withKnownCleaner(q);
   return (
     <div className="grid overflow-hidden rounded-2xl bg-white md:grid-cols-[1.2fr_1fr]">
       <div className="space-y-6 p-6 sm:p-8">
@@ -46,9 +48,10 @@ export function PriceCalculator() {
           <p className="font-display text-6xl font-extrabold tracking-tight tabular-nums"><RollingPrice value={q.total} /></p>
           <dl className="mt-5 space-y-1.5 text-sm">
             <Row k={t('Servicio, con productos incluidos', 'Service, products included')} v={formatCLP(q.service)} />
-            <Row k={t('Tarifa de Naki', 'Naki fee')} v={formatCLP(q.fee)} />
+            <Row k={feeLabel(q, t)} v={formatCLP(q.fee)} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(q.durationHours).replace('.', ','), String(q.durationHours))} h`} />
           </dl>
+          {later && <p className="mt-4 text-sm">{t(`Precio de tus ${q.newPair!.jobs} primeras limpiezas con cada limpiador. Desde la siguiente con la misma persona pagas ${formatCLP(later.total)}.`, `Price for your first ${q.newPair!.jobs} cleanings with each cleaner. After that, with the same person, you pay ${formatCLP(later.total)}.`)}</p>}
         </div>
         <Link href="/ingresar?registro=1&rol=client" className="btn-primary btn-lg">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>
       </div>

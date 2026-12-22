@@ -82,7 +82,7 @@ async function Suggestion({ x }: { x: SuggestedTurnover }) {
       <div className="min-w-0 space-y-1">
         <h3 className="font-semibold first-letter:uppercase"><Day x={x} /></h3>
         <p className="text-sm text-slate-600">{x.property_name}</p>
-        <p className="text-xs text-slate-500">{formatCLP(x.total)} · {x.duration} h{x.urgent ? ` · ${t('con recargo por urgencia', 'includes urgency surcharge')}` : ''}</p>
+        <p className="text-xs text-slate-500">{formatCLP(x.total)} ({t(`incluye tarifa Naki de ${formatCLP(x.fee)}`, `includes a ${formatCLP(x.fee)} Naki fee`)}) · {x.duration} h{x.urgent ? ` · ${t('con recargo por urgencia', 'includes urgency surcharge')}` : ''}</p>
         {x.same_day && <Badge className="bg-amber-100 text-amber-800">{t(`Llega otro huésped a las ${x.deadline}`, `Next guest arrives at ${x.deadline}`)}</Badge>}
         {x.already && <p className="text-sm text-amber-800">{t(`Ya tienes la limpieza ${x.already} ese día en esta propiedad.`, `You already have cleaning ${x.already} that day at this property.`)}</p>}
       </div>

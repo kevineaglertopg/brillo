@@ -347,6 +347,7 @@ const PATTERNS: Pattern[] = [
   [/^Soporte resolvió el caso: reembolso del (\d+)% al cliente\. (.*)$/s, (_, p, n) => `Support resolved the case: ${p}% refund to the client. ${n}`],
   [/^(\[Cliente Pro\] )?Turno (.+) sin limpiador a menos de (\d+) h del inicio: contacta limpiadoras disponibles\.$/, (_, pro, id, h) => `${pro ? '[Pro client] ' : ''}Job ${id} has no cleaner less than ${h} h before the start: contact available cleaners.`],
   [/^Reserva (.+) vencida sin limpiador: revisar cobertura de la comuna\.$/, (_, id) => `Booking ${id} expired without a cleaner: check coverage in that area.`],
+  [/^Tu limpieza fue confirmada\. Ya pasaste las primeras limpiezas con este limpiador, así que tu tarifa bajó a (.+) y el total a (.+)\.$/, (_, f, a) => `Your cleaning was confirmed. You're past the first cleanings with this cleaner, so your fee dropped to ${f} and the total to ${a}.`],
   [/^Tienes una solicitud directa de limpieza \((.+)\)\. Acéptala o recházala\.$/, (_, c) => `You have a direct cleaning request (${c}). Accept or decline it.`],
   [/^Tienes un pago liberado\. Te lo transferimos (.+)\.$/, (_, w) => `You have a released payment. We'll transfer it ${translatePayoutPromise(w)}.`],
   [/^Cancelamos la reserva (.+) porque no recibimos la transferencia a tiempo\. Si ya transferiste, escríbenos y te devolvemos el dinero\.$/, (_, c) => `We cancelled booking ${c} because the transfer didn't arrive in time. If you already sent it, write to us and we'll return the money.`],

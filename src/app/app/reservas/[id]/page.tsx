@@ -4,6 +4,7 @@ import { Badge, Flash, PAYMENT, Reliability, StatusBadge, Stars, flashFrom } fro
 import { DEFAULT_SETTINGS, computeSettlement, formatCLP, isPayLater, payLaterDates, type BookingStatus } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
 import { bookingDetail, pendingTransfer } from '@/lib/queries';
+import { feeLabel } from '@/components/fee';
 import { cleaningLabel } from '@/core/types';
 import { transferDetails } from '@/lib/payments/transfer';
 import { loadSettings } from '@/lib/services/bookings';
@@ -250,7 +251,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             {(isClient || isStaff) && (
               <>
                 <Row k={t('Servicio', 'Service')} v={formatCLP(b.price.service)} />
-                <Row k={`${t('Tarifa Naki', 'Naki fee')} (${Math.round(b.price.feePct * 100)}%)`} v={formatCLP(b.price.fee)} />
+                <Row k={feeLabel(b.price, t)} v={formatCLP(b.price.fee)} />
                 <Row k={<b>Total</b>} v={<b>{formatCLP(b.total)}</b>} />
               </>
             )}

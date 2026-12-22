@@ -4,6 +4,11 @@ export interface PlatformSettings {
   hourRate: number;
   /** client fee on marketplace bookings */
   clientFeePct: number;
+  /** client fee on the first `newPairJobs` cleanings with each new cleaner: it pays for vetting and the guarantee */
+  newPairFeePct: number;
+  newPairJobs: number;
+  /** smallest client fee per cleaning, in CLP. Not applied when the host brings their own cleaner */
+  minFeeClp: number;
   /** client fee on recurring bookings */
   recurringFeePct: number;
   /** client fee when the host brings their own cleaner */
@@ -97,6 +102,9 @@ export interface LoyaltyTier {
 export const DEFAULT_SETTINGS: PlatformSettings = {
   hourRate: 7500,
   clientFeePct: 0.1,
+  newPairFeePct: 0.15,
+  newPairJobs: 3,
+  minFeeClp: 2500,
   recurringFeePct: 0.08,
   byocFeePct: 0.08,
   cleanerCommissionPct: 0.1,

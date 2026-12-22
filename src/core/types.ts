@@ -104,6 +104,10 @@ export interface PriceSnapshot {
   listFeePct?: number;
   /** the client fee was lowered because the account prepays by bank transfer */
   prepay?: boolean;
+  /** smallest fee promised when the booking was made; missing on bookings made before there was one */
+  minFee?: number;
+  /** priced as a first cleaning with a new cleaner: from cleaning number `jobs` + 1 with the same cleaner the fee is `feePct` */
+  newPair?: { jobs: number; feePct: number };
 }
 
 /** Earned by usage, never sold: plus = fixed cleaner + replacement priority; pro = also first replacement, photo report, priority support. */

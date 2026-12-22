@@ -444,7 +444,8 @@ export function transition(
         close(refundPct, 'cancelación tardía', 'cancelled', { includeBonus: false });
         fx.events.push(`Cancelación tardía: se cobra ${100 - refundPct}% para compensar al limpiador`);
       }
-      if (b.cleanerId) fx.notify.push({ to: 'cleaner', text: 'El cliente canceló la reserva.' });
+      // an unpaid direct request was never shown to the cleaner
+      if (b.cleanerId && b.payment !== 'pending') fx.notify.push({ to: 'cleaner', text: 'El cliente canceló la reserva.' });
       break;
     }
 

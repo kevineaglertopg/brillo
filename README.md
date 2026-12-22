@@ -8,7 +8,7 @@ Marketplace de limpieza para anfitriones de Airbnb y administradores de propieda
 - **Administración**: verificación de limpiadores, pagos a limpiadores (CSV para el banco), auditoría, métricas.
 - **Seguridad y confianza**: código de conducta que cada limpiador acepta antes de trabajar, foto del antes obligatoria, reclamos por objetos faltantes directo a Soporte, reportes de incidentes y chat sin datos de contacto. Ver [`docs/seguridad-y-metricas.md`](docs/seguridad-y-metricas.md).
 - **Métricas y lista de espera**: banner de cookies con consentimiento, métricas propias sin IP, panel de embudo y lista de espera exportable.
-- **Retención**: comisión decreciente por nivel y por cliente recurrente, pago a limpiadoras el mismo día, niveles de cliente gratis por uso, prepago por transferencia para cuentas habilitadas, reemplazo garantizado y alerta de clientes que dejan de reservar. Ver [`docs/retencion.md`](docs/retencion.md).
+- **Retención**: comisión decreciente por nivel y por cliente recurrente, pago a limpiadoras el mismo día, niveles de cliente gratis por uso, prepago por transferencia para cuentas habilitadas (oculto en el piloto: solo tarjeta), reemplazo garantizado y alerta de clientes que dejan de reservar. Ver [`docs/retencion.md`](docs/retencion.md).
 
 ## Correr en local (sin cuentas externas)
 

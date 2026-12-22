@@ -123,15 +123,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="h2">{t('Clientes frecuentes y prepago', 'Frequent clients and prepay')}</h2>
+          <h2 className="h2">{settings.transferPayments ? t('Clientes frecuentes y prepago', 'Frequent clients and prepay') : t('Clientes frecuentes', 'Frequent clients')}</h2>
           <span className="text-xs text-slate-500">{o.levels.plus} Plus · {o.levels.pro} Pro</span>
         </div>
-        <p className="muted mt-1 text-xs">{t(`Los niveles se ganan solos (Plus desde ${settings.clientPlusTurns} turnos en ${settings.clientLevelWindowDays} días, Pro desde ${settings.clientProTurns}) y no se publican. El prepago por transferencia baja la tarifa ${Math.round(settings.prepayFeeDiscountPct * 100)} puntos: habilítalo solo para oficinas con factura o administradores que lo pidan.`, `Levels are earned automatically (Plus from ${settings.clientPlusTurns} jobs in ${settings.clientLevelWindowDays} days, Pro from ${settings.clientProTurns}) and aren't advertised. Prepay by transfer lowers the fee by ${Math.round(settings.prepayFeeDiscountPct * 100)} points: only enable it for offices that need an invoice or property managers who ask for it.`)}</p>
-        <form action={setPrepayAction} className="mt-3 flex flex-wrap items-center gap-2">
+        <p className="muted mt-1 text-xs">{t(`Los niveles se ganan solos (Plus desde ${settings.clientPlusTurns} turnos en ${settings.clientLevelWindowDays} días, Pro desde ${settings.clientProTurns}) y no se publican.${settings.transferPayments ? ` El prepago por transferencia baja la tarifa ${Math.round(settings.prepayFeeDiscountPct * 100)} puntos: habilítalo solo para oficinas con factura o administradores que lo pidan.` : ''}`, `Levels are earned automatically (Plus from ${settings.clientPlusTurns} jobs in ${settings.clientLevelWindowDays} days, Pro from ${settings.clientProTurns}) and aren't advertised.${settings.transferPayments ? ` Prepay by transfer lowers the fee by ${Math.round(settings.prepayFeeDiscountPct * 100)} points: only enable it for offices that need an invoice or property managers who ask for it.` : ''}`)}</p>
+        {settings.transferPayments && <form action={setPrepayAction} className="mt-3 flex flex-wrap items-center gap-2">
           <input name="email" type="email" className="input w-64" placeholder={t('correo del cliente', 'client email')} required />
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="enabled" defaultChecked />{t('Prepago habilitado', 'Prepay enabled')}</label>
           <button className="btn btn-sm">{t('Guardar', 'Save')}</button>
-        </form>
+        </form>}
         {o.prepayAccounts.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm">
             {o.prepayAccounts.map((c) => (

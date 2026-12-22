@@ -12,8 +12,9 @@ Competencia directa identificada: Tasky (modelo distinto).
 
 | Paso | Qué pasa con el dinero | Quién lo tiene |
 |---|---|---|
-| Reserva confirmada (≤ 5 días antes) | Se **autoriza** la tarjeta por el total (no se cobra) | Emisor de la tarjeta / proveedor de pagos (PSP) |
-| Reserva confirmada (> 5 días antes) | Se **cobra** el total y queda pendiente de liquidación | PSP (cuenta de Naki en el PSP) |
+| Limpieza programada (> 3 días antes) | Nada: no se cobra ni se retiene. Se pide el pago 3 días antes y, si no llega 24 h antes, se libera la fecha | Cliente |
+| Reserva pagada (≤ 3 días antes) | Se **autoriza** la tarjeta por el total (no se cobra) | Emisor de la tarjeta / proveedor de pagos (PSP) |
+| Pago voluntario antes de esos 3 días, o retención que cumple 6 días sin cerrarse (reclamo largo) | Se **cobra** el total y queda pendiente de liquidación | PSP (cuenta de Naki en el PSP) |
 | Limpiador envía checklist + fotos | Empieza ventana de revisión de **24 h** | Igual |
 | Cliente aprueba o vence la ventana | Se **captura** el total. Se registra: pago al limpiador (90 % del servicio + bonos + propinas), ingreso Naki (tarifa de 15 % en las 3 primeras limpiezas con cada limpiador y 10 % después, mínimo $2.500, + comisión 10 %) | PSP → transferencia al limpiador |
 | Reclamo | Negociación de % de reembolso → acuerdo o decisión de Soporte. Se captura solo la parte no reembolsada (o se anula la autorización si es 100 %) | PSP |
@@ -28,7 +29,7 @@ Naki **no** mantiene saldos ni billeteras de usuarios, ni almacena datos de tarj
 
 ### 3.1 Custodia de fondos y regulación financiera
 1. ¿El esquema "autorización y captura vía PSP" + "mandato de cobro" (Naki cobra por cuenta del limpiador y le transfiere) puede considerarse **captación de dineros del público** (Ley General de Bancos, art. 39) o actividad regulada por la **Ley 20.950** (medios de pago con provisión de fondos) o la **Ley Fintec 21.521**?
-2. Para reservas a más de 5 días, el dinero se cobra y queda en la cuenta de Naki en el PSP hasta el servicio. ¿Conviene en cambio (a) solo autorizar al acercarse la fecha (requiere tarjeta guardada), o (b) usar el modelo split del PSP para que el dinero nunca pase por la cuenta de Naki?
+2. Si el cliente elige pagar con más de 3 días, o un reclamo dura más que la retención (7 días), el dinero se cobra y queda en la cuenta de Naki en el PSP. ¿Conviene en cambio (a) no permitir el pago anticipado, o (b) usar el modelo split del PSP para que el dinero nunca pase por la cuenta de Naki?
 3. ¿Qué debe decir el contrato de **mandato** con el limpiador? (alcance, plazos de rendición, comisión, facultad de Naki para decidir reclamos).
 4. ¿Hay obligaciones ante la **UAF** (prevención de lavado de activos) para este tipo de intermediación?
 
@@ -49,7 +50,7 @@ Tratamos: RUT, cédula, selfie, **certificado de antecedentes**, fotos dentro de
 12. Transferencia internacional (base de datos en EE.UU., Supabase/AWS us-west-2). ¿Conviene región São Paulo?
 
 ### 3.5 Responsabilidad
-13. Daños a la propiedad o hurtos: límite de responsabilidad de Naki, seguro de responsabilidad civil, procedimiento.
+13. Daños a la propiedad o hurtos: límite de responsabilidad de Naki, seguro de responsabilidad civil, procedimiento. Cuando el anfitrión trae a su propio limpiador, Naki informa antes de reservar que no cubre daños: ¿es válida esa exclusión frente al art. 43 de la Ley 19.496?
 14. Estructura societaria recomendada (SpA) y términos y condiciones (hay borrador en `/terminos`).
 
 ## 4. Preguntas para el contador
@@ -62,12 +63,12 @@ Tratamos: RUT, cédula, selfie, **certificado de antecedentes**, fotos dentro de
 ## 5. Decisiones que dependen de estas respuestas
 
 - Proveedor de pagos y modelo (autorización/captura con mandato vs. split con cuenta por limpiador): **Mercado Pago** es la primera opción; también Kushki, Transbank Webpay Plus Mall, Flow. El código ya está desacoplado del proveedor.
-- Si se debe evitar cualquier cobro anticipado, el límite de 5 días se puede convertir en "solo se puede reservar hasta 5 días antes" o "se autoriza el día X con tarjeta guardada".
+- Si se debe evitar cualquier cobro anticipado, se puede quitar la opción de pagar con más de 3 días de anticipación.
 - Ajustes al sistema de faltas/suspensiones según Ley 21.431.
 
 ## 6. Pago por transferencia bancaria (agregado)
 
-Además de la tarjeta (donde el PSP retiene los fondos), el anfitrión puede pagar por **transferencia a la cuenta bancaria de Naki**. En ese caso el dinero **sí queda en una cuenta de Naki** hasta liquidar la reserva, y los reembolsos se hacen por transferencia. Preguntas:
+**En el piloto está desactivado: solo se paga con tarjeta.** Si se activa más adelante, además de la tarjeta (donde el PSP retiene los fondos) el anfitrión podría pagar por **transferencia a la cuenta bancaria de Naki**. En ese caso el dinero **sí queda en una cuenta de Naki** hasta liquidar la reserva, y los reembolsos se hacen por transferencia. Preguntas:
 
 19. ¿Mantener fondos de clientes en la cuenta de la empresa bajo mandato de cobro es aceptable, o requiere una cuenta separada / un tercero (p. ej. Khipu, Fintoc, cuenta de custodia)?
 20. ¿Cómo se contabilizan estos fondos de terceros (pasivo) y qué respaldo documental se necesita?

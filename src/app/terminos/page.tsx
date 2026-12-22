@@ -32,7 +32,7 @@ export default async function Terms() {
         <p>El precio del servicio se calcula según superficie, dormitorios, baños, tipo de limpieza, extras y urgencia, y se informa antes de confirmar. El Cliente paga además una tarifa de servicio de Naki: {pct(S.newPairFeePct)} del servicio en sus {S.newPairJobs} primeras limpiezas con cada limpiador y {pct(S.clientFeePct)} desde la siguiente con el mismo limpiador; {pct(S.recurringFeePct)} en reservas recurrentes; con un mínimo de {formatCLP(S.minFeeClp)} por limpieza. Si trae a su propio limpiador, la tarifa es {pct(S.byocFeePct)}, sin mínimo. Cuando la reserva se publica sin elegir limpiador, se informa la tarifa de primera limpieza y, si la acepta alguien con quien el Cliente ya superó ese número de limpiezas, se rebaja y se devuelve la diferencia si ya estaba cobrada. La tarifa de una reserva nunca sube después de confirmada. Naki retiene una comisión de {pct(S.cleanerCommissionPct)} del valor del servicio al Limpiador (0% si el Cliente trae a su propio limpiador). Las propinas se entregan íntegras al Limpiador.</p>
 
         <h2>3. Pago en garantía</h2>
-        <p>Al confirmar una reserva, el proveedor de pagos <b>autoriza</b> (retiene) el monto total en el medio de pago del Cliente. Si faltan más de {S.authorizeDaysBefore} días para el servicio, el proveedor puede cobrar el monto de inmediato y mantenerlo pendiente de liquidación; cualquier reembolso se hace sobre ese cobro. El monto se cobra o liquida definitivamente cuando:</p>
+        <p>El Cliente puede programar limpiezas con anticipación sin pagar. Desde {S.authorizeDaysBefore} días antes del servicio debe pagar, y el proveedor de pagos <b>autoriza</b> (retiene) el monto total en su medio de pago. La reserva queda en firme solo cuando está pagada; si no se paga {S.payDeadlineHours} horas antes del servicio, se libera sin costo. Si el Cliente prefiere pagar antes, o si un reclamo sigue abierto cuando la retención está por vencer, el proveedor cobra el monto y lo mantiene pendiente de liquidación; cualquier reembolso se hace sobre ese cobro. El monto se cobra o liquida definitivamente cuando:</p>
         <ul className="list-disc pl-6">
           <li>el Cliente aprueba la limpieza; o</li>
           <li>transcurren {S.reviewHours} horas desde que el Limpiador envía el checklist y las fotos, sin que el Cliente haya aprobado ni reportado un problema; o</li>
@@ -56,7 +56,7 @@ export default async function Terms() {
         <p>La dirección exacta y las instrucciones de acceso solo se muestran al Limpiador asignado, desde 48 horas antes del servicio y mientras la reserva esté activa. El Limpiador se obliga a usarlas exclusivamente para el servicio.</p>
 
         <h2>8. Daños</h2>
-        <p>Los daños a la propiedad deben reportarse dentro del plazo de revisión con evidencia. [Pendiente: límites de responsabilidad y seguro de responsabilidad civil.]</p>
+        <p>Los daños a la propiedad deben reportarse dentro del plazo de revisión con evidencia. <b>Si el Cliente trae a su propio Limpiador, Naki no cubre daños, pérdidas ni robos</b> en esas limpiezas, porque no eligió a esa persona; se resuelven entre el Cliente y el Limpiador. Si Naki envía un reemplazo, esa limpieza sí tiene cobertura. [Pendiente: límites de responsabilidad y seguro de responsabilidad civil.]</p>
 
         <h2>9. Contacto</h2>
         <p>soporte@naki.cl</p>
@@ -86,7 +86,7 @@ function TermsEn() {
         <p>The service price is calculated from the floor area, bedrooms, bathrooms, type of cleaning, extras and urgency, and is shown before you confirm. The Client also pays a Naki service fee: {pct(S.newPairFeePct)} of the service for their first {S.newPairJobs} cleanings with each cleaner and {pct(S.clientFeePct)} after that with the same cleaner; {pct(S.recurringFeePct)} for recurring bookings; with a minimum of {formatCLP(S.minFeeClp)} per cleaning. When bringing their own cleaner, the fee is {pct(S.byocFeePct)}, with no minimum. When a booking is posted without choosing a cleaner, the first-cleanings fee is shown and, if it is accepted by someone the Client is already past that number of cleanings with, it is lowered and any difference already charged is refunded. A booking's fee never goes up after it is confirmed. Naki keeps a commission of {pct(S.cleanerCommissionPct)} of the service price from the Cleaner (0% if the Client brings their own cleaner). Tips go to the Cleaner in full.</p>
 
         <h2>3. Escrow payment</h2>
-        <p>When a booking is confirmed, the payment provider <b>authorizes</b> (holds) the total amount on the Client’s payment method. If the service is more than {S.authorizeDaysBefore} days away, the provider may charge the amount immediately and keep it pending settlement; any refund is made from that charge. The amount is finally charged or settled when:</p>
+        <p>The Client may schedule cleanings ahead without paying. From {S.authorizeDaysBefore} days before the service the Client must pay, and the payment provider <b>authorizes</b> (holds) the total amount on their payment method. The booking is firm only once it is paid; if it is not paid {S.payDeadlineHours} hours before the service, it is released at no cost. If the Client prefers to pay earlier, or if a claim is still open when the hold is about to expire, the provider charges the amount and keeps it pending settlement; any refund is made from that charge. The amount is finally charged or settled when:</p>
         <ul className="list-disc pl-6">
           <li>the Client approves the cleaning; or</li>
           <li>{S.reviewHours} hours pass after the Cleaner submits the checklist and photos without the Client approving or reporting a problem; or</li>
@@ -110,7 +110,7 @@ function TermsEn() {
         <p>The exact address and access instructions are only shown to the assigned Cleaner, starting 48 hours before the service and while the booking is active. The Cleaner must use them only for the service.</p>
 
         <h2>8. Damage</h2>
-        <p>Damage to the property must be reported within the review period with evidence. [Pending: liability limits and liability insurance.]</p>
+        <p>Damage to the property must be reported within the review period with evidence. <b>If the Client brings their own Cleaner, Naki does not cover damage, losses or theft</b> in those cleanings, because it did not choose that person; the Client and the Cleaner settle them. If Naki sends a replacement, that cleaning is covered. [Pending: liability limits and liability insurance.]</p>
 
         <h2>9. Contact</h2>
         <p>soporte@naki.cl</p>

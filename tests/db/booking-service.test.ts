@@ -55,6 +55,7 @@ beforeAll(async () => {
   propId = (await db.query<{ id: string }>(`insert into public.properties (owner_id, name, comuna, sqm, beds, baths) values ($1, 'Depto', 'Providencia', 55, 1, 1) returning id`, [host])).rows[0].id;
   await db.query(`insert into public.property_access (property_id, address, instructions) values ($1, 'Av. Providencia 1234', 'Código 4821')`, [propId]);
   await asSuper(db);
+  await db.query(`update public.platform_settings set settings = '{"transferPayments": true}'`); // off by default
 });
 
 /** Create + pay + accept + check in + complete checklist + photo + submit. */
@@ -115,7 +116,7 @@ describe('booking lifecycle with escrow', () => {
   });
 
   it('dispute → counter-proposal ignored → auto-escalation → support decides a partial refund', async () => {
-    const b = await readyForReview(3);
+    const b = await readyForReview(2);
     await performAction(deps, host, b.id, { type: 'open_dispute', reason: 'incomplete', detail: 'El baño quedó con polvo y sin toallas', refundPct: 60 });
     await performAction(deps, cleaner, b.id, { type: 'propose', refundPct: 10, message: 'Repuse las toallas, ver foto' });
     let row = await booking(b.id);
@@ -163,7 +164,7 @@ describe('booking lifecycle with escrow', () => {
     expect(op.status).toBe('succeeded');
   });
 
-  it('far-ahead bookings are charged, and refunded in full on free cancellation', async () => {
+  it('paying a far-ahead booking early charges it, and it is refunded in full on free cancellation', async () => {
     setClockTo(new Date());
     const b = await createBooking(deps, host, { propertyId: propId, date: inDays(15), time: '10:00', type: 'deep' });
     await authorizePayment(deps, host, b.id);
@@ -240,7 +241,7 @@ describe('booking lifecycle with escrow', () => {
     await authorizePayment(deps, host, a.id); // changes mind: card
     expect((await booking(a.id)).payment_state).toBe('captured');
 
-    const c = await createBooking(deps, host, { propertyId: propId, date: inDays(9), time: '15:00', type: 'turnover' });
+    const c = await createBooking(deps, host, { propertyId: propId, date: inDays(2), time: '19:00', type: 'turnover' });
     await authorizePayment(deps, host, c.id, undefined, 'transfer');
     setClockTo(new Date(Date.now() + 25 * 3600e3));
     await q(`update public.payments set created_at = now() - interval '25 hours' where booking_id = $1`, [c.id]);

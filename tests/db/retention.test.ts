@@ -65,6 +65,7 @@ beforeAll(async () => {
   await q(`update public.cleaner_profiles set verification_status = 'verified', conduct_version = '${CONDUCT_VERSION}', comunas = '{Providencia}' where user_id = $1`, [cleaner]);
   propId = await property(host, 'Depto');
   prop2 = await property(host, 'Loft');
+  await db.query(`update public.platform_settings set settings = '{"transferPayments": true}'`); // off by default
 });
 
 describe('loyalty commission and same-day payouts', () => {
@@ -186,9 +187,9 @@ describe('replacement guarantee (cron)', () => {
   it('boosts the bonus and alerts staff when nobody takes a paid job, then refunds 100% if nobody comes', async () => {
     setClockTo(new Date());
     const casa = await property(host2, 'Casa');
-    const b = await createBooking(deps, host2, { propertyId: casa, date: inDays(3), time: '09:00', type: 'turnover' });
+    const b = await createBooking(deps, host2, { propertyId: casa, date: inDays(2), time: '09:00', type: 'turnover' });
     await authorizePayment(deps, host2, b.id);
-    const startsAt = chileToUtc(inDays(3), '09:00');
+    const startsAt = chileToUtc(inDays(2), '09:00');
 
     setClockTo(new Date(startsAt.getTime() - 10 * 3600e3));
     expect((await systemTick(deps)).replacements).toBe(1);

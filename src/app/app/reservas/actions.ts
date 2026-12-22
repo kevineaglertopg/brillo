@@ -22,6 +22,7 @@ const int = (f: FormData, k: string) => (f.get(k) == null || f.get(k) === '' ? u
 export async function createBookingAction(formData: FormData) {
   const me = await requireMe('client');
   let id: string | null = null;
+  let payLater = false;
   let error: string | null = null;
   try {
     const b = await createBooking(deps(), me.id, {
@@ -38,11 +39,13 @@ export async function createBookingAction(formData: FormData) {
       notes: str(formData, 'notes'),
     });
     id = b.id;
+    payLater = b.payLater;
     await track('booking_created', { path: '/app/reservas/nueva', userId: me.id });
   } catch (e) {
     error = userMessage(e);
   }
   if (error) redirect(`/app/reservas/nueva?error=${encodeURIComponent(error)}`);
+  if (payLater) redirect(`${page(id!)}?ok=${encodeURIComponent('Limpieza programada. Todavía no se cobra nada.')}`);
   redirect(`${page(id!)}/pagar`);
 }
 

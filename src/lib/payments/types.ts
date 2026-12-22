@@ -4,8 +4,9 @@
  * Legal design (see docs/legal-brief-es.md): Naki must not custody client
  * funds itself. The PSP authorizes (holds) the client's card for the booking,
  * and Naki only instructs it to capture / void / refund according to the
- * booking outcome. Card authorizations expire (~7 days), so bookings further
- * ahead are charged immediately and settled with refunds instead.
+ * booking outcome. Card authorizations expire after 7 days, so cleanings scheduled
+ * further ahead are paid close to the date (or charged now if the client prefers)
+ * and holds that are about to expire are charged and settled with refunds instead.
  */
 export type ProviderPaymentState = 'pending' | 'authorized' | 'captured' | 'partially_refunded' | 'refunded' | 'voided' | 'failed';
 

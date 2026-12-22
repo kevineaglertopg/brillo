@@ -117,6 +117,7 @@ const EXACT: Record<string, string> = {
   'Monto de reembolso excede lo cobrado': 'Refund amount exceeds what was charged',
   'Monto mayor al autorizado': 'Amount greater than authorized',
   'Máximo 40 fotos por reserva': 'Maximum 40 photos per booking',
+  'El cliente trajo a su propio limpiador: la Garantía Naki no cubre esta limpieza': "The client brought their own cleaner: the Naki guarantee doesn't cover this cleaning",
   'Método de pago no disponible': 'Payment method not available',
   'No hay un cliente con ese correo': 'There is no client with that email',
   'No puedes escribir en esta reserva': "You can't write in this booking",
@@ -305,6 +306,12 @@ const EXACT: Record<string, string> = {
   'Recibimos tu reporte. Soporte lo revisará con prioridad y el pago sigue retenido. Si crees que hubo un robo, también puedes hacer la denuncia en Carabineros o la PDI.': 'We received your report. Support will review it first and the payment stays on hold. If you think there was a theft, you can also report it to Carabineros or the PDI.',
   'Falta un objeto': 'Missing item',
   // ── Airbnb calendar ──
+  'Limpieza programada. Todavía no se cobra nada.': 'Cleaning scheduled. Nothing is charged yet.',
+  'Limpieza programada; el pago se pide cerca de la fecha': 'Cleaning scheduled; payment is requested close to the date',
+  'Pago solicitado al cliente': 'Payment requested from the client',
+  'Recordatorio de pago enviado al cliente': 'Payment reminder sent to the client',
+  'Limpieza liberada: no se pagó a tiempo': 'Cleaning released: it was not paid in time',
+  'Pago cobrado antes de que venciera la retención; sigue en garantía hasta cerrar el caso': 'Payment charged before the hold expired; it stays in escrow until the case is closed',
   'Calendario conectado': 'Calendar connected',
   'Calendario desconectado': 'Calendar disconnected',
   'Sugerencia descartada': 'Suggestion skipped',
@@ -372,6 +379,12 @@ const PATTERNS: Pattern[] = [
   [/^El limpiador canceló( con poca anticipación)?; buscando reemplazo$/, (_, late) => `The cleaner cancelled${late ? ' at short notice' : ''}; looking for a replacement`],
   [/^Cancelación tardía: se cobra (\d+)% para compensar al limpiador$/, (_, p) => `Late cancellation: ${p}% is charged to compensate the cleaner`],
   [/^Garantía de reemplazo activada: bono de (.+) para quien tome el turno$/, (_, b) => `Replacement guarantee activated: ${b} bonus for whoever takes the job`],
+  // payment of cleanings scheduled ahead
+  [/^Ya puedes pagar la limpieza (\S+)\. Págala antes del (.+) para que la vean los limpiadores\.$/, (_, c, d) => `You can now pay for cleaning ${c}. Pay before ${d} so cleaners can see it.`],
+  [/^Último aviso: paga la limpieza (\S+) antes del (.+) o liberaremos la fecha\.$/, (_, c, d) => `Last reminder: pay for cleaning ${c} before ${d} or we will release the date.`],
+  [/^Liberamos la limpieza (\S+) porque no se pagó a tiempo\. No se cobró nada\. Si aún la necesitas, prográmala de nuevo\.$/, (_, c) => `We released cleaning ${c} because it was not paid in time. Nothing was charged. If you still need it, schedule it again.`],
+  [/^No recibimos la transferencia de la limpieza (\S+)\. Sigue programada y te pediremos el pago cerca de la fecha\. Si ya transferiste, escríbenos\.$/, (_, c) => `We didn't receive the transfer for cleaning ${c}. It stays scheduled and we'll ask for the payment close to the date. If you already sent it, write to us.`],
+  [/^URGENTE: no pudimos cobrar la retención de la reserva (\S+), que está por vencer\. Revisa el panel de pagos\.$/, (_, c) => `URGENT: we couldn't charge the hold for booking ${c}, which is about to expire. Check the payments panel.`],
   // Airbnb calendar
   [/^Tu calendario de Airbnb tiene limpiezas por confirmar en (.+): (\d+)\.$/, (_, p, n) => `Your Airbnb calendar has cleanings to confirm at ${p}: ${n}.`],
   [/^El huésped de (.+) cambió su salida al (\S+)\. Revisa la limpieza (\S+), que sigue en la fecha anterior\.$/, (_, p, d, c) => `The guest at ${p} changed their checkout to ${d}. Check cleaning ${c}, which is still on the previous date.`],

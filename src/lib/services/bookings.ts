@@ -15,6 +15,8 @@ import {
   buildChecklist,
   commissionFor,
   dueSystemAction,
+  isPayLater,
+  payLaterDates,
   levelUpMessage,
   nextClientLevel,
   withPrepay,
@@ -31,7 +33,7 @@ import {
 } from '@/core';
 import { asService, asUser, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
 import { PaymentError, type PaymentProvider } from '@/lib/payments/types';
-import { chileToUtc, payoutDueAt, payoutPromise } from './time';
+import { chileToUtc, formatChile, payoutDueAt, payoutPromise } from './time';
 
 
 export interface Deps {
@@ -140,6 +142,8 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
       if (!c || c.verification_status !== 'verified') throw new DomainError('Ese limpiador no está disponible', 'invalid_input');
       if (input.mode === 'byoc' && c.invited_by !== userId) throw new DomainError('Ese limpiador no fue invitado por ti', 'invalid_input');
       if (input.mode === 'direct' && c.invited_by && c.invited_by !== userId) throw new DomainError('Ese limpiador no está disponible', 'invalid_input');
+      // a host's own cleaner always gets the own-cleaner terms: lower fee, no damage cover
+      if (c.invited_by === userId) input.mode = 'byoc';
       status = 'requested';
       knownCleaner = c.invited_by === userId || (await isKnownCleaner(tx, userId, input.cleanerId, settings));
     }
@@ -161,8 +165,8 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
     const tasks = buildChecklist(spec, input.type, input.extras, p.usage);
     for (const [i, t] of tasks.entries())
       await tx.query('insert into public.booking_tasks (booking_id, position, zone, label) values ($1,$2,$3,$4)', [b.id, i, t.zone, t.label]);
-    await tx.query('insert into public.booking_events (booking_id, actor_id, text) values ($1,$2,$3)', [b.id, userId, 'Reserva creada; esperando garantía de pago']);
-    return { id: b.id, code: b.code, price };
+    await tx.query('insert into public.booking_events (booking_id, actor_id, text) values ($1,$2,$3)', [b.id, userId, isPayLater(startsAt, now, settings) ? 'Limpieza programada; el pago se pide cerca de la fecha' : 'Reserva creada; esperando garantía de pago']);
+    return { id: b.id, code: b.code, price, payLater: isPayLater(startsAt, now, settings) };
   });
 }
 
@@ -185,6 +189,8 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
   const psp = method === 'transfer' ? deps.providers?.transfer : deps.payments;
   if (!psp) throw new DomainError('Método de pago no disponible', 'invalid_input');
   const prep = await asService(deps.sql, async (tx) => {
+    const settings = await loadSettings(tx);
+    if (method === 'transfer' && !settings.transferPayments) throw new DomainError('Método de pago no disponible', 'invalid_input');
     const [b] = await tx.query<BookingRow>('select * from public.bookings where id = $1', [bookingId]);
     if (!b || b.client_id !== userId) throw new DomainError('Reserva no encontrada', 'forbidden');
     if (b.payment_state !== 'pending' || !['open', 'requested'].includes(b.status))
@@ -194,7 +200,6 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
       // the host changes their mind: drop the transfer that has not been confirmed yet
       await tx.query(`update public.payments set state = 'failed', last_error = 'Reemplazado por otro método de pago', updated_at = now() where id = $1`, [existing.id]);
     } else if (existing) throw new DomainError('Ya hay un pago en proceso para esta reserva', 'conflict');
-    const settings = await loadSettings(tx);
     // prepay by transfer lowers the client fee for enabled accounts; any other method pays the list fee
     const [{ prepay_enabled: prepayEnabled }] = await tx.query<{ prepay_enabled: boolean }>('select prepay_enabled from public.profiles where id = $1', [userId]);
     const repriced = withPrepay(b.price, method === 'transfer' && prepayEnabled, settings);
@@ -615,29 +620,39 @@ export async function systemTick(deps: Deps) {
     }
   }
 
-  // unpaid bookings expire after 2 hours
-  const expired = await asService(deps.sql, (tx) =>
+  await requestScheduledPayments(deps, now);
+  await chargeExpiringHolds(deps, now);
+
+  // unpaid bookings expire after 2 hours (cleanings scheduled ahead: see requestScheduledPayments)
+  const expired = await asService(deps.sql, async (tx) =>
     tx.query(
       `update public.bookings set status = 'cancelled', version = version + 1, updated_at = now()
         where status in ('open', 'requested') and payment_state = 'pending' and created_at < $1::timestamptz - interval '2 hours'
+          and not (${SCHEDULED_AHEAD})
           and not exists (select 1 from public.payments p where p.booking_id = bookings.id and p.state = 'pending')
         returning id`,
-      [now.toISOString()],
+      [now.toISOString(), (await loadSettings(tx)).authorizeDaysBefore],
     ),
   );
   out.expired = expired.length;
 
   // transfers that never arrived: after 24 h, or 3 h before the job, release the slot
+  // (unless there is still time to pay a cleaning scheduled ahead)
   const stale = await asService(deps.sql, async (tx) => {
-    const rows = await tx.query<{ booking_id: string; client_id: string; code: string }>(
+    const rows = await tx.query<{ booking_id: string; client_id: string; code: string; starts_at: string }>(
       `update public.payments p set state = 'failed', last_error = 'Transferencia no recibida a tiempo', updated_at = now()
          from public.bookings b
         where b.id = p.booking_id and p.provider = 'transfer' and p.state = 'pending' and b.payment_state = 'pending'
           and (p.created_at < $1::timestamptz - interval '24 hours' or b.starts_at < $1::timestamptz + interval '3 hours')
-        returning p.booking_id, b.client_id, b.code`,
+        returning p.booking_id, b.client_id, b.code, b.starts_at`,
       [now.toISOString()],
     );
+    const s = await loadSettings(tx);
     for (const r of rows) {
+      if (isPayLater(r.starts_at, now, s)) {
+        await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [r.client_id, r.booking_id, `No recibimos la transferencia de la limpieza ${r.code}. Sigue programada y te pediremos el pago cerca de la fecha. Si ya transferiste, escríbenos.`]);
+        continue;
+      }
       await tx.query(`update public.bookings set status = 'cancelled', version = version + 1, updated_at = now() where id = $1 and status in ('open', 'requested')`, [r.booking_id]);
       await tx.query('insert into public.booking_events (booking_id, text) values ($1, $2)', [r.booking_id, 'Reserva cancelada: no se recibió la transferencia a tiempo']);
       await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [r.client_id, r.booking_id, `Cancelamos la reserva ${r.code} porque no recibimos la transferencia a tiempo. Si ya transferiste, escríbenos y te devolvemos el dinero.`]);
@@ -655,6 +670,83 @@ export async function systemTick(deps: Deps) {
 
   await processPaymentOps(deps);
   return out;
+}
+
+/** The booking was made before its payment could be held ($2: authorizeDaysBefore). */
+const SCHEDULED_AHEAD = `starts_at - created_at > make_interval(days => $2::int)`;
+const PAY_REQUESTED = 'Pago solicitado al cliente';
+const PAY_REMINDED = 'Recordatorio de pago enviado al cliente';
+
+/**
+ * Cleanings scheduled ahead are not paid when booked, because a card hold only lasts 7 days.
+ * Ask for the payment when it can be held, remind once, and release the date if it never comes.
+ */
+async function requestScheduledPayments(deps: Deps, now: Date) {
+  await asService(deps.sql, async (tx) => {
+    const s = await loadSettings(tx);
+    const due = await tx.query<BookingRow & { asked: boolean; reminded: boolean }>(
+      `select b.*, exists (select 1 from public.booking_events e where e.booking_id = b.id and e.text = $3) asked,
+              exists (select 1 from public.booking_events e where e.booking_id = b.id and e.text = $4) reminded
+         from public.bookings b
+        where b.status in ('open', 'requested') and b.payment_state = 'pending' and ${SCHEDULED_AHEAD}
+          and b.starts_at <= $1::timestamptz + make_interval(days => $2::int)
+          and not exists (select 1 from public.payments p where p.booking_id = b.id and p.state = 'pending')
+        order by b.starts_at limit 200 for update of b skip locked`,
+      [now.toISOString(), s.authorizeDaysBefore, PAY_REQUESTED, PAY_REMINDED],
+    );
+    for (const b of due) {
+      const hoursLeft = (new Date(b.starts_at).getTime() - now.getTime()) / 3_600_000;
+      const tell = async (event: string, text: string) => {
+        await tx.query('insert into public.booking_events (booking_id, text) values ($1, $2)', [b.id, event]);
+        await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [b.client_id, b.id, text]);
+      };
+      const by = formatChile(payLaterDates(b.starts_at, s).payBy, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      if (hoursLeft <= s.payDeadlineHours) {
+        await tx.query(`update public.bookings set status = 'cancelled', version = version + 1, updated_at = now() where id = $1`, [b.id]);
+        await tell('Limpieza liberada: no se pagó a tiempo', `Liberamos la limpieza ${b.code} porque no se pagó a tiempo. No se cobró nada. Si aún la necesitas, prográmala de nuevo.`);
+      } else if (hoursLeft <= s.payReminderHours) {
+        if (!b.reminded) await tell(PAY_REMINDED, `Último aviso: paga la limpieza ${b.code} antes del ${by} o liberaremos la fecha.`);
+      } else if (!b.asked) await tell(PAY_REQUESTED, `Ya puedes pagar la limpieza ${b.code}. Págala antes del ${by} para que la vean los limpiadores.`);
+    }
+  });
+}
+
+/**
+ * A card hold disappears after 7 days, and with it the cleaner's pay. If the booking is still not
+ * settled by then (a long claim), charge it: from there any refund is made from that charge.
+ */
+async function chargeExpiringHolds(deps: Deps, now: Date) {
+  const s = await asService(deps.sql, (tx) => loadSettings(tx));
+  const holds = await asService(deps.sql, (tx) =>
+    tx.query<{ id: string }>(
+      `select b.id from public.bookings b join public.payments p on p.booking_id = b.id and p.kind = 'booking' and p.state = 'authorized'
+        where b.payment_state = 'authorized' and b.status in ('open', 'requested', 'accepted', 'in_progress', 'submitted', 'disputed')
+          and p.created_at <= $1::timestamptz - make_interval(days => $2::int) order by p.created_at limit 20`,
+      [now.toISOString(), s.holdMaxDays],
+    ),
+  );
+  for (const { id } of holds) {
+    // the row stays locked during the charge, so nobody can settle the booking at the same time
+    await asService(deps.sql, async (tx) => {
+      const [b] = await tx.query<BookingRow>(`select * from public.bookings where id = $1 and payment_state = 'authorized' for update skip locked`, [id]);
+      const [pay] = b ? await tx.query<{ id: string; provider: string; provider_payment_id: string; amount: number; last_error: string | null }>(`select * from public.payments where booking_id = $1 and kind = 'booking' and state = 'authorized'`, [id]) : [];
+      if (!b || !pay) return;
+      const psp = deps.providers?.[pay.provider] ?? deps.payments;
+      try {
+        const r = await psp.capture(pay.provider_payment_id, pay.amount, `hold:${pay.id}`);
+        if (r.state !== 'captured') throw new PaymentError(`Estado inesperado: ${r.state}`, true);
+      } catch (e) {
+        await tx.query('update public.payments set last_error = $2, updated_at = now() where id = $1', [pay.id, (e as Error).message.slice(0, 500)]);
+        if (!pay.last_error)
+          for (const u of await staffIds(tx))
+            await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [u, id, `URGENTE: no pudimos cobrar la retención de la reserva ${b.code}, que está por vencer. Revisa el panel de pagos.`]);
+        return;
+      }
+      await tx.query(`update public.payments set state = 'captured', last_error = null, updated_at = now() where id = $1`, [pay.id]);
+      await tx.query(`select public.apply_booking_transition($1, $2, null, $3, '[]', '[]', $4, '[]')`, [
+        id, b.version, JSON.stringify({ payment_state: 'captured' }), JSON.stringify(['Pago cobrado antes de que venciera la retención; sigue en garantía hasta cerrar el caso'])]);
+    });
+  }
 }
 
 /** Execute pending PSP instructions from the outbox. Safe to run concurrently. */

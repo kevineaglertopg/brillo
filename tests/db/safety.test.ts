@@ -153,6 +153,28 @@ describe('incident reports and missing items', () => {
   });
 });
 
+describe("the host's own cleaner", () => {
+  it('pays the own-cleaner fee, gets no damage cover and adds nothing to the fund', async () => {
+    setClockTo(new Date());
+    const own = await signUp(db, 'own@x.cl', { role: 'cleaner', full_name: 'Rosa' });
+    await q(`update public.cleaner_profiles set verification_status = 'verified', conduct_version = '${CONDUCT_VERSION}', comunas = '{Providencia}', invited_by = $2 where user_id = $1`, [own, host]);
+    // even if it arrives as a direct request
+    const b = await createBooking(deps, host, { propertyId: propId, date: inDays(9), time: '18:00', type: 'turnover', mode: 'direct', cleanerId: own });
+    expect(b.price).toMatchObject({ feePct: 0.08, commissionPct: 0 });
+    expect((await q('select mode from public.bookings where id = $1', [b.id]))[0].mode).toBe('byoc');
+
+    const before = await guaranteeSummary(deps, 0.02);
+    await q(`update public.bookings set status = 'completed' where id = $1`, [b.id]);
+    expect((await guaranteeSummary(deps, 0.02)).reserved).toBe(before.reserved);
+
+    const [r] = await q<{ id: number }>(`insert into public.incident_reports (booking_id, reporter_id, reporter_role, kind, detail) values ($1, $2, 'client', 'property_damage', 'Se quebró la mesa del living') returning id`, [b.id, host]);
+    const close = { resolution: 'Se quebró por accidente.', outcome: 'accident' as const };
+    await expect(closeIncident(deps, support, Number(r.id), { ...close, compensationClp: 50000, compensationBy: 'naki_guarantee' })).rejects.toThrow(/propio limpiador/);
+    expect((await q('select status from public.incident_reports where id = $1', [r.id]))[0].status).toBe('open');
+    await closeIncident(deps, support, Number(r.id), { ...close, compensationClp: 50000, compensationBy: 'cleaner_agreement' });
+  });
+});
+
 describe('waitlist and metrics privacy', () => {
   it('signing up twice updates the entry; users cannot read the waitlist or metrics', async () => {
     await joinWaitlist(deps.sql, { email: 'Ana@Correo.cl', name: 'Ana', segment: 'host', comuna: 'Providencia', properties: 2 });

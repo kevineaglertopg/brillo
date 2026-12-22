@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Flash, PAYMENT, Reliability, StatusBadge, Stars, flashFrom } from '@/components/ui';
-import { DEFAULT_SETTINGS, computeSettlement, formatCLP, type BookingStatus } from '@/core';
+import { DEFAULT_SETTINGS, computeSettlement, formatCLP, isPayLater, payLaterDates, type BookingStatus } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
 import { bookingDetail, pendingTransfer } from '@/lib/queries';
 import { feeLabel } from '@/components/fee';
@@ -19,7 +19,7 @@ import { ConductReminder } from '@/components/conduct';
 import { ConductCard } from '@/components/conduct-card';
 import { conductTexts } from '@/core/conduct';
 import { RecordBadge } from '@/components/vetting';
-import { OUTCOMES, cleanerPromise, type Outcome } from '@/core/damage-policy';
+import { OUTCOMES, cleanerPromise, damageCovered, ownCleanerNotice, type Outcome } from '@/core/damage-policy';
 import { CLIENT_REPORT_DAYS, INCIDENT_KINDS, INCIDENT_KINDS_EN, KINDS_BY_ROLE } from '@/lib/services/safety';
 import { bookingIncidents } from '@/lib/queries';
 import { reportIncidentAction } from '../actions';
@@ -64,6 +64,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const isCleaner = b.cleaner_id === me.id;
   const isStaff = me.role === 'support' || me.role === 'admin';
   const unpaid = b.payment_state === 'pending';
+  const payLater = isPayLater(b.starts_at, new Date(), settings);
   const transfer = isClientOf(b, me.id) && unpaid ? await pendingTransfer(b.id) : null;
   const incidents = isClient || isCleaner || isStaff ? await bookingIncidents(me.id, b.id) : [];
   const done = d.tasks.filter((t) => t.done).length;
@@ -81,7 +82,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {b.deadline_at && ` · ${t('terminar antes de las', 'finish by')} ${fmt(b.deadline_at, { hour: '2-digit', minute: '2-digit' })}`}
             </p>
           </div>
-          <StatusBadge status={b.status} paymentPending={unpaid} />
+          <StatusBadge status={b.status} paymentPending={unpaid} payLater={payLater} />
         </div>
       </div>
       <Flash {...flash} />
@@ -103,7 +104,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           {transfer && <TransferPanel id={b.id} code={b.code} amount={transfer.amount} />}
-          <ActionPanel transferPending={!!transfer} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} minBeforePhotos={settings.minBeforePhotos} />
+          <ActionPanel transferPending={!!transfer} payDates={payLater ? payLaterDates(b.starts_at, settings) : null} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} minBeforePhotos={settings.minBeforePhotos} />
           <IncidentPanel b={b} isClient={isClient} isCleaner={isCleaner} incidents={incidents} />
 
           {d.access && (isCleaner || isClient || isStaff) && (
@@ -240,7 +241,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <Row k={t('Propiedad', 'Property')} v={`${tr(b.kind)} · ${b.beds}${t('D', 'bd')}/${b.baths}${t('B', 'ba')} · ${b.sqm} m² · ${b.comuna}`} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(b.price.durationHours).replace('.', ','), String(b.price.durationHours))} h`} />
             <Row k={t('Cliente', 'Client')} v={b.client_name} />
-            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} />{b.cleaner_record_checked && <> <RecordBadge /></>}</span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
+            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} />{b.cleaner_record_checked && <> <RecordBadge /></>}</span> : b.mode === 'market' ? (payLater && unpaid ? t('Se busca al pagar', 'Once it is paid') : t('Buscando…', 'Searching…')) : '—'} />
             {b.extras?.length > 0 && <Row k="Extras" v={b.extras.length} />}
           </section>
 
@@ -343,7 +344,9 @@ function Hidden({ id, type }: { id: string; type: string }) {
   );
 }
 
-async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct, minBeforePhotos }: {
+async function ActionPanel({ transferPending, payDates, d, me, isClient, isCleaner, isStaff, reviewHours, freeCancelHours, lateCancelPct, minBeforePhotos }: {
+  /** set while it is too early to hold the payment */
+  payDates: { payFrom: Date; payBy: Date } | null;
   transferPending: boolean; d: Detail; me: Me; isClient: boolean; isCleaner: boolean; isStaff: boolean; reviewHours: number; freeCancelHours: number; lateCancelPct: number; minBeforePhotos: number;
 }) {
   const { b } = d;
@@ -356,7 +359,15 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
 
   // ── client ──
   if (isClient) {
-    if (b.payment_state === 'pending' && !transferPending && ['open', 'requested'].includes(b.status))
+    const payable = b.payment_state === 'pending' && !transferPending && ['open', 'requested'].includes(b.status);
+    if (payable && payDates)
+      panels.push(
+        <Panel key="scheduled" title={t('Programada, sin pagar todavía', 'Scheduled, not paid yet')} tone="brand">
+          <p className="text-sm">{t(`El ${fmt(payDates.payFrom)} te pediremos el pago. Los limpiadores la verán cuando esté pagada. Si no la pagas antes del ${fmt(payDates.payBy)}, la fecha se libera sin costo.`, `We'll ask for the payment on ${fmt(payDates.payFrom)}. Cleaners will see it once it's paid. If you don't pay before ${fmt(payDates.payBy)}, the date is released at no cost.`)}</p>
+          <p className="mt-2 text-sm"><Link href={`/app/reservas/${b.id}/pagar`} className="underline">{t('Prefiero pagar ahora', "I'd rather pay now")}</Link>{t(': se cobra de inmediato y los limpiadores la ven hoy.', ': you are charged right away and cleaners see it today.')}</p>
+        </Panel>,
+      );
+    else if (payable)
       panels.push(
         <Panel key="pay" title={t('Falta garantizar el pago', 'Payment not secured yet')} tone="amber">
           <p className="text-sm">{t('Los limpiadores verán tu reserva cuando el pago quede retenido en garantía.', 'Cleaners will see your booking once the payment is held in escrow.')}</p>
@@ -403,7 +414,7 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
           </details>
         </Panel>,
       );
-    if (['open', 'requested', 'accepted'].includes(b.status) && b.payment_state !== 'pending') {
+    if (['open', 'requested', 'accepted'].includes(b.status) && !transferPending) {
       const late = b.status === 'accepted' && hoursLeft < freeCancelHours;
       panels.push(
         <Panel key="cancel" title={t('Cancelar', 'Cancel')}>
@@ -414,7 +425,9 @@ async function ActionPanel({ transferPending, d, me, isClient, isCleaner, isStaf
                   const pct = Math.round(lateCancelPct * 100);
                   return t(`Faltan menos de ${freeCancelHours} h: se cobrará el ${pct}% (${fee}) para compensar al limpiador.`, `Less than ${freeCancelHours} h to go: ${pct}% (${fee}) will be charged to compensate the cleaner.`);
                 })()
-              : t('Cancelación gratuita: la retención se libera completa.', 'Free cancellation: the hold is released in full.')}
+              : b.payment_state === 'pending'
+                ? t('No se ha cobrado nada. Puedes cancelarla sin costo.', 'Nothing has been charged. You can cancel at no cost.')
+                : t('Cancelación gratuita: la retención se libera completa.', 'Free cancellation: the hold is released in full.')}
           </p>
           <form action={bookingAction} className="mt-2"><Hidden id={b.id} type="cancel" /><button className="btn-danger btn-sm">{t('Cancelar reserva', 'Cancel booking')}</button></form>
         </Panel>,
@@ -574,6 +587,7 @@ async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail[
           ))}
         </ul>
       )}
+      {isClient && !damageCovered(b.mode) && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{ownCleanerNotice(lang)}</p>}
       {isClient && !incidents.length && (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-500">
           {conductTexts(lang).hostTips.map((tip) => <li key={tip}>{tip}</li>)}
@@ -582,7 +596,7 @@ async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail[
       {(cleanerCan || clientCan) && (
         <details className="mt-3 rounded-xl border border-slate-200 p-3">
           <summary className="cursor-pointer text-sm font-semibold">{isCleaner ? t('Reportar un daño accidental o un problema', 'Report accidental damage or a problem') : t('Reportar que falta algo o un problema de seguridad', 'Report a missing item or a safety problem')}</summary>
-          {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Si rompiste o dañaste algo sin querer, avísalo ahora con una foto (súbela en Fotos como "Antes" o "Después"). Reportarlo a tiempo no baja tu índice de cumplimiento.', 'If you broke or damaged something by accident, report it now with a photo (upload it under Photos as "Before" or "After"). Reporting it on time does not lower your reliability score.')} <b>{cleanerPromise(lang)}</b></p>}
+          {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Si rompiste o dañaste algo sin querer, avísalo ahora con una foto (súbela en Fotos como "Antes" o "Después"). Reportarlo a tiempo no baja tu índice de cumplimiento.', 'If you broke or damaged something by accident, report it now with a photo (upload it under Photos as "Before" or "After"). Reporting it on time does not lower your reliability score.')} {damageCovered(b.mode) && <b>{cleanerPromise(lang)}</b>}</p>}
           {isClient && b.status === 'submitted' && <p className="mt-2 text-xs text-slate-500">{t('Si falta un objeto, usa "Reportar un problema" más arriba con el motivo "Falta un objeto": así el pago sigue retenido.', 'If an item is missing, use "Report a problem" above with the reason "Missing item" so the payment stays on hold.')} {t('Lo mismo si algo se dañó: usa el motivo de daños.', 'The same if something was damaged: use the damage reason.')}</p>}
           <form action={reportIncidentAction} className="mt-3 space-y-3">
             <input type="hidden" name="bookingId" value={b.id} />

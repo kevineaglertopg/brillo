@@ -7,7 +7,7 @@
  * booking is settled. Cleaner payouts are a staff-approved bank transfer batch.
  *
  * ⚠️  Verify in the Mercado Pago sandbox before going live:
- *   - authorization lifetime for Chilean cards (we assume ≥ 5 days, see `authorizeDaysBefore`)
+ *   - authorization lifetime for Chilean cards (documented as 7 days; see `authorizeDaysBefore` and `holdMaxDays`)
  *   - partial capture support (`transaction_amount` lower than authorized on PUT)
  *   - whether a split/marketplace model (OAuth per cleaner + application_fee) is preferable
  *     after the legal review — it would let Mercado Pago pay cleaners directly.

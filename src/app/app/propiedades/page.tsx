@@ -20,7 +20,10 @@ export default async function Properties({ searchParams }: { searchParams: Promi
   const editing = props.find((p) => p.id === sp.editar);
   return (
     <div className="space-y-5">
-      <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
+        {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+      </div>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="grid content-start gap-3 sm:grid-cols-2">

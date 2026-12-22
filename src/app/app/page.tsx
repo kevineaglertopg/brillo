@@ -5,6 +5,7 @@ import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
+import { CalendarNotice } from './calendario/notice';
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -34,6 +35,7 @@ export default async function Dashboard() {
           <Stat label={t('En revisión', 'Under review')} value={all.filter((b) => b.status === 'disputed').length} />
           <Stat label={t('Pagado', 'Paid')} value={formatCLP(spent)} hint={t('Limpiezas completadas', 'Completed cleanings')} />
         </div>
+        <CalendarNotice userId={me.id} />
         {toReview.length > 0 && (
           <section>
             <h2 className="mb-2 font-semibold">{t('Necesitan tu aprobación', 'Need your approval')}</h2>

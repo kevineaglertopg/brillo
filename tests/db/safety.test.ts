@@ -211,11 +211,14 @@ describe('damage outcomes and identity blocking', () => {
     expect(g.claims).toBe(1);
   });
 
-  it('a cleaner with an expired background certificate cannot take jobs', async () => {
+  it('the record certificate is optional: an expired one only removes the badge, it never blocks jobs', async () => {
     await q(`update public.cleaner_profiles set background_checked = true, background_checked_at = (now() - interval '13 months')::date where user_id = $1`, [cleaner]);
     const { b } = await paidBooking(6);
-    await expect(performAction(deps, cleaner, b.id, { type: 'accept' })).rejects.toThrow(/antecedentes venció/);
-    await q(`update public.cleaner_profiles set background_checked_at = now()::date where user_id = $1`, [cleaner]);
     await performAction(deps, cleaner, b.id, { type: 'accept' });
+    await asUser(db, host);
+    const shown = (await db.query<{ ok: boolean }>(
+      `select (background_checked and (background_checked_at is null or background_checked_at > now() - interval '12 months')) ok from public.cleaner_profiles where user_id = $1`, [cleaner])).rows[0];
+    expect(shown.ok).toBe(false);
+    await asSuper(db);
   });
 });

@@ -2,19 +2,19 @@
 
 Estado: demo. No se ejecuta ninguna verificación real ni se guardan documentos. Todo lo legal debe revisarlo un abogado antes del lanzamiento, junto con la [política de reclamos](https://claude.ai/artifact/Eyt5TCCfWn7PDLVyh3dw4P).
 
-## 1. Seis verificaciones antes del primer trabajo
+## 1. Cinco verificaciones obligatorias y una opcional
 
 | Paso | Cómo se hace | Qué guarda Naki |
 |---|---|---|
 | Identidad | Selfie en vivo comparada con la cédula (videollamada; después, un proveedor) | Resultado y fecha |
-| Certificado de antecedentes | El limpiador lo saca gratis en registrocivil.cl ("fines especiales") y lo muestra; Naki valida el código de verificación | Solo la fecha de revisión. Vence a los 12 meses |
+| Certificado de antecedentes (**opcional**) | Si el limpiador quiere, lo saca gratis en registrocivil.cl ("fines especiales") y lo muestra; Naki valida el código de verificación. Gana la insignia "Antecedentes verificados", que el cliente ve al elegir limpiador y en la reserva | Solo la fecha de revisión. La insignia dura 12 meses |
 | Registro de inhabilidades para trabajar con menores (Ley 20.594) | Consulta por RUT en el Registro Civil | Que se hizo y la fecha |
 | Dos referencias laborales | Llamada de Soporte | Que se verificaron |
 | Compromiso y prueba | Código de conducta + política de daños + 5 casos prácticos + 3 casillas (incluye autorizar las verificaciones) | Versión aceptada y fecha |
 | Cuenta bancaria a su nombre | Mismo RUT que la cédula | Datos de pago |
 
-- El admin solo puede aprobar con las seis marcadas. Si la fecha del certificado tiene más de 12 meses, no deja guardarla.
-- Un limpiador con el certificado vencido no puede aceptar trabajos hasta renovarlo.
+- El admin aprueba con las cinco obligatorias marcadas. El certificado nunca bloquea el registro ni los trabajos; si vence, solo se pierde la insignia.
+- Por qué es opcional: la Dirección del Trabajo dice que en general no se puede exigir, salvo que sea indispensable para el cargo, y no hay una ley que lo pida para limpiadores (a diferencia de los conductores con la Ley Uber). Decisión de Kevin del 22-12-2026.
 - Un RUT solo puede estar en una cuenta.
 
 **Por qué no se guarda el certificado:** la Ley 21.719 (art. 25, vigente desde el 15-10-2027) reserva el tratamiento de datos penales a organismos públicos, y la Dirección del Trabajo limita pedirlo. El abogado debe confirmar si Naki puede siquiera pedir que se lo muestren.
@@ -53,7 +53,7 @@ En Casos → "Cerrar con resultado": resultado (accidente, daño no reportado, d
 Los clientes ahora pueden reportar "Daño en la propiedad" hasta 7 días después (antes solo objeto faltante).
 
 ## Pendiente para el abogado
-- Si Naki puede pedir que le muestren el certificado de antecedentes y consultar el registro de inhabilidades para trabajadores independientes.
+- Si Naki puede invitar a mostrar el certificado de antecedentes a cambio de una insignia, y si puede exigir la consulta del registro de inhabilidades a trabajadores independientes.
 - Si se puede cobrar al limpiador un robo o daño intencional, y qué debe decir su contrato.
 - Bloqueo de RUT y Ley 21.431 (aviso de 30 días a quien lleva 6 meses o más).
 - Monto del tope y si debe publicarse.

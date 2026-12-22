@@ -26,8 +26,9 @@ export async function updateCleanerAction(formData: FormData) {
       const bgDate = String(formData.get('background_checked_at') ?? '');
       const bgAt = checks.bg ? (/^\d{4}-\d{2}-\d{2}$/.test(bgDate) ? bgDate : new Date().toISOString().slice(0, 10)) : null;
       if (bgAt && backgroundExpired({ background_checked_at: bgAt })) throw new DomainError('Ese certificado de antecedentes ya venció: pide uno nuevo', 'invalid_input');
-      if (decision === 'verify' && !Object.values(checks).every(Boolean))
-        throw new DomainError('Para aprobar, marca las seis verificaciones', 'invalid_input');
+      // the criminal record certificate is optional (it only adds a badge)
+      if (decision === 'verify' && !(checks.id && checks.selfie && checks.minors && checks.refs && checks.pay))
+        throw new DomainError('Para aprobar, marca las cinco verificaciones obligatorias', 'invalid_input');
       await tx.query(
         `update public.cleaner_profiles set id_verified = $2, selfie_verified = $3, background_checked = $4, payout_ready = $5,
            minors_registry_checked = $7, references_checked = $8, background_checked_at = $9::date,

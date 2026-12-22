@@ -16,6 +16,7 @@ import { PhotoUpload } from './photo-upload';
 import { ConductReminder } from '@/components/conduct';
 import { ConductCard } from '@/components/conduct-card';
 import { conductTexts } from '@/core/conduct';
+import { RecordBadge } from '@/components/vetting';
 import { OUTCOMES, cleanerPromise, type Outcome } from '@/core/damage-policy';
 import { CLIENT_REPORT_DAYS, INCIDENT_KINDS, INCIDENT_KINDS_EN, KINDS_BY_ROLE } from '@/lib/services/safety';
 import { bookingIncidents } from '@/lib/queries';
@@ -237,7 +238,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <Row k={t('Propiedad', 'Property')} v={`${tr(b.kind)} · ${b.beds}${t('D', 'bd')}/${b.baths}${t('B', 'ba')} · ${b.sqm} m² · ${b.comuna}`} />
             <Row k={t('Duración estimada', 'Estimated duration')} v={`${t(String(b.price.durationHours).replace('.', ','), String(b.price.durationHours))} h`} />
             <Row k={t('Cliente', 'Client')} v={b.client_name} />
-            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} /></span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
+            <Row k={t('Limpiador', 'Cleaner')} v={b.cleaner_name ? <span>{b.cleaner_name} {b.cleaner_rating > 0 && <Stars value={Number(b.cleaner_rating)} />} <Reliability pct={b.cleaner_reliability} />{b.cleaner_record_checked && <> <RecordBadge /></>}</span> : b.mode === 'market' ? t('Buscando…', 'Searching…') : '—'} />
             {b.extras?.length > 0 && <Row k="Extras" v={b.extras.length} />}
           </section>
 

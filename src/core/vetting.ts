@@ -1,6 +1,11 @@
 /**
  * What every cleaner goes through before their first job.
  *
+ * The criminal record certificate is OPTIONAL: the Dirección del Trabajo says it
+ * can generally not be demanded, and no law requires it for cleaners (unlike
+ * drivers under the Ley Uber). Cleaners who share it get a "record checked"
+ * badge that clients see; not sharing it never blocks sign-up or jobs.
+ *
  * Privacy rule for every step: Naki records only the result and the date of a
  * check, never the document itself (cédula photo, certificate, etc.). The
  * background certificate is shown by the cleaner and checked against the
@@ -26,7 +31,7 @@ export interface VettingProfile {
 
 interface StepText { title: string; detail: string; keeps: string }
 
-export const VETTING_STEPS: { key: VettingKey; es: StepText; en: StepText }[] = [
+export const VETTING_STEPS: { key: VettingKey; optional?: boolean; es: StepText; en: StepText }[] = [
   {
     key: 'identity',
     es: {
@@ -42,14 +47,15 @@ export const VETTING_STEPS: { key: VettingKey; es: StepText; en: StepText }[] = 
   },
   {
     key: 'background',
+    optional: true,
     es: {
-      title: 'Certificado de antecedentes',
-      detail: `Lo sacas gratis en registrocivil.cl con tu ClaveÚnica ("para fines especiales") y nos lo muestras. Lo validamos con su código de verificación. Se renueva cada ${BACKGROUND_VALID_MONTHS} meses.`,
+      title: 'Certificado de antecedentes (opcional)',
+      detail: `No es obligatorio. Si quieres, lo sacas gratis en registrocivil.cl con tu ClaveÚnica ("para fines especiales") y nos lo muestras. Lo validamos con su código de verificación y ganas la insignia "Antecedentes verificados", que los clientes ven al elegir. Dura ${BACKGROUND_VALID_MONTHS} meses.`,
       keeps: 'No guardamos el certificado ni su contenido: solo la fecha en que lo revisamos.',
     },
     en: {
-      title: 'Criminal record certificate',
-      detail: `You get it free at registrocivil.cl with your ClaveÚnica ("for special purposes") and show it to us. We validate it with its verification code. It is renewed every ${BACKGROUND_VALID_MONTHS} months.`,
+      title: 'Criminal record certificate (optional)',
+      detail: `It is not required. If you want, you get it free at registrocivil.cl with your ClaveÚnica ("for special purposes") and show it to us. We validate it with its verification code and you earn the "Record checked" badge, which clients see when choosing. It lasts ${BACKGROUND_VALID_MONTHS} months.`,
       keeps: 'We do not keep the certificate or its contents: only the date we checked it.',
     },
   },
@@ -114,7 +120,7 @@ export function backgroundExpiresAt(p: Pick<VettingProfile, 'background_checked_
   return d;
 }
 
-/** True when the certificate was checked on a known date that is now too old. */
+/** True when the certificate was checked on a known date that is now too old (the badge goes away). */
 export function backgroundExpired(p: Pick<VettingProfile, 'background_checked_at'>, now = new Date()): boolean {
   const exp = backgroundExpiresAt(p);
   return exp != null && exp <= now;
@@ -130,5 +136,14 @@ export function vettingStatus(p: VettingProfile, conductOk: boolean, now = new D
     payout: p.payout_ready,
   };
   const steps = VETTING_STEPS.map((s) => ({ ...s, done: done[s.key] }));
-  return { steps, doneCount: steps.filter((s) => s.done).length, allDone: steps.every((s) => s.done), expired: p.background_checked && backgroundExpired(p, now) };
+  const required = steps.filter((s) => !s.optional);
+  return {
+    steps,
+    doneCount: required.filter((s) => s.done).length,
+    requiredCount: required.length,
+    allDone: required.every((s) => s.done),
+    /** the optional certificate was shared and is still valid: show the badge */
+    recordChecked: done.background,
+    expired: p.background_checked && backgroundExpired(p, now),
+  };
 }

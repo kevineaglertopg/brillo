@@ -98,7 +98,8 @@ export async function bookingDetail(uid: string, id: string) {
     const [b] = await tx.query<Record<string, any>>(
       `select b.*, p.name property_name, p.kind, p.usage, p.sqm, p.beds, p.baths, p.notes property_notes, p.owner_id,
               k.full_name cleaner_name, c.full_name client_name,
-              cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs, cp.reliability_pct cleaner_reliability
+              cp.rating_avg cleaner_rating, cp.rating_count cleaner_reviews, cp.jobs_completed cleaner_jobs, cp.reliability_pct cleaner_reliability,
+              (cp.background_checked and (cp.background_checked_at is null or cp.background_checked_at > now() - interval '12 months')) cleaner_record_checked
          from public.bookings b join public.properties p on p.id = b.property_id
          left join public.profiles k on k.id = b.cleaner_id
          left join public.profiles c on c.id = b.client_id
@@ -136,9 +137,10 @@ export function disputeQueue(uid: string) {
 }
 
 export function verifiedCleaners(uid: string, comuna?: string) {
-  return userQuery<{ user_id: string; full_name: string; rating_avg: string; rating_count: number; jobs_completed: number; reliability_pct: number | null; comunas: string[]; bio: string; invited_by: string | null }>(
+  return userQuery<{ user_id: string; full_name: string; rating_avg: string; rating_count: number; jobs_completed: number; reliability_pct: number | null; comunas: string[]; bio: string; invited_by: string | null; record_checked: boolean }>(
     uid,
-    `select c.user_id, p.full_name, c.rating_avg, c.rating_count, c.jobs_completed, c.reliability_pct, c.comunas, c.bio, c.invited_by
+    `select c.user_id, p.full_name, c.rating_avg, c.rating_count, c.jobs_completed, c.reliability_pct, c.comunas, c.bio, c.invited_by,
+            (c.background_checked and (c.background_checked_at is null or c.background_checked_at > now() - interval '12 months')) record_checked
        from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
       where c.verification_status = 'verified' and not p.suspended and ($2::text is null or $2 = any(c.comunas))
         and (c.invited_by is null or c.invited_by = $1)

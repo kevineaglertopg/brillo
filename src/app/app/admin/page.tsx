@@ -183,7 +183,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                   <td colSpan={3} className="py-2">
                     <form action={updateCleanerAction} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                       <input type="hidden" name="userId" value={c.user_id} />
-                      {([['id_verified', t('Cédula', 'ID card')], ['selfie_verified', 'Selfie'], ['background_checked', t('Antecedentes', 'Record certificate')], ['minors_registry_checked', t('Reg. inhabilidades', 'Minors registry')], ['references_checked', t('Referencias', 'References')], ['payout_ready', t('Cuenta/RUT', 'Account/RUT')]] as const).map(([k, l]) => (
+                      {([['id_verified', t('Cédula', 'ID card')], ['selfie_verified', 'Selfie'], ['background_checked', t('Antecedentes (opcional)', 'Record certificate (optional)')], ['minors_registry_checked', t('Reg. inhabilidades', 'Minors registry')], ['references_checked', t('Referencias', 'References')], ['payout_ready', t('Cuenta/RUT', 'Account/RUT')]] as const).map(([k, l]) => (
                         <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={c[k]} />{l}</label>
                       ))}
                       <label className="flex items-center gap-1" title={t('Fecha en que revisaste el certificado (vence en 12 meses). No se guarda el documento.', 'Date you checked the certificate (expires in 12 months). The document is not kept.')}>{t('revisado el', 'checked on')}<input type="date" name="background_checked_at" defaultValue={c.background_checked_at ?? ''} className="input w-auto py-0.5 text-xs" /></label>

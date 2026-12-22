@@ -6,7 +6,7 @@ import { formatCLP } from '@/core/pricing';
 import { useI18n } from '@/lib/i18n/client';
 
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
-interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null }
+interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null; record_checked?: boolean }
 
 export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty, fixedCleanerId }: {
   /** frequent clients (Plus/Pro): their usual cleaner, proposed by default */
@@ -135,7 +135,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
               <label className="label">{t('Limpiador', 'Cleaner')}
                 <select className="input" name="cleanerId" value={cleanerId} onChange={(e) => setCleanerId(e.target.value)} required>
                   <option value="">{t('Elige…', 'Choose…')}</option>
-                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? t('⭐ Tu limpiadora fija: ', '⭐ Your regular cleaner: ') : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? t('nuevo', 'new') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.jobs_completed} {t('trabajos', 'jobs')}</option>)}
+                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? t('⭐ Tu limpiadora fija: ', '⭐ Your regular cleaner: ') : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? t('nuevo', 'new') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.jobs_completed} {t('trabajos', 'jobs')}{c.record_checked ? t(' · 🛡️ antecedentes verificados', ' · 🛡️ record checked') : ''}</option>)}
                 </select>
               </label>
             ) : (

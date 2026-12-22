@@ -15,14 +15,15 @@ const base: VettingProfile = {
 };
 
 describe('vetting', () => {
-  it('all six steps done means ready; a certificate older than 12 months expires', () => {
+  it('five required steps; the certificate is optional and only adds a badge that expires after 12 months', () => {
     const now = new Date('2026-12-22T12:00:00Z');
-    expect(vettingStatus(base, true, now)).toMatchObject({ allDone: true, doneCount: 6, expired: false });
+    expect(vettingStatus(base, true, now)).toMatchObject({ allDone: true, doneCount: 5, requiredCount: 5, recordChecked: true, expired: false });
     expect(vettingStatus(base, false, now).allDone).toBe(false);
+    // without the certificate the cleaner is still fully verified, just without the badge
+    expect(vettingStatus({ ...base, background_checked: false, background_checked_at: null }, true, now)).toMatchObject({ allDone: true, recordChecked: false });
     const later = new Date('2027-06-02T12:00:00Z');
     const s = vettingStatus(base, true, later);
-    expect(s.expired).toBe(true);
-    expect(s.steps.find((x) => x.key === 'background')!.done).toBe(false);
+    expect(s).toMatchObject({ expired: true, recordChecked: false, allDone: true });
     // legacy rows without a date are not treated as expired
     expect(backgroundExpired({ background_checked_at: null }, later)).toBe(false);
   });

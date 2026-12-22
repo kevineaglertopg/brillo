@@ -280,9 +280,8 @@ const EXACT: Record<string, string> = {
   'Solo Soporte puede cerrar reportes': 'Only Support can close reports',
   'Ese RUT ya está registrado en otra cuenta. Si es tuyo, escribe a Soporte.': 'That RUT is already registered to another account. If it is yours, write to Support.',
   'No podemos registrar este RUT. Escribe a Soporte.': 'We cannot register this RUT. Write to Support.',
-  'Tu certificado de antecedentes venció. Renuévalo en registrocivil.cl y muéstraselo a Soporte para seguir tomando trabajos.': 'Your criminal record certificate expired. Renew it at registrocivil.cl and show it to Support to keep taking jobs.',
   'Ese certificado de antecedentes ya venció: pide uno nuevo': 'That criminal record certificate has already expired: ask for a new one',
-  'Para aprobar, marca las seis verificaciones': 'To approve, tick all six checks',
+  'Para aprobar, marca las cinco verificaciones obligatorias': 'To approve, tick the five required checks',
   // ── safety, conduct and waitlist (PR 4) ──
   'Daño accidental': 'Accidental damage',
   'Objeto faltante': 'Missing item',

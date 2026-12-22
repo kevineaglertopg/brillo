@@ -24,7 +24,7 @@ export default async function ConductPage() {
       <Link href="/"><Logo /></Link>
       <article className="mt-6 space-y-5">
         <h1 className="h1">{t('Quién entra a tu casa', 'Who comes into your home')}</h1>
-        <p className="text-slate-600">{t('Cada limpiador de Naki pasa por seis verificaciones, acepta un código de conducta y sabe qué hacer si algo se daña. Así los clientes pueden confiar en quien entra a su casa, y quienes hacen bien su trabajo quedan protegidos ante reclamos injustos.', 'Every Naki cleaner goes through six checks, accepts a code of conduct and knows what to do if something gets damaged. That way clients can trust whoever comes into their home, and people who do good work are protected from unfair claims.')}</p>
+        <p className="text-slate-600">{t('Cada limpiador de Naki pasa por cinco verificaciones obligatorias, acepta un código de conducta y sabe qué hacer si algo se daña. Así los clientes pueden confiar en quien entra a su casa, y quienes hacen bien su trabajo quedan protegidos ante reclamos injustos.', 'Every Naki cleaner goes through five required checks, accepts a code of conduct and knows what to do if something gets damaged. That way clients can trust whoever comes into their home, and people who do good work are protected from unfair claims.')}</p>
         <section id="verificacion" className="space-y-3">
           <h2 className="text-lg font-bold">{t('1. Cómo verificamos a cada limpiador', '1. How we vet every cleaner')}</h2>
           <VettingSteps />

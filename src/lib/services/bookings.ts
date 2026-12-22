@@ -19,7 +19,6 @@ import {
   nextClientLevel,
   withPrepay,
   conductAccepted,
-  backgroundExpired,
   maskContacts,
   type ClientLevel,
   quote,
@@ -336,14 +335,9 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
           [userId, bookingId, row.starts_at, new Date(new Date(row.starts_at).getTime() + row.price.durationHours * 3_600_000).toISOString()],
         );
         if (actor.role === 'cleaner') {
-          const [cp] = await tx.query<{ conduct_version: string | null; background_checked_at: string | null }>(
-            'select conduct_version, background_checked_at from public.cleaner_profiles where user_id = $1',
-            [userId],
-          );
+          const [cp] = await tx.query<{ conduct_version: string | null }>('select conduct_version from public.cleaner_profiles where user_id = $1', [userId]);
           if (!conductAccepted(cp?.conduct_version))
             throw new DomainError('Antes de tomar trabajos debes leer y aceptar el código de conducta (en Mi perfil).', 'forbidden');
-          if (cp && backgroundExpired(cp, now))
-            throw new DomainError('Tu certificado de antecedentes venció. Renuévalo en registrocivil.cl y muéstraselo a Soporte para seguir tomando trabajos.', 'forbidden');
         }
         const loyalty = actor.role === 'cleaner' ? commissionFor(await trackRecord(tx, userId, row.client_id), settings) : null;
         domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason };

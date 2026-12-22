@@ -76,7 +76,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         </section>
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Verificación', 'Verification')}</h2><Badge className={cls}>{label}</Badge></div>
-          <p className="text-xs text-slate-500">{t(`${vet.doneCount} de ${vet.steps.length} pasos listos.`, `${vet.doneCount} of ${vet.steps.length} steps done.`)}{bgExp && ` ${t('Tu certificado de antecedentes vence el', 'Your criminal record certificate expires on')} ${bgExp.toLocaleDateString(locale)}.`}</p>
+          <p className="text-xs text-slate-500">{t(`${vet.doneCount} de ${vet.requiredCount} pasos obligatorios listos.`, `${vet.doneCount} of ${vet.requiredCount} required steps done.`)}{bgExp && vet.recordChecked && ` ${t('Tu insignia de antecedentes dura hasta el', 'Your record badge lasts until')} ${bgExp.toLocaleDateString(locale)}.`}</p>
           <VettingSteps done={Object.fromEntries(vet.steps.map((s) => [s.key, s.done]))} expired={vet.expired} compact />
           <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
             {t('La verificación la hace el equipo de Naki en una videollamada corta: muestras tu cédula y tu certificado de antecedentes, y no se guardan copias. Para agendarla, escribe a soporte@naki.cl. Más adelante se hará con un proveedor de verificación de identidad.', 'The Naki team does the verification in a short video call: you show your ID card and your criminal record certificate, and no copies are kept. To book it, write to soporte@naki.cl. Later it will be done with an identity verification provider.')}

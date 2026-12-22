@@ -9,15 +9,16 @@ export async function VettingSteps({ done, expired, compact }: { done?: Partial<
       {VETTING_STEPS.map((s, i) => {
         const x = s[lang];
         const ok = done?.[s.key];
-        const mark = done ? (ok ? '✓' : s.key === 'background' && expired ? '!' : '○') : String(i + 1);
-        const cls = done ? (ok ? 'bg-green-100 text-green-800' : s.key === 'background' && expired ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500') : 'bg-brand-50 text-brand-700';
+        const mark = done ? (ok ? '✓' : s.key === 'background' && expired ? '!' : s.optional ? '·' : '○') : String(i + 1);
+        const cls = done ? (ok ? 'bg-green-100 text-green-800' : s.key === 'background' && expired ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500') : s.optional ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-700';
         return (
           <li key={s.key} className="flex gap-3">
             <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${cls}`}>{mark}</span>
             <div>
               <p className="font-semibold">
                 {x.title}
-                {s.key === 'background' && expired && <span className="ml-2 text-xs font-normal text-red-700">{t('Vencido: renuévalo para seguir tomando trabajos', 'Expired: renew it to keep taking jobs')}</span>}
+                {s.key === 'background' && expired && <span className="ml-2 text-xs font-normal text-amber-700">{t('Vencido: renuévalo para recuperar la insignia', 'Expired: renew it to get the badge back')}</span>}
+                {s.key === 'background' && done && ok && <span className="ml-2"><RecordBadge /></span>}
               </p>
               {!compact && <p className="text-sm text-slate-600">{x.detail}</p>}
               <p className="text-xs text-slate-500">🔒 {x.keeps}</p>
@@ -64,4 +65,10 @@ export async function DamagePolicyTable({ capClp, forCleaner }: { capClp: number
       </p>
     </div>
   );
+}
+
+/** Shown to clients next to a cleaner who shared a valid criminal record certificate. */
+export async function RecordBadge() {
+  const { t } = await getI18n();
+  return <span title={t('Mostró un certificado de antecedentes vigente (validado por Naki)', 'Showed a valid criminal record certificate (checked by Naki)')} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">🛡️ {t('Antecedentes verificados', 'Record checked')}</span>;
 }

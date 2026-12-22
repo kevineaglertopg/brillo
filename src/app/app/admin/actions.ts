@@ -6,6 +6,7 @@ import { asService } from '@/lib/db/sql';
 import { act, deps } from '@/lib/server';
 import { confirmTransfer, markPayoutsPaid, markRefundsDone, systemTick } from '@/lib/services/bookings';
 import { DomainError, backgroundExpired } from '@/core';
+import { automationTick } from '@/lib/services/automation';
 import { setPrepay } from '@/lib/services/clients';
 
 export async function markPayoutsAction(formData: FormData) {
@@ -50,8 +51,8 @@ export async function updateCleanerAction(formData: FormData) {
 export async function runTickAction() {
   await requireMe('admin');
   await act(async () => {
-    const r = await systemTick(deps());
-    if (r.released + r.escalated + r.expired === 0) return;
+    await systemTick(deps());
+    await automationTick(deps());
   }, '/app/admin', 'Tareas programadas ejecutadas');
 }
 

@@ -31,9 +31,10 @@ import {
   type PlatformSettings,
   type TransitionResult,
 } from '@/core';
-import { asService, asUser, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
+import { asService, asUser, isMissingTable, isVersionConflict, VersionConflictError, type Sql } from '@/lib/db/sql';
 import { PaymentError, type PaymentProvider } from '@/lib/payments/types';
 import { chileToUtc, formatChile, payoutDueAt, payoutPromise } from './time';
+import { startReplacement } from './replacements';
 
 
 export interface Deps {
@@ -253,7 +254,7 @@ export async function authorizePayment(deps: Deps, userId: string, bookingId: st
 }
 
 /** A job that was a direct request is now open: tell the comuna's cleaners. */
-async function notifyCleanersOfOpenJob(tx: Sql, b: BookingRow, text = `Nuevo trabajo disponible en ${b.comuna} (${b.code}).`) {
+export async function notifyCleanersOfOpenJob(tx: Sql, b: BookingRow, text = `Nuevo trabajo disponible en ${b.comuna} (${b.code}).`) {
   const cleaners = await tx.query<{ user_id: string }>(
     `select c.user_id from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
       where c.verification_status = 'verified' and not p.suspended and $1 = any(c.comunas)
@@ -381,11 +382,17 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
       ]);
     await disputeThread(tx, row, action, actor);
     if (['resolve', 'reassign'].includes(action.type)) await audit(tx, userId, `Soporte: ${action.type}`, `${row.code} ${JSON.stringify(action)}`);
-    return r;
+    return Object.assign(r, { cleanerLeft: row.cleaner_id === userId && r.next.status === 'open' });
   }).catch((e) => {
     if (isVersionConflict(e)) throw new VersionConflictError();
     throw e;
   });
+
+  // the cancellation already happened: a problem here must not look like it failed (the guarantee still covers the job)
+  if (result.cleanerLeft)
+    await startReplacement(deps, bookingId, userId).catch((e) => {
+      if (!isMissingTable(e)) console.error('replacement', e);
+    });
 
   if (result.effects.payments.length || result.effects.ledger.length) await processPaymentOps(deps).catch(() => undefined);
   return result.next;

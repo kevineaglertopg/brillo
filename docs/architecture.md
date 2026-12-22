@@ -43,5 +43,5 @@ Browser ──► Next.js 16 (App Router, server actions)
 2. Identity verification provider (cédula + selfie) instead of manual admin checks.
 3. Airbnb calendar: see [airbnb-calendar.md](airbnb-calendar.md). Other calendars (Booking.com) are not supported, and the unused `properties.ical_url` column can be dropped.
 4. Recurring bookings (`recurrence`, `series_id` columns exist; generator not built).
-5. Email/WhatsApp notifications (in-app notifications only today).
+5. Real providers for payouts, WhatsApp and receipts: simulated today, see [automatizacion.md](automatizacion.md).
 6. Realtime chat (currently refresh-based).

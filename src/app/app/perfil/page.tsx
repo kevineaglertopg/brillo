@@ -8,7 +8,10 @@ import { asService } from '@/lib/db/sql';
 import { cleanerEarnings, cleanerProfile } from '@/lib/queries';
 import { loadSettings } from '@/lib/services/bookings';
 import { payoutDueAt, payoutPromise } from '@/lib/services/time';
-import { saveCleanerProfileAction } from './actions';
+import { saveCleanerProfileAction, savePayoutAccountAction } from './actions';
+import { ACCOUNT_TYPES, BANKS } from '@/core/automation';
+import { devAuth } from '@/lib/auth';
+import { payoutAccount } from '@/lib/services/payouts';
 import { ConductCard } from '@/components/conduct-card';
 import { conductAccepted } from '@/core/conduct';
 import { backgroundExpiresAt, vettingStatus, type VettingProfile } from '@/core/vetting';
@@ -31,7 +34,7 @@ const EQUIPMENT = ['Aspiradora', 'Mopa y balde', 'Productos ecológicos', 'Planc
 export default async function Profile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('cleaner');
   const { t, tr, lang, locale } = await getI18n();
-  const [p, earnings, settings] = await Promise.all([cleanerProfile(me.id), cleanerEarnings(me.id), asService(getSql(), loadSettings)]);
+  const [p, earnings, settings, payout] = await Promise.all([cleanerProfile(me.id), cleanerEarnings(me.id), asService(getSql(), loadSettings), payoutAccount(getSql(), me.id)]);
   const record: CleanerTrackRecord = {
     jobsCompleted: earnings.record?.jobs_completed ?? 0,
     reliabilityPct: earnings.record?.reliability_pct ?? null,
@@ -111,6 +114,31 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           </fieldset>
           <button className="btn-primary">{t('Guardar', 'Save')}</button>
         </form>
+        {payout.available && (
+          <form id="cuenta" action={savePayoutAccountAction} className="card space-y-3 self-start">
+            <h2 className="h2">{t('Cuenta para tus pagos', 'Account for your payouts')}</h2>
+            {payout.account ? (
+              <p className="rounded-xl bg-slate-50 p-3 text-sm">{t('Te pagamos en', 'We pay you at')} <b>{payout.account.bank}</b>, {t(...ACCOUNT_TYPES[payout.account.type]).toLowerCase()} <b className="tabular-nums">{payout.account.masked}</b></p>
+            ) : (
+              <p className="rounded-xl bg-hold-100 p-3 text-sm">{t('Sin una cuenta no podemos transferirte.', "We can't pay you without an account.")}</p>
+            )}
+            {devAuth() && <p className="text-xs font-semibold text-amber-800">{t('Esto es una demostración: escribe datos inventados.', 'This is a demo: enter made-up details.')}</p>}
+            <label className="label">{t('Banco', 'Bank')}
+              <select name="bank" className="input" required defaultValue={payout.account?.bank ?? ''}>
+                <option value="" disabled>{t('Elige tu banco', 'Choose your bank')}</option>
+                {BANKS.map((b) => <option key={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className="label">{t('Tipo de cuenta', 'Account type')}
+              <select name="accountType" className="input" defaultValue={payout.account?.type ?? 'vista'}>
+                {Object.entries(ACCOUNT_TYPES).map(([k, v]) => <option key={k} value={k}>{t(...v)}</option>)}
+              </select>
+            </label>
+            <label className="label">{t('Número de cuenta', 'Account number')}<input name="accountNumber" className="input" inputMode="numeric" autoComplete="off" required maxLength={30} /></label>
+            <p className="text-xs text-slate-500">{t('Debe estar a tu nombre y con tu RUT. Si es CuentaRUT, el número es tu RUT sin el dígito verificador. Solo lo usamos para pagarte.', 'It must be in your name and RUT. For a CuentaRUT, the number is your RUT without the check digit. We only use it to pay you.')}</p>
+            <button className="btn-primary">{payout.account ? t('Cambiar cuenta', 'Change account') : t('Guardar cuenta', 'Save account')}</button>
+          </form>
+        )}
       </div>
     </div>
   );

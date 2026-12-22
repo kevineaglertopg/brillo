@@ -40,6 +40,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">{t('Administración', 'Admin')}</h1>
         <div className="flex flex-wrap gap-2">
+          <Link href="/app/admin/automatizacion" className="btn-primary btn-sm">{t('Tu día y automatización', 'Your day and automation')}</Link>
           <Link href="/app/admin/metricas" className="btn btn-sm">📊 {t('Métricas y lista de espera', 'Metrics and waitlist')}</Link>
           <form action={runTickAction}><button className="btn btn-sm">{t('Ejecutar tareas programadas ahora', 'Run scheduled tasks now')}</button></form>
         </div>

@@ -23,7 +23,7 @@ npm run dev        # en otra terminal → http://localhost:3000
 ## Pruebas
 
 ```bash
-npm test           # 107 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio, adaptador de Mercado Pago
+npm test           # 132 pruebas: dominio, RLS en Postgres real (PGlite), flujos completos del servicio, adaptador de Mercado Pago
 npm run typecheck
 npm run build
 ```

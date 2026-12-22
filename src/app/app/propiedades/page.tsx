@@ -23,13 +23,16 @@ export default async function Properties({ searchParams }: { searchParams: Promi
   const editing = props.find((p) => p.id === sp.editar);
   return (
     <div className="space-y-5">
-      <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
+        {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+      </div>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
-      <details className="card border-indigo-200 bg-indigo-50/50 text-sm">
+      <details className="card border-brand-200 bg-brand-50 text-sm">
         <summary className="cursor-pointer font-semibold">🔒 {t('Cómo cuidar tu propiedad en cada limpieza', 'How to protect your property at every cleaning')}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
           {hostTips.map((tip) => <li key={tip}>{tip}</li>)}
-          <li>{t('Cada limpiador verificó identidad y antecedentes y aceptó nuestro', 'Every cleaner verified their identity and background and accepted our')} <Link href="/conducta" className="underline">{t('código de conducta', 'code of conduct')}</Link>.</li>
+          <li>{t('Cada limpiador verificó su identidad y referencias y aceptó nuestro', 'Every cleaner verified their identity and references and accepted our')} <Link href="/conducta" className="underline">{t('código de conducta', 'code of conduct')}</Link>.</li>
         </ul>
       </details>
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">

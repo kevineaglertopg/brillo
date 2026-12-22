@@ -560,7 +560,7 @@ async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail[
   if (!incidents.length && !cleanerCan && !clientCan && !isClient) return null;
   return (
     <section className="card">
-      <h2 className="font-semibold">{isCleaner ? t('¿Pasó algo durante el trabajo?', 'Did something happen during the job?') : t('Seguridad y reportes', 'Safety and reports')}</h2>
+      <h2 className="h2">{isCleaner ? t('¿Pasó algo durante el trabajo?', 'Did something happen during the job?') : t('Seguridad y reportes', 'Safety and reports')}</h2>
       {incidents.length > 0 && (
         <ul className="mt-2 space-y-2 text-sm">
           {incidents.map((i) => (

@@ -5,6 +5,7 @@ import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
+import { CalendarNotice } from './calendario/notice';
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -41,6 +42,7 @@ export default async function Dashboard() {
           <Stat label={t('En revisión', 'Under review')} value={all.filter((b) => b.status === 'disputed').length} />
           <Stat label={t('Pagado', 'Paid')} value={formatCLP(spent)} hint={t('Limpiezas completadas', 'Completed cleanings')} />
         </div>
+        <CalendarNotice userId={me.id} />
         {unpaid.length > 0 && (
           <section>
             <h2 className="mb-2 h2">{t('Falta confirmar el pago', 'Payment not confirmed yet')}</h2>
@@ -67,7 +69,7 @@ export default async function Dashboard() {
         {!verified && (
           <div className="card border-hold bg-hold-100">
             <p className="font-semibold text-ink">{t('Completa tu verificación para empezar a recibir trabajos', 'Complete your verification to start getting jobs')}</p>
-            <p className="mt-1 text-sm text-slate-700">{t('Necesitamos tu identidad, una selfie, tu certificado de antecedentes y tu cuenta para recibir pagos.', 'We need your ID, a selfie, your background check certificate and your payout account.')}</p>
+            <p className="mt-1 text-sm text-slate-700">{t('Necesitamos tu identidad, una selfie, tus referencias y tu cuenta para recibir pagos.', 'We need your ID, a selfie, your references and your payout account.')}</p>
             <Link href="/app/perfil" className="btn mt-3">{t('Ver mi verificación', 'See my verification')}</Link>
           </div>
         )}

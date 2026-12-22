@@ -41,7 +41,7 @@ Browser ──► Next.js 16 (App Router, server actions)
 
 1. Mercado Pago sandbox validation (authorization lifetime, partial capture), or the split/OAuth model depending on legal advice.
 2. Identity verification provider (cédula + selfie) instead of manual admin checks.
-3. iCal sync from Airbnb calendars to auto-create turnovers (`properties.ical_url` exists, sync not built).
+3. Airbnb calendar: see [airbnb-calendar.md](airbnb-calendar.md). Other calendars (Booking.com) are not supported, and the unused `properties.ical_url` column can be dropped.
 4. Recurring bookings (`recurrence`, `series_id` columns exist; generator not built).
 5. Email/WhatsApp notifications (in-app notifications only today).
 6. Realtime chat (currently refresh-based).

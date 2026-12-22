@@ -26,19 +26,19 @@ export default async function ConductPage() {
         <h1 className="h1">{t('Quién entra a tu casa', 'Who comes into your home')}</h1>
         <p className="text-slate-600">{t('Cada limpiador de Naki pasa por cinco verificaciones obligatorias, acepta un código de conducta y sabe qué hacer si algo se daña. Así los clientes pueden confiar en quien entra a su casa, y quienes hacen bien su trabajo quedan protegidos ante reclamos injustos.', 'Every Naki cleaner goes through five required checks, accepts a code of conduct and knows what to do if something gets damaged. That way clients can trust whoever comes into their home, and people who do good work are protected from unfair claims.')}</p>
         <section id="verificacion" className="space-y-3">
-          <h2 className="text-lg font-bold">{t('1. Cómo verificamos a cada limpiador', '1. How we vet every cleaner')}</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight">{t('1. Cómo verificamos a cada limpiador', '1. How we vet every cleaner')}</h2>
           <VettingSteps />
         </section>
         <section id="codigo" className="space-y-3">
-          <h2 className="text-lg font-bold">{t('2. Código de conducta', '2. Code of conduct')}</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight">{t('2. Código de conducta', '2. Code of conduct')}</h2>
           <ConductRules />
         </section>
         <section id="danos" className="space-y-3">
-          <h2 className="text-lg font-bold">{t('3. Si algo se daña o falta: quién responde', '3. If something gets damaged or goes missing: who answers')}</h2>
+          <h2 className="font-display text-2xl font-bold tracking-tight">{t('3. Si algo se daña o falta: quién responde', '3. If something gets damaged or goes missing: who answers')}</h2>
           <DamagePolicyTable capClp={settings.damageGuaranteeCapClp} />
         </section>
         <section className="card">
-          <h2 className="font-semibold">{t('Para clientes: cómo cuidar tu propiedad', 'For clients: how to look after your property')}</h2>
+          <h2 className="h2">{t('Para clientes: cómo cuidar tu propiedad', 'For clients: how to look after your property')}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
             {conductTexts(lang).hostTips.map((x) => <li key={x}>{x}</li>)}
           </ul>

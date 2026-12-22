@@ -33,7 +33,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       <Flash {...await flashFrom(searchParams)} />
       <section className="card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">{t('Garantía Naki (últimos 12 meses)', 'Naki guarantee (last 12 months)')}</h2>
+          <h2 className="h2">{t('Garantía Naki (últimos 12 meses)', 'Naki guarantee (last 12 months)')}</h2>
           <span className="text-xs text-slate-500">{t(`Tope por evento ${formatCLP(settings.damageGuaranteeCapClp)} · se aparta el ${Math.round(settings.guaranteeReservePct * 1000) / 10}% de cada limpieza completada`, `Cap per event ${formatCLP(settings.damageGuaranteeCapClp)} · ${Math.round(settings.guaranteeReservePct * 1000) / 10}% of each completed cleaning is set aside`)}</span>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -46,7 +46,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       </section>
       {reports.length > 0 && (
         <section className="card border-red-300">
-          <h2 className="font-semibold text-red-800">{t('Reportes de seguridad abiertos', 'Open safety reports')} ({reports.length})</h2>
+          <h2 className="h2 text-red-800">{t('Reportes de seguridad abiertos', 'Open safety reports')} ({reports.length})</h2>
           <p className="muted mt-1 text-xs">{t('Objetos faltantes, daños y seguridad primero. No castigues a nadie solo por un reporte: revisa la hora de check-in, las fotos del antes y el después, el checklist y el chat, y habla con ambas partes. Al cerrar, elige el resultado: ambas partes reciben el aviso. Solo un robo o daño intencional acreditado permite cerrar la cuenta y bloquear el RUT.', "Missing items, damage and safety first. Don't punish anyone on a report alone: check the check-in time, the before and after photos, the checklist and the chat, and talk to both sides. When closing, pick the outcome: both sides are notified. Only a proven theft or intentional damage allows closing the account and blocking the RUT.")}</p>
           <ul className="mt-3 space-y-2">
             {reports.map((r) => (
@@ -108,7 +108,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       )}
 
       <section className="space-y-3 pt-4">
-        <h2 className="text-lg font-bold">{t('Incidencias de limpiadores', 'Cleaner incidents')}</h2>
+        <h2 className="h2">{t('Incidencias de limpiadores', 'Cleaner incidents')}</h2>
         <p className="muted text-sm">{t('Cancelaciones con menos de 24 h e inasistencias. No hay multas: solo bajan el índice de cumplimiento. Justifica las de fuerza mayor (por ejemplo, con certificado médico).', 'Cancellations with less than 24 h notice and no-shows. There are no fines: they only lower the reliability score. Excuse emergencies (for example, with a medical certificate).')}</p>
         {incidents.length ? (
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">

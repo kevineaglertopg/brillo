@@ -80,7 +80,7 @@ const EXACT: Record<string, string> = {
   'Aún hay tiempo para negociar': 'There is still time to negotiate',
   'Aún se puede asignar un limpiador': 'A cleaner can still be assigned',
   'Completa todas las tareas del checklist antes de enviar': 'Complete every checklist task before submitting',
-  'Completa tu verificación (identidad, antecedentes y cuenta de pago) antes de aceptar trabajos': 'Complete your verification (ID, background check and payout account) before accepting jobs',
+  'Completa tu verificación (identidad, referencias y cuenta de pago) antes de aceptar trabajos': 'Complete your verification (ID, references and payout account) before accepting jobs',
   'Datos de la propiedad inválidos': 'Invalid property details',
   'Describe el problema (mínimo 10 caracteres)': 'Describe the problem (at least 10 characters)',
   'El bono de reemplazo ya está activo': 'The replacement bonus is already active',
@@ -304,6 +304,17 @@ const EXACT: Record<string, string> = {
   'El cliente reportó que falta un objeto después de la limpieza. Soporte revisará el caso con las fotos y el registro del turno; tu pago queda retenido mientras tanto. Si viste algo o tienes información, agrégala al caso.': 'The client reported a missing item after the cleaning. Support will review the case with the photos and the shift record; your payment stays on hold meanwhile. If you saw something or have information, add it to the case.',
   'Recibimos tu reporte. Soporte lo revisará con prioridad y el pago sigue retenido. Si crees que hubo un robo, también puedes hacer la denuncia en Carabineros o la PDI.': 'We received your report. Support will review it first and the payment stays on hold. If you think there was a theft, you can also report it to Carabineros or the PDI.',
   'Falta un objeto': 'Missing item',
+  // ── Airbnb calendar ──
+  'Calendario conectado': 'Calendar connected',
+  'Calendario desconectado': 'Calendar disconnected',
+  'Sugerencia descartada': 'Suggestion skipped',
+  'Sugerencia recuperada': 'Suggestion restored',
+  'Esta sugerencia ya cambió. Revisa la lista.': 'This suggestion has changed. Check the list.',
+  'La hora de llegada debe ser posterior a la de salida': 'The check-in time must be after the checkout time',
+  'Solo puedes conectar propiedades de arriendo corto': 'You can only connect short-term rental properties',
+  'Pega el enlace de tu calendario de Airbnb (empieza con https://www.airbnb y termina en .ics)': 'Paste your Airbnb calendar link (it starts with https://www.airbnb and ends in .ics)',
+  'No pudimos leer el calendario de Airbnb. Lo intentaremos de nuevo en unos minutos.': "We couldn't read the Airbnb calendar. We'll try again in a few minutes.",
+  'Airbnb ya no reconoce este enlace. Copia uno nuevo desde tu calendario y pégalo aquí.': 'Airbnb no longer recognizes this link. Copy a new one from your calendar and paste it here.',
 };
 
 type Pattern = [RegExp, (...m: string[]) => string];
@@ -360,6 +371,11 @@ const PATTERNS: Pattern[] = [
   [/^El limpiador canceló( con poca anticipación)?; buscando reemplazo$/, (_, late) => `The cleaner cancelled${late ? ' at short notice' : ''}; looking for a replacement`],
   [/^Cancelación tardía: se cobra (\d+)% para compensar al limpiador$/, (_, p) => `Late cancellation: ${p}% is charged to compensate the cleaner`],
   [/^Garantía de reemplazo activada: bono de (.+) para quien tome el turno$/, (_, b) => `Replacement guarantee activated: ${b} bonus for whoever takes the job`],
+  // Airbnb calendar
+  [/^Tu calendario de Airbnb tiene limpiezas por confirmar en (.+): (\d+)\.$/, (_, p, n) => `Your Airbnb calendar has cleanings to confirm at ${p}: ${n}.`],
+  [/^El huésped de (.+) cambió su salida al (\S+)\. Revisa la limpieza (\S+), que sigue en la fecha anterior\.$/, (_, p, d, c) => `The guest at ${p} changed their checkout to ${d}. Check cleaning ${c}, which is still on the previous date.`],
+  [/^La reserva de Airbnb de (.+) con salida el (\S+) ya no está en tu calendario\. Revisa si aún necesitas la limpieza (\S+)\.$/, (_, p, d, c) => `The Airbnb reservation at ${p} with checkout on ${d} is no longer in your calendar. Check whether you still need cleaning ${c}.`],
+  [/^Ahora llega un huésped a (.+) el mismo día de la limpieza (\S+) \((\S+)\)\. Avísale al limpiador por el chat\.$/, (_, p, c, d) => `A guest now arrives at ${p} on the same day as cleaning ${c} (${d}). Let the cleaner know in the chat.`],
   // ledger
   [/^Pago del cliente \((.+)\)$/, (_, l) => `Client payment (${translateToEnglish(l)})`],
   [/^Reembolso (\d+)% \((.+)\)$/, (_, p, l) => `${p}% refund (${translateToEnglish(l)})`],

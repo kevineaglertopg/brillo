@@ -22,7 +22,7 @@ export default async function Privacy() {
         <ul className="list-disc pl-6">
           <li><b>Cuenta:</b> nombre, correo, teléfono. Para operar el servicio y comunicarnos contigo.</li>
           <li><b>Propiedades:</b> dirección, características e instrucciones de acceso. Para calcular el precio y permitir el servicio. El acceso se muestra solo al limpiador asignado, cerca de la fecha.</li>
-          <li><b>Limpiadores:</b> RUT, cédula, selfie y certificado de antecedentes. Solo para verificar identidad e idoneidad (base: consentimiento y ejecución del contrato). Se conservan el tiempo mínimo necesario.</li>
+          <li><b>Limpiadores:</b> RUT, cédula, selfie, referencias y, si deciden mostrarlo, certificado de antecedentes. De cada verificación se guarda solo el resultado y la fecha. Solo para verificar identidad e idoneidad (base: consentimiento y ejecución del contrato). Se conservan el tiempo mínimo necesario.</li>
           <li><b>Evidencias:</b> fotos del antes y después, checklist y mensajes. Para acreditar el servicio y resolver reclamos. Se recomienda no fotografiar personas ni documentos.</li>
           <li><b>Lista de espera:</b> correo, nombre, comuna y tipo de cliente. Solo para avisarte del lanzamiento en tu comuna (base: consentimiento). Puedes pedir que te borremos en cualquier momento.</li>
           <li><b>Seguridad de los servicios:</b> reportes de incidentes (daños, objetos faltantes, problemas de seguridad) y el registro de cada turno. Para investigar reclamos y proteger a clientes y limpiadores; pueden entregarse a las autoridades si lo exigen o si hay un posible delito.</li>
@@ -59,7 +59,7 @@ function PrivacyEn() {
         <ul className="list-disc pl-6">
           <li><b>Account:</b> name, email, phone. To run the service and contact you.</li>
           <li><b>Properties:</b> address, features and access instructions. To calculate the price and make the service possible. Access details are only shown to the assigned cleaner, close to the date.</li>
-          <li><b>Cleaners:</b> RUT (tax ID), ID card, selfie and background check certificate. Only to verify identity and suitability (basis: consent and performance of the contract). Kept for the minimum time needed.</li>
+          <li><b>Cleaners:</b> RUT (tax ID), ID card, selfie, references and, if they choose to show it, background check certificate. For each check only the result and the date are kept. Only to verify identity and suitability (basis: consent and performance of the contract). Kept for the minimum time needed.</li>
           <li><b>Evidence:</b> before and after photos, checklist and messages. To prove the service and resolve claims. We recommend not photographing people or documents.</li>
           <li><b>Waitlist:</b> email, name, district and type of client. Only to tell you when we launch in your district (basis: consent). You can ask us to delete it at any time.</li>
           <li><b>Service safety:</b> incident reports (damage, missing items, safety problems) and the record of each job. To investigate claims and protect clients and cleaners; they may be handed to the authorities if required or if there may be a crime.</li>

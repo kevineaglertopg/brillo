@@ -47,12 +47,12 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
       </div>
 
       <section className="card">
-        <h2 className="font-semibold">{t('Embudo', 'Funnel')}</h2>
+        <h2 className="h2">{t('Embudo', 'Funnel')}</h2>
         <ol className="mt-3 space-y-2">
           {m.funnel.map((f) => (
             <li key={f.label} className="text-sm">
               <div className="flex justify-between gap-2"><span>{f.label}</span><b className="tabular-nums">{f.value}</b></div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-brand-500 to-indigo-500" style={{ width: `${Math.min(100, (100 * f.value) / top)}%` }} /></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-600" style={{ width: `${Math.min(100, (100 * f.value) / top)}%` }} /></div>
               <div className="text-[11px] text-slate-500">{f.hint}</div>
             </li>
           ))}
@@ -61,7 +61,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
 
       {m.daily.length > 0 && (
         <section className="card">
-          <h2 className="font-semibold">{t('Visitantes por día', 'Visitors per day')}</h2>
+          <h2 className="h2">{t('Visitantes por día', 'Visitors per day')}</h2>
           <div className="mt-4 flex h-32 items-end gap-1" role="img" aria-label={t('Visitantes por día', 'Visitors per day')}>
             {m.daily.map((d) => (
               <div key={d.day} title={t(`${d.day}: ${d.visitors} visitantes, ${d.views} páginas`, `${d.day}: ${d.visitors} visitors, ${d.views} pages`)} className="max-w-10 flex-1 rounded-t bg-brand-500/80" style={{ height: `${(100 * d.visitors) / maxDaily}%` }} />
@@ -79,7 +79,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{t('Lista de espera', 'Waitlist')}</h2>
+          <h2 className="h2">{t('Lista de espera', 'Waitlist')}</h2>
           {m.waitlist.total > 0 && <Link href="/api/admin/waitlist.csv" className="btn btn-sm">{t('Descargar CSV', 'Download CSV')}</Link>}
         </div>
         <p className="muted mt-1 text-xs">{t('Sirve como evidencia de demanda al postular a fondos (meta del plan: 100 personas, 50 anfitriones en 2–3 comunas, 30 limpiadores).', 'Useful as evidence of demand when applying for funding (plan goal: 100 people, 50 hosts in 2–3 comunas, 30 cleaners).')}</p>

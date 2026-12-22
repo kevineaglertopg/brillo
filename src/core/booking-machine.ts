@@ -177,7 +177,7 @@ export function transition(
       if (b.status === 'requested') forbid(b.cleanerId === actor.id, 'Esta solicitud es para otro limpiador');
       else requireStatus(b, 'open');
       if (!actor.verified)
-        throw new DomainError('Completa tu verificación (identidad, antecedentes y cuenta de pago) antes de aceptar trabajos', 'forbidden');
+        throw new DomainError('Completa tu verificación (identidad, referencias y cuenta de pago) antes de aceptar trabajos', 'forbidden');
       if (actor.invitedBy) forbid(actor.invitedBy === b.clientId, 'Este trabajo no está disponible para tu cuenta');
       // re-posted jobs (cleaner cancelled / support reassigned) carry a bonus and may be taken late the same day
       const grace = b.bonus > 0 ? REPLACEMENT_GRACE_HOURS * H : 0;

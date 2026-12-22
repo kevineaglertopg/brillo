@@ -5,7 +5,8 @@
  * cambia el texto de forma relevante, sube CONDUCT_VERSION: todos deberán
  * aceptarlo de nuevo antes de su próximo trabajo.
  */
-export const CONDUCT_VERSION = '2026-12-v1';
+// v2: adds the damage policy, the 5-case quiz and consent to the vetting checks
+export const CONDUCT_VERSION = '2026-12-v2';
 
 export interface ConductRule {
   title: string;

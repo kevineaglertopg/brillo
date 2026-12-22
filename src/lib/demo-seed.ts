@@ -39,7 +39,9 @@ export async function seedDemo(sql: Sql) {
            comunas = $2, equipment = $3, bio = $4 where user_id = $1`,
     [camila, ['Ñuñoa', 'Macul', 'La Reina', 'Providencia', 'Las Condes', 'Vitacura'], ['Aspiradora', 'Mopa y balde'], 'Disponible tardes y fines de semana.']);
   // Marta and Camila already accepted the conduct code; Diego (in review) has not
-  await q(`update public.cleaner_profiles set conduct_version = $2, conduct_accepted_at = now() where user_id = any($1::uuid[])`, [[marta, camila], CONDUCT_VERSION]);
+  await q(`update public.cleaner_profiles set conduct_version = $2, conduct_accepted_at = now(), training_passed_at = now(),
+           minors_registry_checked = true, references_checked = true, background_checked_at = (now() - interval '2 months')::date
+           where user_id = any($1::uuid[])`, [[marta, camila], CONDUCT_VERSION]);
   await q(`update public.cleaner_profiles set verification_status = 'in_review', id_verified = true, comunas = $2 where user_id = $1`, [diego, ['Santiago', 'Ñuñoa']]);
   await q(`update public.profile_private set phone = '+56 9 5555 0001', rut = '12345678-5' where user_id = $1`, [marta]);
 

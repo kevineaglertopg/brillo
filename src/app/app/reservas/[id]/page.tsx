@@ -16,6 +16,7 @@ import { PhotoUpload } from './photo-upload';
 import { ConductReminder } from '@/components/conduct';
 import { ConductCard } from '@/components/conduct-card';
 import { conductTexts } from '@/core/conduct';
+import { OUTCOMES, cleanerPromise, type Outcome } from '@/core/damage-policy';
 import { CLIENT_REPORT_DAYS, INCIDENT_KINDS, INCIDENT_KINDS_EN, KINDS_BY_ROLE } from '@/lib/services/safety';
 import { bookingIncidents } from '@/lib/queries';
 import { reportIncidentAction } from '../actions';
@@ -565,7 +566,7 @@ async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail[
               <Badge className={i.status === 'open' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>{i.status === 'open' ? t('En revisión', 'Under review') : t('Cerrado', 'Closed')}</Badge>{' '}
               <b>{kindLabel(i.kind)}</b> · {i.reporter_role === 'client' ? t('cliente', 'client') : t('limpiador', 'cleaner')} · {formatChile(i.created_at, undefined, locale)}
               <p className="mt-1 text-slate-600">{i.detail}</p>
-              {i.resolution && <p className="mt-1 text-xs text-green-800">{t('Soporte', 'Support')}: {i.resolution}</p>}
+              {i.resolution && <p className="mt-1 text-xs text-green-800">{t('Soporte', 'Support')}{i.outcome && ` · ${(lang === 'en' ? OUTCOMES[i.outcome as Outcome]?.[1] : OUTCOMES[i.outcome as Outcome]?.[0]) ?? ''}`}{i.compensation_clp ? ` · ${t('compensación', 'compensation')} ${formatCLP(i.compensation_clp)}` : ''}: {i.resolution}</p>}
             </li>
           ))}
         </ul>
@@ -578,8 +579,8 @@ async function IncidentPanel({ b, isClient, isCleaner, incidents }: { b: Detail[
       {(cleanerCan || clientCan) && (
         <details className="mt-3 rounded-xl border border-slate-200 p-3">
           <summary className="cursor-pointer text-sm font-semibold">{isCleaner ? t('Reportar un daño accidental o un problema', 'Report accidental damage or a problem') : t('Reportar que falta algo o un problema de seguridad', 'Report a missing item or a safety problem')}</summary>
-          {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Si rompiste o dañaste algo sin querer, avísalo ahora con una foto (súbela en Fotos como "Antes" o "Después"). Reportarlo a tiempo no baja tu índice de cumplimiento.', 'If you broke or damaged something by accident, report it now with a photo (upload it under Photos as "Before" or "After"). Reporting it on time does not lower your reliability score.')}</p>}
-          {isClient && b.status === 'submitted' && <p className="mt-2 text-xs text-slate-500">{t('Si falta un objeto, usa "Reportar un problema" más arriba con el motivo "Falta un objeto": así el pago sigue retenido.', 'If an item is missing, use "Report a problem" above with the reason "Missing item" so the payment stays on hold.')}</p>}
+          {isCleaner && <p className="mt-2 text-xs text-slate-500">{t('Si rompiste o dañaste algo sin querer, avísalo ahora con una foto (súbela en Fotos como "Antes" o "Después"). Reportarlo a tiempo no baja tu índice de cumplimiento.', 'If you broke or damaged something by accident, report it now with a photo (upload it under Photos as "Before" or "After"). Reporting it on time does not lower your reliability score.')} <b>{cleanerPromise(lang)}</b></p>}
+          {isClient && b.status === 'submitted' && <p className="mt-2 text-xs text-slate-500">{t('Si falta un objeto, usa "Reportar un problema" más arriba con el motivo "Falta un objeto": así el pago sigue retenido.', 'If an item is missing, use "Report a problem" above with the reason "Missing item" so the payment stays on hold.')} {t('Lo mismo si algo se dañó: usa el motivo de daños.', 'The same if something was damaged: use the damage reason.')}</p>}
           <form action={reportIncidentAction} className="mt-3 space-y-3">
             <input type="hidden" name="bookingId" value={b.id} />
             <label className="label">{t('Tipo', 'Type')}

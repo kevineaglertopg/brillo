@@ -11,6 +11,8 @@ import { payoutDueAt, payoutPromise } from '@/lib/services/time';
 import { saveCleanerProfileAction } from './actions';
 import { ConductCard } from '@/components/conduct-card';
 import { conductAccepted } from '@/core/conduct';
+import { backgroundExpiresAt, vettingStatus, type VettingProfile } from '@/core/vetting';
+import { VettingSteps } from '@/components/vetting';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -28,7 +30,7 @@ const EQUIPMENT = ['Aspiradora', 'Mopa y balde', 'Productos ecológicos', 'Planc
 
 export default async function Profile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe('cleaner');
-  const { t, tr, lang } = await getI18n();
+  const { t, tr, lang, locale } = await getI18n();
   const [p, earnings, settings] = await Promise.all([cleanerProfile(me.id), cleanerEarnings(me.id), asService(getSql(), loadSettings)]);
   const record: CleanerTrackRecord = {
     jobsCompleted: earnings.record?.jobs_completed ?? 0,
@@ -42,12 +44,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const now = new Date();
   const [vEs, vEn, cls] = VERIF[p?.verification_status ?? 'pending'];
   const label = t(vEs, vEn);
-  const steps = [
-    [t('Cédula de identidad', 'National ID card'), p?.id_verified],
-    [t('Selfie de verificación', 'Verification selfie'), p?.selfie_verified],
-    [t('Certificado de antecedentes', 'Background check certificate'), p?.background_checked],
-    [t('Cuenta para recibir pagos y RUT', 'Payout account and RUT (tax ID)'), p?.payout_ready],
-  ] as const;
+  const vet = vettingStatus((p ?? {}) as VettingProfile, conductAccepted(p?.conduct_version), now);
+  const bgExp = p ? backgroundExpiresAt(p as VettingProfile) : null;
   return (
     <div className="space-y-5">
       <h1 className="h1">{t('Mi perfil', 'My profile')}</h1>
@@ -78,11 +76,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         </section>
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">{t('Verificación', 'Verification')}</h2><Badge className={cls}>{label}</Badge></div>
-          <ul className="space-y-2 text-sm">
-            {steps.map(([t, ok]) => <li key={t} className="flex items-center gap-2"><span>{ok ? '✅' : '⬜'}</span>{t}</li>)}
-          </ul>
+          <p className="text-xs text-slate-500">{t(`${vet.doneCount} de ${vet.steps.length} pasos listos.`, `${vet.doneCount} of ${vet.steps.length} steps done.`)}{bgExp && ` ${t('Tu certificado de antecedentes vence el', 'Your criminal record certificate expires on')} ${bgExp.toLocaleDateString(locale)}.`}</p>
+          <VettingSteps done={Object.fromEntries(vet.steps.map((s) => [s.key, s.done]))} expired={vet.expired} compact />
           <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            {t('La verificación la hace el equipo de Naki. Para avanzar, envía tus documentos al canal de verificación (por ahora: soporte@naki.cl). La integración con un proveedor de verificación de identidad está planificada.', 'The Naki team does the verification. To move forward, send your documents to the verification channel (for now: soporte@naki.cl). Integration with an identity verification provider is planned.')}
+            {t('La verificación la hace el equipo de Naki en una videollamada corta: muestras tu cédula y tu certificado de antecedentes, y no se guardan copias. Para agendarla, escribe a soporte@naki.cl. Más adelante se hará con un proveedor de verificación de identidad.', 'The Naki team does the verification in a short video call: you show your ID card and your criminal record certificate, and no copies are kept. To book it, write to soporte@naki.cl. Later it will be done with an identity verification provider.')}
           </p>
         </section>
         <form action={saveCleanerProfileAction} className="card space-y-3">

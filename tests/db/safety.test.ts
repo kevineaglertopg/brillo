@@ -4,10 +4,11 @@ vi.mock('server-only', () => ({}));
 
 import { asService as asServiceRole, asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
 import { CONDUCT_VERSION } from '../../src/core/conduct';
+import { CONDUCT_QUIZ } from '../../src/core/conduct-quiz';
 import { CONTACT_PLACEHOLDER } from '../../src/core/contact-mask';
 import { MockProvider } from '../../src/lib/payments/mock';
 import { addPhoto, authorizePayment, createBooking, performAction, postMessage, setTaskDone, type Deps } from '../../src/lib/services/bookings';
-import { acceptConduct, closeIncident, reportIncident } from '../../src/lib/services/safety';
+import { acceptConduct, closeIncident, guaranteeSummary, reportIncident } from '../../src/lib/services/safety';
 import { joinWaitlist } from '../../src/lib/services/waitlist';
 import { chileToUtc } from '../../src/lib/services/time';
 
@@ -23,6 +24,8 @@ const q = async <T = any>(sql: string, p: unknown[] = []) => {
   return (await db.query<T>(sql, p)).rows;
 };
 const setClockTo = (d: Date) => (clock = d.getTime());
+const rightAnswers = Object.fromEntries(CONDUCT_QUIZ.map((x) => [x.id, String(x.answer)]));
+const fullAcceptance = { answers: rightAnswers, conduct: true, damage: true, vetting: true };
 
 async function paidBooking(daysAhead: number) {
   setClockTo(new Date());
@@ -68,11 +71,15 @@ describe('conduct code', () => {
     await expect(db.query(`update public.cleaner_profiles set conduct_version = $2 where user_id = $1`, [cleaner, CONDUCT_VERSION])).rejects.toThrow();
     await asSuper(db);
 
-    await expect(acceptConduct(deps, host)).rejects.toThrow(/Solo los limpiadores/);
-    await acceptConduct(deps, cleaner);
-    const [cp] = await q('select conduct_version, conduct_accepted_at from public.cleaner_profiles where user_id = $1', [cleaner]);
+    await expect(acceptConduct(deps, host, fullAcceptance)).rejects.toThrow(/Solo los limpiadores/);
+    // the three commitments and the 5 practical cases are required
+    await expect(acceptConduct(deps, cleaner, { ...fullAcceptance, damage: false })).rejects.toThrow(/tres casillas/);
+    await expect(acceptConduct(deps, cleaner, { ...fullAcceptance, answers: { ...rightAnswers, money: '0' } })).rejects.toThrow(/casos prácticos/);
+    await acceptConduct(deps, cleaner, fullAcceptance);
+    const [cp] = await q('select conduct_version, conduct_accepted_at, training_passed_at from public.cleaner_profiles where user_id = $1', [cleaner]);
     expect(cp.conduct_version).toBe(CONDUCT_VERSION);
     expect(cp.conduct_accepted_at).not.toBeNull();
+    expect(cp.training_passed_at).not.toBeNull();
     await performAction(deps, cleaner, b.id, { type: 'accept' });
   });
 
@@ -136,8 +143,8 @@ describe('incident reports and missing items', () => {
     expect((await db.query('select id from public.incident_reports where booking_id = $1', [b.id])).rows).toHaveLength(2);
     await asSuper(db);
 
-    await expect(closeIncident(deps, cleaner, Number(missing), 'Cerrado por mí')).rejects.toThrow(/Soporte/);
-    await closeIncident(deps, support, Number(missing), 'Los audífonos aparecieron en el auto de la clienta.');
+    await expect(closeIncident(deps, cleaner, Number(missing), { resolution: 'Cerrado por mí', outcome: 'other' })).rejects.toThrow(/Soporte/);
+    await closeIncident(deps, support, Number(missing), { resolution: 'Los audífonos aparecieron en el auto de la clienta.', outcome: 'false_claim' });
     expect((await q('select status from public.incident_reports where id = $1', [missing]))[0].status).toBe('closed');
 
     // too late: more than 7 days after the cleaning
@@ -162,5 +169,53 @@ describe('waitlist and metrics privacy', () => {
       await expect(db.query('select * from public.analytics_events')).rejects.toThrow();
     }
     await asSuper(db);
+  });
+});
+
+describe('damage outcomes and identity blocking', () => {
+  it('support records who paid, both sides are told, and a proven theft blocks the RUT', async () => {
+    const thief = await signUp(db, 'k9@x.cl', { role: 'cleaner', full_name: 'Pedro' });
+    await q(`update public.cleaner_profiles set verification_status = 'verified', comunas = '{Providencia}', conduct_version = $2 where user_id = $1`, [thief, CONDUCT_VERSION]);
+    await q(`update public.profile_private set rut = '11111111-1' where user_id = $1`, [thief]);
+    // one account per RUT
+    await expect(q(`update public.profile_private set rut = '11111111-1' where user_id = $1`, [host])).rejects.toThrow();
+
+    const { b, startsAt } = await paidBooking(4);
+    await performAction(deps, thief, b.id, { type: 'accept' });
+    setClockTo(new Date(startsAt.getTime() + 30 * 60e3));
+    await q(`update public.bookings set status = 'completed' where id = $1`, [b.id]);
+    setClockTo(new Date(startsAt.getTime() + 2 * 864e5));
+    const { id } = await reportIncident(deps, host, b.id, { kind: 'property_damage', detail: 'La mesa de vidrio del living quedó trizada.' });
+
+    // compensation needs a payer; banning needs a proven theft or intentional damage
+    await expect(closeIncident(deps, support, id, { resolution: 'Pagamos la mesa.', outcome: 'accident', compensationClp: 80000 })).rejects.toThrow(/quién paga/);
+    await expect(closeIncident(deps, support, id, { resolution: 'Bloqueo indebido.', outcome: 'accident', ban: true })).rejects.toThrow(/robo/);
+    await closeIncident(deps, support, id, { resolution: 'Se acreditó con las fotos que fue intencional.', outcome: 'intentional', compensationClp: 80000, compensationBy: 'naki_guarantee', ban: true });
+
+    const [r] = await q('select outcome, compensation_clp, compensation_by from public.incident_reports where id = $1', [id]);
+    expect(r).toEqual({ outcome: 'intentional', compensation_clp: 80000, compensation_by: 'naki_guarantee' });
+    const texts = (await q<{ user_id: string; text: string }>('select user_id, text from public.notifications where booking_id = $1 and text like $2', [b.id, '%cerró%'])).map((n) => n.user_id);
+    expect(texts).toEqual(expect.arrayContaining([host, thief]));
+    expect((await q('select suspended from public.profiles where id = $1', [thief]))[0].suspended).toBe(true);
+
+    // the same RUT can't come back with a new account, and users can't read the block list
+    const again = await signUp(db, 'k10@x.cl', { role: 'cleaner', full_name: 'Pedro 2' });
+    await q('delete from public.profile_private where user_id = $1', [thief]);
+    await expect(q(`update public.profile_private set rut = '11.111.111-1' where user_id = $1`, [again])).rejects.toThrow(/rut_blocked/);
+    await asUser(db, again);
+    await expect(db.query('select * from public.banned_identities')).rejects.toThrow();
+    await asSuper(db);
+
+    const g = await guaranteeSummary(deps, 0.02);
+    expect(g.paid).toBe(80000);
+    expect(g.claims).toBe(1);
+  });
+
+  it('a cleaner with an expired background certificate cannot take jobs', async () => {
+    await q(`update public.cleaner_profiles set background_checked = true, background_checked_at = (now() - interval '13 months')::date where user_id = $1`, [cleaner]);
+    const { b } = await paidBooking(6);
+    await expect(performAction(deps, cleaner, b.id, { type: 'accept' })).rejects.toThrow(/antecedentes venció/);
+    await q(`update public.cleaner_profiles set background_checked_at = now()::date where user_id = $1`, [cleaner]);
+    await performAction(deps, cleaner, b.id, { type: 'accept' });
   });
 });

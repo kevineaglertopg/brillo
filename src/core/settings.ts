@@ -65,6 +65,13 @@ export interface PlatformSettings {
   minBeforePhotos: number;
   /** hide phone numbers, emails and WhatsApp links in booking chats between hosts and cleaners */
   maskContactsInChat: boolean;
+  /**
+   * Garantía Naki (a proposal until Kevin and the lawyer confirm it): what Naki pays
+   * the client per event for damage or a proven theft, before any insurance exists.
+   */
+  damageGuaranteeCapClp: number;
+  /** share of each completed booking's total set aside for the guarantee fund (0.02 = 2 %) */
+  guaranteeReservePct: number;
 }
 
 export interface LoyaltyTier {
@@ -117,4 +124,6 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   churnAlertDays: 21,
   minBeforePhotos: 1,
   maskContactsInChat: true,
+  damageGuaranteeCapClp: 300_000,
+  guaranteeReservePct: 0.02,
 };

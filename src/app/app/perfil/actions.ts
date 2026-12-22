@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { DomainError } from '@/core';
+import { CONDUCT_QUIZ, DomainError } from '@/core';
 import { requireMe } from '@/lib/auth';
 import { COMUNAS } from '@/lib/comunas';
 import { getSql } from '@/lib/db/postgres';
@@ -33,7 +33,12 @@ export async function saveCleanerProfileAction(formData: FormData) {
     // column-level grants + RLS restrict what a cleaner can change about themselves
     await asUser(getSql(), me.id, async (tx) => {
       await tx.query('update public.cleaner_profiles set bio = $2, comunas = $3, equipment = $4 where user_id = $1', [me.id, p.bio, p.comunas, p.equipment]);
-      await tx.query('update public.profile_private set phone = $2, rut = $3 where user_id = $1', [me.id, p.phone || null, rut || null]);
+      await tx.query('update public.profile_private set phone = $2, rut = $3 where user_id = $1', [me.id, p.phone || null, rut || null]).catch((e: { code?: string; message?: string }) => {
+        // one account per RUT, and RUTs removed for a proven theft can't sign up again (the reason is not revealed)
+        if (e.code === '23505') throw new DomainError('Ese RUT ya está registrado en otra cuenta. Si es tuyo, escribe a Soporte.', 'conflict');
+        if (String(e.message).includes('rut_blocked')) throw new DomainError('No podemos registrar este RUT. Escribe a Soporte.', 'forbidden');
+        throw e;
+      });
     });
   }, '/app/perfil', 'Perfil actualizado');
 }
@@ -43,7 +48,12 @@ export async function acceptConductAction(formData: FormData) {
   const back = String(formData.get('back') ?? '');
   const target = /^\/app\/(reservas\/[0-9a-f-]{36}|trabajos|perfil)$/.test(back) ? back : '/app/perfil';
   await act(async () => {
-    if (formData.get('accept') !== 'on') throw new DomainError('Marca la casilla para confirmar que leíste y aceptas el código', 'invalid_input');
-    await acceptConduct(deps(), me.id);
+    const answers = Object.fromEntries(CONDUCT_QUIZ.map((q) => [q.id, formData.get(`q_${q.id}`) as string | null]));
+    await acceptConduct(deps(), me.id, {
+      answers,
+      conduct: formData.get('accept') === 'on',
+      damage: formData.get('damage') === 'on',
+      vetting: formData.get('vetting') === 'on',
+    });
   }, target, 'Gracias. Ya puedes tomar trabajos.');
 }

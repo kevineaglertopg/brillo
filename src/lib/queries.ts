@@ -176,9 +176,11 @@ export function adminOverview() {
     const failedOps = await tx.query<{ id: string; op: string; amount: number | null; last_error: string; booking_code: string; booking_id: string }>(
       `select o.id, o.op, o.amount, o.last_error, b.code booking_code, b.id booking_id from public.payment_ops o join public.bookings b on b.id = o.booking_id
         where o.status = 'failed' or (o.status = 'pending' and o.attempts > 0) order by o.updated_at desc limit 50`);
-    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; payout_ready: boolean; incidents: number; reliability_pct: number | null; jobs_completed: number; rating_avg: string; suspended: boolean; conduct_ok: boolean }>(
-      `select c.user_id, p.full_name, u.email, c.verification_status, (c.conduct_version = $1) conduct_ok, c.id_verified, c.selfie_verified, c.background_checked, c.payout_ready, c.jobs_completed, c.rating_avg, p.suspended, c.reliability_pct,
-              (select count(*)::int from public.cleaner_incidents i where i.cleaner_id = c.user_id and not i.excused) incidents
+    const cleaners = await tx.query<{ user_id: string; full_name: string; email: string; verification_status: string; id_verified: boolean; selfie_verified: boolean; background_checked: boolean; background_checked_at: string | null; minors_registry_checked: boolean; references_checked: boolean; payout_ready: boolean; incidents: number; faults: number; reliability_pct: number | null; jobs_completed: number; rating_avg: string; suspended: boolean; conduct_ok: boolean }>(
+      `select c.user_id, p.full_name, u.email, c.verification_status, (c.conduct_version = $1) conduct_ok, c.id_verified, c.selfie_verified, c.background_checked, to_char(c.background_checked_at, 'YYYY-MM-DD') background_checked_at, c.minors_registry_checked, c.references_checked, c.payout_ready, c.jobs_completed, c.rating_avg, p.suspended, c.reliability_pct,
+              (select count(*)::int from public.cleaner_incidents i where i.cleaner_id = c.user_id and not i.excused) incidents,
+              (select count(*)::int from public.incident_reports r join public.bookings b on b.id = r.booking_id
+                where b.cleaner_id = c.user_id and r.outcome in ('hidden_damage', 'theft', 'intentional')) faults
          from public.cleaner_profiles c join public.profiles p on p.id = c.user_id join public.user_directory u on u.id = c.user_id
         order by (c.verification_status = 'verified'), p.created_at desc`, [CONDUCT_VERSION]);
     const auditRows = await tx.query<{ action: string; detail: string; created_at: string; full_name: string | null }>(
@@ -236,6 +238,8 @@ export interface IncidentReportRow {
   booking_id: string;
   reporter_role: 'client' | 'cleaner';
   kind: string;
+  outcome?: string | null;
+  compensation_clp?: number | null;
   detail: string;
   status: 'open' | 'closed';
   resolution: string | null;
@@ -246,7 +250,7 @@ export interface IncidentReportRow {
 export function bookingIncidents(uid: string, bookingId: string) {
   return userQuery<IncidentReportRow>(
     uid,
-    'select id, booking_id, reporter_role, kind, detail, status, resolution, created_at from public.incident_reports where booking_id = $1 order by id',
+    'select id, booking_id, reporter_role, kind, detail, status, resolution, outcome, compensation_clp, created_at from public.incident_reports where booking_id = $1 order by id',
     [bookingId],
   );
 }

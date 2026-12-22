@@ -3,7 +3,7 @@ import { Logo } from '@/components/ui';
 import { DEFAULT_SETTINGS as S } from '@/core/settings';
 import { quote, formatCLP } from '@/core/pricing';
 import { LangToggle } from '@/components/lang-toggle';
-import { FloorPlan } from '@/components/floor-plan';
+import { Apartment } from '@/components/apartment';
 import { Icon } from '@/components/icon';
 import { DoorGlyph } from '@/components/door';
 import { RevealOnScroll } from '@/components/reveal';
@@ -73,7 +73,7 @@ export default async function Landing() {
               <span className="hidden sm:block"><Link href="/ingresar?registro=1" className="btn-primary">{t('Crear cuenta', 'Sign up')}</Link></span>
             </div>
           </nav>
-          <div className="grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pb-20 lg:pt-14">
+          <div className="grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1fr_1.12fr] lg:gap-10 lg:pb-20 lg:pt-14">
             <div>
               <h1 className="wipe-in text-[3.4rem] font-extrabold leading-[0.95] tracking-[-0.03em] sm:text-7xl lg:text-[5.4rem]">{t('Pagas cuando quedó limpio.', 'You pay once it’s clean.')}</h1>
               <p className="mt-6 max-w-[34rem] text-lg leading-relaxed">
@@ -85,7 +85,7 @@ export default async function Landing() {
               </div>
             </div>
             <div>
-              <FloorPlan total={example.total} />
+              <Apartment total={example.total} />
               <p className="mt-3 text-sm">{t('Toca un ambiente para limpiarlo. Es el checklist y el precio real de un depto de 55 m², 1 dormitorio y 1 baño.', 'Tap a room to clean it. This is the real checklist and price for a 55 m², 1-bed, 1-bath apartment.')}</p>
             </div>
           </div>

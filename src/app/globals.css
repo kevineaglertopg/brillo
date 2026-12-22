@@ -33,8 +33,6 @@
   --color-hold: #ffbd59;
   --color-star: #f0982a;
 
-  --color-dust: #ddd6c6;
-
   --color-slate-50: #f4f7fb;
   --color-slate-100: #e9eef6;
   --color-slate-200: #d6deeb;
@@ -74,7 +72,7 @@
     @apply rounded-xl border border-slate-200 bg-white p-4 sm:p-5;
   }
 /*
- * Buttons are wiped clean on hover, the way rooms are in the floor plan: --wipe slides across from the left.
+ * Buttons are wiped clean on hover, the way rooms are in the apartment picture: --wipe slides across from the left.
  * The darker lower edge goes flat when pressed.
  */
 @utility btn {
@@ -137,32 +135,17 @@
     @apply font-semibold text-brand-600 underline decoration-brand-200 decoration-2 underline-offset-3 hover:decoration-brand-600;
   }
 
-/* ── Floor plan (src/components/floor-plan.tsx) ── */
-.plan-clean {
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 900ms cubic-bezier(0.65, 0, 0.2, 1);
+/* ── Apartment (src/components/apartment.tsx): a soft edge sweeps the clean room over the messy one ── */
+.apt-clean {
+  mask: linear-gradient(90deg, #000 46%, transparent 54%) 100% 0 / 220% 100% no-repeat;
+  transition: mask-position 1100ms cubic-bezier(0.6, 0, 0.2, 1);
 }
-/* the wet band runs just ahead of the clean floor */
-.plan-wet {
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 760ms cubic-bezier(0.6, 0, 0.2, 1);
-}
-.plan-room[data-clean="true"] :is(.plan-clean, .plan-wet) {
-  clip-path: inset(0 0 0 0);
-}
-.plan-room[role="button"] {
-  cursor: pointer;
-  outline: none;
-}
-.plan-focus {
-  opacity: 0;
-}
-.plan-room:focus-visible .plan-focus {
-  opacity: 1;
+.apt-clean[data-clean="true"] {
+  mask-position: 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plan-clean, .plan-wet, .btn, [class*="btn-"], .door-leaf {
+  .apt-clean, .btn, [class*="btn-"], .door-leaf {
     transition: none;
   }
 }
@@ -192,21 +175,14 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Opening of the landing: the headline is wiped in and the plan is drawn, wall by wall */
+  /* Opening of the landing: the headline is wiped in and the apartment settles into place */
   .wipe-in {
     animation: wipe-in 1000ms 100ms cubic-bezier(0.65, 0, 0.2, 1) both;
   }
-  .plan-live .plan-room {
-    animation: fade-in 500ms 750ms both;
+  .apt-in {
+    animation: apt-in 800ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  .plan-live .plan-walls path {
-    stroke-dasharray: 1;
-    animation: draw 1100ms 100ms cubic-bezier(0.6, 0, 0.2, 1) both;
-  }
-  .plan-live .plan-openings {
-    animation: fade-in 400ms 1000ms both;
-  }
-  .plan-hint {
+  .apt-hint {
     animation: hint 1300ms ease-in-out 3 both;
   }
   .screen-in {
@@ -271,7 +247,10 @@
 @keyframes fade-in {
   from { opacity: 0; }
 }
+@keyframes apt-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.965); }
+}
 @keyframes hint {
   0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
+  50% { opacity: 0.4; }
 }

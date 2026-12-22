@@ -5,7 +5,7 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { DEMO_EMAILS } from '@/lib/demo-users';
 import { devLogin, signIn, signUp } from './actions';
-import { FloorPlan } from '@/components/floor-plan';
+import { Apartment } from '@/components/apartment';
 import { LangToggle } from '@/components/lang-toggle';
 import { getI18n } from '@/lib/i18n/server';
 
@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.1fr_1fr]">
       <section className="hidden bg-hero p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
         <Link href="/"><Logo /></Link>
-        <div className="my-8 max-w-xl"><FloorPlan /></div>
+        <div className="my-8 max-w-xl"><Apartment /></div>
         <div className="max-w-xl">
           <h1 className="text-4xl font-extrabold leading-tight tracking-tight">{t('Tu dinero queda en garantía hasta que la limpieza esté bien hecha.', 'Your money stays in escrow until the cleaning is done right.')}</h1>
           <p className="mt-3 text-lg">{t('Checklist por ambiente, fotos del resultado y soporte humano si algo sale mal.', 'Room-by-room checklist, photos of the result and human support if something goes wrong.')}</p>

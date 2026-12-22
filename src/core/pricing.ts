@@ -28,7 +28,12 @@ export interface QuoteInput {
   recurrence: Recurrence;
   startsAt: Date;
   now: Date;
+  /** the chosen cleaner is past the first cleanings with this host. Unknown (open jobs) counts as new */
+  knownCleaner?: boolean;
 }
+
+/** The client's fee: a percentage of the service, never under the minimum. */
+const clientFee = (service: number, pct: number, min = 0) => Math.max(Math.round(service * pct), min);
 
 export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
   const { property, type, equipmentBy, mode, recurrence, startsAt, now } = input;
@@ -48,9 +53,12 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
 
   const service = roundTo500(base + extras + urgency);
   const byoc = mode === 'byoc';
-  const feePct = byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
+  const regularFeePct = byoc ? s.byocFeePct : recurrence !== 'none' ? s.recurringFeePct : s.clientFeePct;
+  const newPair = !byoc && recurrence === 'none' && !input.knownCleaner && s.newPairFeePct > regularFeePct;
+  const feePct = newPair ? s.newPairFeePct : regularFeePct;
+  const minFee = byoc ? 0 : s.minFeeClp;
   const commissionPct = byoc ? 0 : s.cleanerCommissionPct;
-  const fee = Math.round(service * feePct);
+  const fee = clientFee(service, feePct, minFee);
   const cleanerPay = Math.round(service * (1 - commissionPct));
 
   return {
@@ -68,7 +76,25 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
     cleanerPay,
     listCommissionPct: commissionPct,
     listFeePct: feePct,
+    minFee,
+    ...(newPair && { newPair: { jobs: s.newPairJobs, feePct: regularFeePct } }),
   };
+}
+
+/** The fee is the minimum per cleaning, not the percentage. */
+export const isMinimumFee = (p: Pick<PriceSnapshot, 'service' | 'feePct' | 'fee'>) => p.fee > Math.round(p.service * p.feePct);
+
+/**
+ * The host already had their first cleanings with this cleaner: charge the regular fee
+ * promised in the booking (keeping any prepay discount). The total can only go down.
+ */
+export function withKnownCleaner(price: PriceSnapshot): PriceSnapshot {
+  if (!price.newPair) return price;
+  const { newPair, ...rest } = price;
+  const discount = (price.listFeePct ?? price.feePct) - price.feePct;
+  const feePct = Math.max(0, Math.round((newPair.feePct - discount) * 1000) / 1000);
+  const fee = Math.min(price.fee, clientFee(price.service, feePct, price.minFee));
+  return { ...rest, listFeePct: newPair.feePct, feePct, fee, total: price.service + fee };
 }
 
 /**
@@ -79,7 +105,7 @@ export function quote(input: QuoteInput, s: PlatformSettings = DEFAULT_SETTINGS)
 export function withPrepay(price: PriceSnapshot, on: boolean, s: PlatformSettings = DEFAULT_SETTINGS): PriceSnapshot {
   const list = price.listFeePct ?? price.feePct;
   const feePct = on ? Math.max(0, Math.round((list - s.prepayFeeDiscountPct) * 1000) / 1000) : list;
-  const fee = Math.round(price.service * feePct);
+  const fee = clientFee(price.service, feePct, price.minFee);
   return { ...price, listFeePct: list, feePct, fee, total: price.service + fee, prepay: on && feePct < list ? true : undefined };
 }
 

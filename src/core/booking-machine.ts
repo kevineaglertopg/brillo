@@ -22,7 +22,7 @@ import type {
   LedgerEntry,
   PaymentOp,
 } from './types';
-import { formatCLP } from './pricing';
+import { formatCLP, withKnownCleaner } from './pricing';
 import { withCommission } from './loyalty';
 import { replacementBoostHoursFor } from './client-levels';
 
@@ -39,8 +39,11 @@ export class DomainError extends Error {
 export const SYSTEM: Actor = { id: 'system', role: 'system' };
 
 export type BookingAction =
-  /** commissionPct: the accepting cleaner's loyalty commission, computed server-side from their track record */
-  | { type: 'accept'; hasScheduleConflict?: boolean; commissionPct?: number; commissionReason?: string }
+  /**
+   * commissionPct: the accepting cleaner's loyalty commission, computed server-side from their track record.
+   * knownCleaner: they are past the first cleanings with this host, so the host pays the regular fee.
+   */
+  | { type: 'accept'; hasScheduleConflict?: boolean; commissionPct?: number; commissionReason?: string; knownCleaner?: boolean }
   | { type: 'decline' }
   | { type: 'check_in' }
   | { type: 'submit'; evidence: { tasksDone: number; tasksTotal: number; afterPhotos: number } }
@@ -192,7 +195,17 @@ export function transition(
           ? `Limpiador aceptó la reserva (comisión ${Math.round(next.price.commissionPct * 100)}%: ${next.price.commissionReason})`
           : 'Limpiador aceptó la reserva',
       );
-      fx.notify.push({ to: 'client', text: 'Tu limpieza fue confirmada.' });
+      const agreed = next.price.total;
+      if (action.knownCleaner) next.price = withKnownCleaner(next.price);
+      const saved = agreed - next.price.total;
+      // a held payment is simply captured for less; one already charged gets the difference back
+      if (saved > 0 && b.payment === 'captured') fx.payments.push({ kind: 'refund', amount: saved });
+      fx.notify.push({
+        to: 'client',
+        text: saved > 0
+          ? `Tu limpieza fue confirmada. Ya pasaste las primeras limpiezas con este limpiador, así que tu tarifa bajó a ${formatCLP(next.price.fee)} y el total a ${formatCLP(next.price.total)}.`
+          : 'Tu limpieza fue confirmada.',
+      });
       break;
     }
 

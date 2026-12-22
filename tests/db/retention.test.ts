@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 
 import { asSuper, asUser, createDb, pgliteSql, signUp, type Db } from './harness';
 import { CONDUCT_VERSION } from '../../src/core/conduct';
+import { hasEnglish } from '../../src/lib/i18n/dict';
 import { MockProvider } from '../../src/lib/payments/mock';
 import { addPhoto, authorizePayment, createBooking, performAction, setTaskDone, systemTick, type Deps } from '../../src/lib/services/bookings';
 import { TransferProvider } from '../../src/lib/payments/transfer';
@@ -67,7 +68,7 @@ beforeAll(async () => {
 });
 
 describe('loyalty commission and same-day payouts', () => {
-  it('a cleaner who keeps working with the same host pays less commission; the host pays the same', async () => {
+  it('a cleaner who keeps working with the same host pays less commission; the host pays the regular fee from the fourth cleaning', async () => {
     const first = await completeJob(2);
     expect((await booking(first.id)).cleaner_pay).toBe(first.price.cleanerPay);
     // the release notification states when the money arrives
@@ -78,7 +79,19 @@ describe('loyalty commission and same-day payouts', () => {
     await completeJob(4);
     const fourth = await completeJob(5);
     const row = await booking(fourth.id);
-    expect(row.total).toBe(fourth.price.total);
+    // posted to anyone at 15%, taken by a cleaner the host already had three times: the fee goes down to 10% (or the minimum)
+    expect(first.price.feePct).toBe(0.15);
+    expect((await booking(first.id)).total).toBe(first.price.total);
+    expect(fourth.price.feePct).toBe(0.15);
+    expect(row.price).toMatchObject({ feePct: 0.1, fee: Math.max(2500, Math.round(fourth.price.service * 0.1)) });
+    expect(row.total).toBe(row.price.service + row.price.fee);
+    expect(row.total).toBeLessThan(fourth.price.total);
+    const [told] = await q<{ text: string }>(`select text from public.notifications where user_id = $1 and booking_id = $2 and text like 'Tu limpieza fue confirmada%'`, [host, fourth.id]);
+    expect(told.text).toMatch(/tu tarifa bajó a/);
+    expect(hasEnglish(told.text)).toBe(true);
+    // asked for directly, the lower fee is quoted before booking
+    const direct = await createBooking(deps, host, { propertyId: propId, date: inDays(9), time: '11:00', type: 'turnover', mode: 'direct', cleanerId: cleaner });
+    expect(direct.price).toMatchObject({ feePct: 0.1, total: row.total });
     expect(row.price).toMatchObject({ commissionPct: 0.05, listCommissionPct: 0.1, commissionReason: 'Cliente recurrente' });
     expect(row.cleaner_pay).toBe(Math.round(fourth.price.service * 0.95));
     const [payout] = await q<{ amount: number }>(`select amount from public.payment_ops where booking_id = $1 and op = 'payout'`, [fourth.id]);
@@ -86,6 +99,45 @@ describe('loyalty commission and same-day payouts', () => {
     const ledger = await q<{ type: string; amount: number }>('select type, amount from public.ledger_entries where booking_id = $1', [fourth.id]);
     const sum = (t: string) => ledger.filter((l) => l.type === t).reduce((a, l) => a + l.amount, 0);
     expect(sum('client_charge')).toBe(sum('cleaner_payout') + sum('platform_revenue'));
+  });
+});
+
+describe('first cleanings fee', () => {
+  it('gives back the difference when the job was already charged, and never more than was paid', async () => {
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: prop2, date: inDays(20), time: '11:00', type: 'turnover' });
+    await authorizePayment(deps, host, b.id);
+    expect((await booking(b.id)).payment_state).toBe('captured'); // too far ahead for a hold
+    await performAction(deps, cleaner, b.id, { type: 'accept' });
+    const row = await booking(b.id);
+    expect(row).toMatchObject({ status: 'accepted', payment_state: 'captured' });
+    const refunds = () => q<{ amount: number; status: string }>(`select amount, status from public.payment_ops where booking_id = $1 and op = 'refund' order by created_at`, [b.id]);
+    expect(await refunds()).toEqual([{ amount: b.price.total - row.total, status: 'succeeded' }]);
+    // the cleaner leaves: the lower price stays for whoever comes next
+    await performAction(deps, cleaner, b.id, { type: 'cancel' });
+    expect(await booking(b.id)).toMatchObject({ status: 'open', total: row.total });
+    await performAction(deps, host, b.id, { type: 'cancel' });
+    const all = await refunds();
+    expect(all.every((r) => r.status === 'succeeded')).toBe(true);
+    expect(all.reduce((a, r) => a + r.amount, 0)).toBe(b.price.total);
+  });
+
+  it('counts confirmed cleanings, so booking ahead does not pay the higher fee more than three times', async () => {
+    setClockTo(new Date());
+    const place = await property(host2, 'Casa');
+    const ask = (day: number) => createBooking(deps, host2, { propertyId: place, date: inDays(day), time: '11:00', type: 'turnover', mode: 'direct', cleanerId: cleaner });
+    const early = await ask(30); // asked for before the others were confirmed
+    await authorizePayment(deps, host2, early.id);
+    for (const day of [24, 25, 26]) {
+      const b = await ask(day);
+      expect(b.price.feePct).toBe(0.15);
+      await authorizePayment(deps, host2, b.id);
+      await performAction(deps, cleaner, b.id, { type: 'accept' });
+      expect((await booking(b.id)).total).toBe(b.price.total);
+    }
+    expect((await ask(27)).price.feePct).toBe(0.1);
+    await performAction(deps, cleaner, early.id, { type: 'accept' });
+    expect((await booking(early.id)).price.feePct).toBe(0.1);
   });
 });
 
@@ -119,14 +171,14 @@ describe('client levels and prepay', () => {
     const c = await createBooking(deps, host2, { propertyId: (await q<{ id: string }>(`select id from public.properties where name = 'Oficina'`))[0].id, date: inDays(5), time: '10:00', type: 'turnover' });
     await authorizePayment(deps, host2, c.id, undefined, 'transfer');
     let row = await booking(c.id);
-    expect(row.price).toMatchObject({ feePct: 0.07, prepay: true });
-    expect(row.total).toBe(c.price.service + Math.round(c.price.service * 0.07));
+    expect(row.price).toMatchObject({ feePct: 0.12, prepay: true });
+    expect(row.total).toBe(c.price.service + Math.round(c.price.service * 0.12));
     expect((await q(`select amount from public.payments where booking_id = $1 and state = 'pending'`, [c.id]))[0].amount).toBe(row.total);
     // switching to card goes back to the list fee
     await authorizePayment(deps, host2, c.id);
     row = await booking(c.id);
     expect(row.total).toBe(c.price.total);
-    expect(row.price.feePct).toBe(0.1);
+    expect(row.price.feePct).toBe(0.15);
   });
 });
 

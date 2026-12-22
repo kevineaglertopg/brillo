@@ -39,13 +39,13 @@ describe('loyalty commission', () => {
   });
 
   it('prepay by transfer takes 3 points off the client fee, and can be undone', () => {
-    const base = { property: { sqm: 55, beds: 1, baths: 1 }, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, mode: 'market' as const, recurrence: 'none' as const, startsAt: new Date('2026-12-10T12:00:00Z'), now: new Date('2026-12-01T12:00:00Z') };
+    const base = { property: { sqm: 110, beds: 3, baths: 2 }, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, mode: 'market' as const, recurrence: 'none' as const, startsAt: new Date('2026-12-10T12:00:00Z'), now: new Date('2026-12-01T12:00:00Z') };
     const p = quote(base);
     const pre = withPrepay(p, true);
-    expect(pre).toMatchObject({ feePct: 0.07, listFeePct: 0.1, prepay: true, cleanerPay: p.cleanerPay });
-    expect(pre.total).toBe(pre.service + Math.round(pre.service * 0.07));
-    expect(withPrepay(pre, true).feePct).toBe(0.07); // idempotent
-    expect(withPrepay(pre, false)).toMatchObject({ feePct: 0.1, total: p.total, prepay: undefined });
+    expect(pre).toMatchObject({ feePct: 0.12, listFeePct: 0.15, prepay: true, cleanerPay: p.cleanerPay });
+    expect(pre.total).toBe(pre.service + Math.round(pre.service * 0.12));
+    expect(withPrepay(pre, true).feePct).toBe(0.12); // idempotent
+    expect(withPrepay(pre, false)).toMatchObject({ feePct: 0.15, total: p.total, prepay: undefined });
     expect(withPrepay(quote({ ...base, recurrence: 'weekly' }), true).feePct).toBe(0.05); // homes with recurring bookings: 8 % → 5 %
   });
 });

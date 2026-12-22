@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { EXTRAS, extrasFor, type ExtraKey, type PriceSnapshot } from '@/core/types';
-import { formatCLP } from '@/core/pricing';
+import { formatCLP, withKnownCleaner } from '@/core/pricing';
+import { feeLabel } from '@/components/fee';
 import { Icon } from '@/components/icon';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -46,7 +47,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch('/api/quote', { method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ propertyId, date, time, type, extras, equipmentBy, mode }) });
+        const r = await fetch('/api/quote', { method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ propertyId, date, time, type, extras, equipmentBy, mode, cleanerId: cleanerId || undefined }) });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error ? tr(j.error) : '');
         setQ(j);
@@ -59,7 +60,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [propertyId, date, time, type, extras, equipmentBy, mode, t, tr]);
+  }, [propertyId, date, time, type, extras, equipmentBy, mode, cleanerId, t, tr]);
 
   return (
     <form action={async (f) => { setPending(true); await action(f); setPending(false); }} className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
@@ -154,7 +155,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <Line label={t(`Servicio (${q.durationHours.toString().replace('.', ',')} h estimadas)`, `Service (${q.durationHours} h estimated)`)} value={q.base} />
             {q.extras > 0 && <Line label="Extras" value={q.extras} />}
             {q.urgent && <Line label={t('Recargo por urgencia (< 24 h)', 'Urgency surcharge (< 24 h)')} value={q.urgency} />}
-            <Line label={`${t('Tarifa de servicio Naki', 'Naki service fee')} (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
+            <Line label={feeLabel(q, t)} value={q.fee} />
+            {q.newPair && <FirstCleaningsNote q={q} open={mode === 'market'} />}
             <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(q.total)}</span></div>
             <p className="flex gap-2 rounded-lg bg-hold-100 p-3 text-[13px] leading-snug">
               <Icon name="lock" /> {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
@@ -178,5 +180,18 @@ function Line({ label, value }: { label: string; value: number }) {
       <span className="text-slate-600">{label}</span>
       <span className="tabular-nums">{formatCLP(value)}</span>
     </div>
+  );
+}
+
+/** Why the fee is higher now, and what it will be later. */
+function FirstCleaningsNote({ q, open }: { q: PriceSnapshot; open: boolean }) {
+  const { t } = useI18n();
+  const { jobs } = q.newPair!;
+  const later = formatCLP(withKnownCleaner(q).fee);
+  return (
+    <p className="text-xs text-slate-600">
+      {t(`Es la tarifa de tus ${jobs} primeras limpiezas con cada limpiador: cubre su verificación y la garantía. Desde la siguiente con la misma persona sería ${later}.`, `This is the fee for your first ${jobs} cleanings with each cleaner: it covers their vetting and the guarantee. After that, with the same person, it would be ${later}.`)}
+      {open && ` ${t('Si la toma alguien con quien ya las hiciste, te la bajamos al confirmar.', "If someone you've already had them with takes this job, we lower it when they confirm.")}`}
+    </p>
   );
 }

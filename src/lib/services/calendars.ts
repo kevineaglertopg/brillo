@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { DomainError, airbnbCalendarUrl, diffCheckouts, parseCheckouts, quote, type KnownTurnover, type TurnoverStatus } from '@/core';
 import { asService, type Sql } from '@/lib/db/sql';
-import { createBooking, loadSettings, regularCleaner, type Deps } from './bookings';
+import { createBooking, isKnownCleaner, loadSettings, regularCleaner, type Deps } from './bookings';
 import { chileParts, chileToUtc } from './time';
 
 export interface CalendarDeps extends Deps {
@@ -263,21 +263,17 @@ export async function approveTurnover(deps: Deps, userId: string, id: string, ti
   const now = nowOf(deps).toISOString();
   // claim it first, so two clicks never create two bookings
   const t = await asService(deps.sql, async (tx) => {
-    const [row] = await tx.query<{ property_id: string; checkout_date: string; same_day: boolean; checkout_time: string; checkin_time: string }>(
+    const [row] = await tx.query<{ property_id: string; checkout_date: string; same_day: boolean; checkout_time: string; checkin_time: string; comuna: string }>(
       `update public.calendar_turnovers t set status = 'booked', booking_id = null, updated_at = $3
          from public.property_calendars c join public.properties p on p.id = c.property_id
         where t.id = $1 and c.property_id = t.property_id and p.owner_id = $2 and not p.archived and ${openAt('$3')}
-        returning t.property_id, t.checkout_date, t.same_day, c.checkout_time, c.checkin_time`,
+        returning t.property_id, t.checkout_date, t.same_day, c.checkout_time, c.checkin_time, p.comuna`,
       [id, userId, now],
     );
     if (!row) throw new DomainError('Esta sugerencia ya cambió. Revisa la lista.', 'conflict');
     // frequent clients: ask their usual cleaner first, as the booking form does
-    const [level] = await tx.query<{ client_level: string }>('select client_level from public.profiles where id = $1', [userId]);
-    const usual = level?.client_level === 'basic' ? null : await regularCleaner(tx, userId);
-    const [fits] = usual
-      ? await tx.query('select 1 from public.cleaner_profiles c join public.properties p on p.comuna = any(c.comunas) where c.user_id = $1 and p.id = $2 and c.invited_by is null', [usual, row.property_id])
-      : [];
-    return { ...row, cleanerId: fits ? usual! : undefined };
+    const usual = await usualCleaner(tx, userId);
+    return { ...row, cleanerId: usual?.comunas.includes(row.comuna) ? usual.id : undefined };
   });
   let created: Awaited<ReturnType<typeof createBooking>>;
   try {
@@ -313,6 +309,15 @@ export interface CalendarProperty {
   last_synced_at: string | null;
   last_error: string | null;
 }
+/** The cleaner a frequent client's suggestions are offered to first, and where they work. */
+async function usualCleaner(tx: Sql, userId: string): Promise<{ id: string; comunas: string[] } | null> {
+  const [level] = await tx.query<{ client_level: string }>('select client_level from public.profiles where id = $1', [userId]);
+  const id = level?.client_level === 'basic' ? null : await regularCleaner(tx, userId);
+  if (!id) return null;
+  const [c] = await tx.query<{ comunas: string[] }>('select comunas from public.cleaner_profiles where user_id = $1 and invited_by is null', [id]);
+  return c ? { id, comunas: c.comunas } : null;
+}
+
 export interface SuggestedTurnover {
   id: string;
   property_id: string;
@@ -324,6 +329,8 @@ export interface SuggestedTurnover {
   /** when the next guest arrives, if it is the same day */
   deadline: string | null;
   total: number;
+  /** Naki's fee, included in the total */
+  fee: number;
   duration: number;
   urgent: boolean;
   /** code of another cleaning the host already has there that day */
@@ -346,7 +353,7 @@ export async function hostCalendar(deps: Deps, userId: string): Promise<{ proper
       );
       const rows = await tx.query(
         `select t.id, t.property_id, t.checkout_date, t.same_day, t.status, ${openAt('$4')} open, c.checkout_time, c.checkin_time,
-                p.name, p.sqm, p.beds, p.baths, p.equipment_by, b.id booking_id, b.code, b.payment_state, b.starts_at, dup.code already_code
+                p.name, p.comuna, p.sqm, p.beds, p.baths, p.equipment_by, b.id booking_id, b.code, b.payment_state, b.starts_at, dup.code already_code
            from public.calendar_turnovers t join public.property_calendars c on c.property_id = t.property_id join public.properties p on p.id = t.property_id
            left join public.bookings b on b.id = t.booking_id and b.status not in ('cancelled', 'refunded')
            left join lateral (select x.code from public.bookings x where x.property_id = t.property_id and x.id is distinct from b.id and x.status not in ('cancelled', 'refunded')
@@ -356,9 +363,11 @@ export async function hostCalendar(deps: Deps, userId: string): Promise<{ proper
         [userId, today, addDays(today, HORIZON_DAYS), now.toISOString()],
       );
       const settings = await loadSettings(tx);
+      const usual = await usualCleaner(tx, userId);
+      const usualIsKnown = !!usual && (await isKnownCleaner(tx, userId, usual.id, settings));
       const turnovers = rows.map((r): SuggestedTurnover => {
         const price = quote(
-          { property: { sqm: r.sqm, beds: r.beds, baths: r.baths }, type: 'turnover', extras: [], equipmentBy: r.equipment_by, mode: 'market', recurrence: 'none', startsAt: chileToUtc(r.checkout_date, r.checkout_time), now },
+          { property: { sqm: r.sqm, beds: r.beds, baths: r.baths }, type: 'turnover', extras: [], equipmentBy: r.equipment_by, mode: 'market', recurrence: 'none', startsAt: chileToUtc(r.checkout_date, r.checkout_time), now, knownCleaner: usualIsKnown && usual!.comunas.includes(r.comuna) },
           settings,
         );
         return {
@@ -371,6 +380,7 @@ export async function hostCalendar(deps: Deps, userId: string): Promise<{ proper
           time: r.checkout_time,
           deadline: r.same_day ? r.checkin_time : null,
           total: price.total,
+          fee: price.fee,
           duration: price.durationHours,
           urgent: price.urgent,
           already: r.already_code ?? null,

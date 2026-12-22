@@ -221,9 +221,14 @@ describe('booking lifecycle with escrow', () => {
     await performAction(deps, host, b.id, { type: 'open_dispute', reason: 'quality', detail: 'Quedó polvo en todo el living', refundPct: 50 });
     await performAction(deps, support, b.id, { type: 'resolve', refundPct: 50, note: 'Las fotos muestran polvo; reembolso del 50 %.' });
 
-    const [refund] = await q<{ id: string; status: string; amount: number }>(`select id, status, amount from public.payment_ops where booking_id = $1 and op = 'refund'`, [b.id]);
-    expect(refund).toMatchObject({ status: 'manual', amount: Math.round(b.price.total * 0.5) });
-    expect(await markRefundsDone(deps, admin, [refund.id], 'TRF-99')).toBe(1);
+    // this host already had three cleanings with this cleaner: the lower fee is returned on accept, then half of the new total
+    const { total } = await booking(b.id);
+    const refunds = await q<{ id: string; status: string; amount: number }>(`select id, status, amount from public.payment_ops where booking_id = $1 and op = 'refund' order by created_at`, [b.id]);
+    expect(refunds).toMatchObject([
+      { status: 'manual', amount: b.price.total - total },
+      { status: 'manual', amount: Math.round(total * 0.5) },
+    ]);
+    expect(await markRefundsDone(deps, admin, refunds.map((r) => r.id), 'TRF-99')).toBe(2);
     const notes = await q<{ text: string }>('select text from public.notifications where user_id = $1 and booking_id = $2 order by id desc limit 1', [host, b.id]);
     expect(notes[0].text).toMatch(/Te devolvimos/);
   });

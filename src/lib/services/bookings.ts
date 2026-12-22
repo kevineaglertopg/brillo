@@ -127,7 +127,9 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
     const deadlineAt = input.deadline ? chileToUtc(input.date, input.deadline) : null;
     if (deadlineAt && deadlineAt <= startsAt) throw new DomainError('La hora límite debe ser posterior al inicio', 'invalid_input');
 
+    const settings = await loadSettings(tx);
     let status: 'open' | 'requested' = 'open';
+    let knownCleaner = false;
     if (input.mode !== 'market') {
       if (!input.cleanerId) throw new DomainError('Elige un limpiador', 'invalid_input');
       const [c] = await tx.query<{ verification_status: string; invited_by: string | null }>(
@@ -139,15 +141,15 @@ export async function createBooking(deps: Deps, userId: string, raw: CreateBooki
       if (input.mode === 'byoc' && c.invited_by !== userId) throw new DomainError('Ese limpiador no fue invitado por ti', 'invalid_input');
       if (input.mode === 'direct' && c.invited_by && c.invited_by !== userId) throw new DomainError('Ese limpiador no está disponible', 'invalid_input');
       status = 'requested';
+      knownCleaner = c.invited_by === userId || (await isKnownCleaner(tx, userId, input.cleanerId, settings));
     }
 
-    const settings = await loadSettings(tx);
     const [{ client_level: clientLevel }] = await tx.query<{ client_level: ClientLevel }>('select client_level from public.profiles where id = $1', [userId]);
     const equipmentBy = input.equipmentBy ?? p.equipment_by;
     // extras that do not apply to this kind of property are dropped (and not charged)
     input.extras = input.extras.filter((k) => extrasFor(p.usage).includes(k));
     const spec = { sqm: p.sqm, beds: p.beds, baths: p.baths };
-    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now }, settings);
+    const price = quote({ property: spec, type: input.type, extras: input.extras, equipmentBy, mode: input.mode, recurrence: input.recurrence, startsAt, now, knownCleaner }, settings);
 
     const [b] = await tx.query<{ id: string; code: string }>(
       `insert into public.bookings (property_id, client_id, cleaner_id, mode, recurrence, cleaning_type, extras, equipment_by, comuna,
@@ -340,7 +342,8 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
             throw new DomainError('Antes de tomar trabajos debes leer y aceptar el código de conducta (en Mi perfil).', 'forbidden');
         }
         const loyalty = actor.role === 'cleaner' ? commissionFor(await trackRecord(tx, userId, row.client_id), settings) : null;
-        domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason };
+        const knownCleaner = actor.role === 'cleaner' && (actor.invitedBy === row.client_id || (await isKnownCleaner(tx, row.client_id, userId, settings)));
+        domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason, knownCleaner };
         break;
       }
       case 'submit': {
@@ -418,6 +421,19 @@ export async function regularCleaner(tx: Sql, clientId: string): Promise<string 
   return r?.cleaner_id ?? null;
 }
 
+/**
+ * Is this host past the first cleanings with this cleaner? Confirmed ones count too, so a
+ * host who books weeks ahead does not pay the first-cleanings fee more than `newPairJobs` times.
+ */
+export async function isKnownCleaner(tx: Sql, clientId: string, cleanerId: string, s: PlatformSettings): Promise<boolean> {
+  const [r] = await tx.query<{ n: number }>(
+    `select count(*)::int n from public.bookings where client_id = $1 and cleaner_id = $2
+        and status in ('accepted', 'in_progress', 'submitted', 'disputed', 'completed')`,
+    [clientId, cleanerId],
+  );
+  return r.n >= s.newPairJobs;
+}
+
 /** What a cleaner has earned on the platform: drives their loyalty commission. */
 export async function trackRecord(tx: Sql, cleanerId: string, clientId: string) {
   const [r] = await tx.query<{ jobs_completed: number; reliability_pct: number | null; rating_avg: string; rating_count: number; with_client: number }>(
@@ -487,9 +503,9 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
         row.client_id, row.id, `Reporte del turno ${row.code}: checklist completo y ${n} foto${n === 1 ? '' : 's'} del resultado. Ábrelo para verlas.`]);
     }
   }
-  // loyalty commission: the cleaner's side of the price changes on accept / when they leave the job
+  // the cleaner's commission changes on accept / when they leave the job; the host's fee can go down on accept
   if (JSON.stringify(next.price) !== JSON.stringify(row.price))
-    await tx.query('update public.bookings set price = $2, cleaner_pay = $3 where id = $1', [row.id, JSON.stringify(next.price), next.price.cleanerPay]);
+    await tx.query('update public.bookings set price = $2, cleaner_pay = $3, total = $4 where id = $1', [row.id, JSON.stringify(next.price), next.price.cleanerPay, next.price.total]);
 }
 
 async function disputeThread(tx: Sql, row: BookingRow, a: UserAction, actor: Actor) {

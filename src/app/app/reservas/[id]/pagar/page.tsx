@@ -5,7 +5,8 @@ import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { getPaymentProvider } from '@/lib/payments';
 import { bookingDetail, clientPerks } from '@/lib/queries';
-import { withPrepay } from '@/core';
+import { isMinimumFee, withPrepay } from '@/core';
+import { feeLabel } from '@/components/fee';
 import { formatChile } from '@/lib/services/time';
 import { payMockAction, payTransferAction } from '../../actions';
 import { MercadoPagoCard } from './mp-card';
@@ -29,8 +30,10 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   // prepay discount: only accounts enabled by an admin see it
   const { prepayEnabled, settings } = await clientPerks(me.id);
   const prepaid = prepayEnabled ? withPrepay(b.price, true, settings) : null;
+  const prepaidFee = prepaid && (isMinimumFee(prepaid) ? formatCLP(prepaid.fee) : `${Math.round(prepaid.feePct * 100)}%`);
   // a card always pays the list fee (the booking may carry the prepay price from an abandoned transfer)
-  const cardTotal = withPrepay(b.price, false, settings).total;
+  const card = withPrepay(b.price, false, settings);
+  const cardTotal = card.total;
   const daysAhead = (new Date(b.starts_at).getTime() - Date.now()) / 864e5;
 
   return (
@@ -41,6 +44,8 @@ export default async function PayPage({ params, searchParams }: { params: Promis
       <section className="card space-y-2 text-sm">
         <div className="flex justify-between"><span className="text-slate-500">{t('Reserva', 'Booking')}</span><span>{b.code} · {b.property_name}</span></div>
         <div className="flex justify-between"><span className="text-slate-500">{t('Fecha', 'Date')}</span><span>{formatChile(b.starts_at, undefined, locale)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-500">{t('Servicio', 'Service')}</span><span>{formatCLP(card.service)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-500">{feeLabel(card, t)}</span><span>{formatCLP(card.fee)}</span></div>
         <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{formatCLP(cardTotal)}</span></div>
       </section>
       <section className="card space-y-2 bg-brand-50/60 text-sm text-slate-700">
@@ -71,7 +76,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
           <input type="hidden" name="bookingId" value={id} />
           <p className="text-slate-600">{t('Te mostraremos los datos de la cuenta. Publicamos la reserva cuando confirmemos que llegó el dinero (normalmente el mismo día hábil).', "We'll show you the account details. We publish the booking once we confirm the money arrived (usually the same business day).")}</p>
           {prepaid && prepaid.total < cardTotal && (
-            <p className="rounded-xl bg-green-50 p-2 text-xs text-green-800">{t(`Tu cuenta tiene prepago: por transferencia la tarifa baja a ${Math.round(prepaid.feePct * 100)}% y pagas ${formatCLP(prepaid.total)}.`, `Your account has prepay: by transfer the fee drops to ${Math.round(prepaid.feePct * 100)}% and you pay ${formatCLP(prepaid.total)}.`)}</p>
+            <p className="rounded-xl bg-green-50 p-2 text-xs text-green-800">{t(`Tu cuenta tiene prepago: por transferencia la tarifa baja a ${prepaidFee} y pagas ${formatCLP(prepaid.total)}.`, `Your account has prepay: by transfer the fee drops to ${prepaidFee} and you pay ${formatCLP(prepaid.total)}.`)}</p>
           )}
           <p className="text-xs text-slate-500">{t('Si la transferencia no llega en 24 h, o 3 h antes del servicio, la reserva se cancela.', "If the transfer doesn't arrive within 24 h, or 3 h before the service, the booking is cancelled.")}</p>
           <button className="btn w-full">{t('Pagar por transferencia', 'Pay by transfer')}</button>

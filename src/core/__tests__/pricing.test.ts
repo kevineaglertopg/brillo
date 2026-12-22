@@ -33,7 +33,7 @@ describe('pricing', () => {
     const base = { property: depto, type: 'turnover' as const, extras: [], equipmentBy: 'client' as const, startsAt: inDays(3), now };
     expect(quote({ ...base, mode: 'market', recurrence: 'weekly' }).feePct).toBe(0.08);
     const byoc = quote({ ...base, mode: 'byoc', recurrence: 'none' });
-    expect(byoc.feePct).toBe(0.04);
+    expect(byoc.feePct).toBe(0.08);
     expect(byoc.cleanerPay).toBe(byoc.service);
   });
 

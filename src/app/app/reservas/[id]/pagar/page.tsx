@@ -5,7 +5,7 @@ import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { getPaymentProvider } from '@/lib/payments';
 import { bookingDetail, clientPerks } from '@/lib/queries';
-import { withPrepay } from '@/core';
+import { isPayLater, withPrepay } from '@/core';
 import { formatChile } from '@/lib/services/time';
 import { payMockAction, payTransferAction } from '../../actions';
 import { MercadoPagoCard } from './mp-card';
@@ -31,7 +31,8 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   const prepaid = prepayEnabled ? withPrepay(b.price, true, settings) : null;
   // a card always pays the list fee (the booking may carry the prepay price from an abandoned transfer)
   const cardTotal = withPrepay(b.price, false, settings).total;
-  const daysAhead = (new Date(b.starts_at).getTime() - Date.now()) / 864e5;
+  const early = isPayLater(b.starts_at, new Date(), settings);
+  const days = settings.authorizeDaysBefore;
 
   return (
     <div className="mx-auto max-w-lg space-y-5">
@@ -45,10 +46,10 @@ export default async function PayPage({ params, searchParams }: { params: Promis
       </section>
       <section className="card space-y-2 bg-brand-50/60 text-sm text-slate-700">
         <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="lock" /> {t('Cómo funciona la garantía', 'How the guarantee works')}</p>
-        {daysAhead <= 5 ? (
-          <p>{t('Tu tarjeta queda', 'Your card is')} <b>{t('autorizada', 'authorized')}</b> {t('por', 'for')} {formatCLP(cardTotal)}{t(', pero no se cobra. Se cobra cuando apruebas la limpieza (o 24 h después de terminada si no respondes). Si cancelas con más de 24 h, la autorización se libera.', ", but not charged. It's charged when you approve the cleaning (or 24 h after it's done if you don't respond). If you cancel more than 24 h ahead, the authorization is released.")}</p>
+        {!early ? (
+          <p>{t('Tu tarjeta queda', 'Your card is')} <b>{t('autorizada', 'authorized')}</b> {t('por', 'for')} {formatCLP(cardTotal)}{t(', pero no se cobra. Se cobra cuando apruebas la limpieza (o 24 h después de terminada si no respondes). Si cancelas con más de 24 h, la autorización se libera. Si hay un reclamo largo, se cobra antes de que venza la retención y cualquier reembolso sale de ese cobro.', ", but not charged. It's charged when you approve the cleaning (or 24 h after it's done if you don't respond). If you cancel more than 24 h ahead, the authorization is released. If a claim takes long, it's charged before the hold expires and any refund comes from that charge.")}</p>
         ) : (
-          <p>{t('Como faltan más de 5 días, el proveedor de pagos', 'Since it is more than 5 days away, the payment provider')} <b>{t('cobra ahora', 'charges now')}</b> {t('y retiene el monto hasta que el servicio se complete. Si cancelas con más de 24 h, se reembolsa el 100%. Si hay un reclamo, el reembolso se hace desde ese cobro.', 'and holds the amount until the service is completed. If you cancel more than 24 h ahead, you get 100% back. If there is a claim, the refund comes from that charge.')}</p>
+          <p>{t(`No necesitas pagar todavía: puedes esperar hasta ${days} días antes. Si pagas hoy, el proveedor de pagos`, `You don't need to pay yet: you can wait until ${days} days before. If you pay today, the payment provider`)} <b>{t('cobra ahora', 'charges now')}</b> {t('y retiene el monto hasta que el servicio se complete. Si cancelas con más de 24 h, se reembolsa el 100%. Si hay un reclamo, el reembolso se hace desde ese cobro.', 'and holds the amount until the service is completed. If you cancel more than 24 h ahead, you get 100% back. If there is a claim, the refund comes from that charge.')}</p>
         )}
         <p className="text-xs text-slate-500">{t('Naki no almacena los datos de tu tarjeta. El pago lo procesa', "Naki doesn't store your card details. The payment is processed by")} {provider.name === 'mercadopago' ? 'Mercado Pago' : t('el proveedor de pagos', 'the payment provider')}.</p>
       </section>
@@ -63,9 +64,9 @@ export default async function PayPage({ params, searchParams }: { params: Promis
             <button className="btn-primary w-full py-3">{t('Autorizar', 'Authorize')} {formatCLP(cardTotal)} {t('(simulado)', '(simulated)')}</button>
           </form>
         )}
-        <p className="text-xs text-slate-500">{t('Recomendado: la reserva se publica al instante.', 'Recommended: the booking is published instantly.')}</p>
+        <p className="text-xs text-slate-500">{t('La reserva se publica al instante.', 'The booking is published instantly.')}</p>
       </section>
-      <section className="space-y-3">
+      {settings.transferPayments && <section className="space-y-3">
         <h2 className="h2">{t('O pagar por transferencia bancaria', 'Or pay by bank transfer')}</h2>
         <form action={payTransferAction} className="card space-y-2 text-sm">
           <input type="hidden" name="bookingId" value={id} />
@@ -73,10 +74,10 @@ export default async function PayPage({ params, searchParams }: { params: Promis
           {prepaid && prepaid.total < cardTotal && (
             <p className="rounded-xl bg-green-50 p-2 text-xs text-green-800">{t(`Tu cuenta tiene prepago: por transferencia la tarifa baja a ${Math.round(prepaid.feePct * 100)}% y pagas ${formatCLP(prepaid.total)}.`, `Your account has prepay: by transfer the fee drops to ${Math.round(prepaid.feePct * 100)}% and you pay ${formatCLP(prepaid.total)}.`)}</p>
           )}
-          <p className="text-xs text-slate-500">{t('Si la transferencia no llega en 24 h, o 3 h antes del servicio, la reserva se cancela.', "If the transfer doesn't arrive within 24 h, or 3 h before the service, the booking is cancelled.")}</p>
+          <p className="text-xs text-slate-500">{t(early ? 'Si la transferencia no llega en 24 h, la limpieza sigue programada y podrás pagarla más adelante.' : 'Si la transferencia no llega en 24 h, o 3 h antes del servicio, la reserva se cancela.', early ? "If the transfer doesn't arrive within 24 h, the cleaning stays scheduled and you can pay later." : "If the transfer doesn't arrive within 24 h, or 3 h before the service, the booking is cancelled.")}</p>
           <button className="btn w-full">{t('Pagar por transferencia', 'Pay by transfer')}</button>
         </form>
-      </section>
+      </section>}
     </div>
   );
 }

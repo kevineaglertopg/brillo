@@ -1,13 +1,16 @@
 import Link from 'next/link';
 import { formatCLP } from '@/core/pricing';
 import { formatChile } from '@/lib/services/time';
-import type { BookingListItem } from '@/lib/queries';
+import { platformSettings, type BookingListItem } from '@/lib/queries';
+import { isPayLater } from '@/core/pay-later';
 import { cleaningLabel } from '@/core/types';
 import { StatusBadge } from './ui';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function BookingList({ items, perspective }: { items: BookingListItem[]; perspective: 'client' | 'cleaner' | 'staff' }) {
   const { t, tr, locale } = await getI18n();
+  const settings = await platformSettings();
+  const now = new Date();
   return (
     <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {items.map((b) => {
@@ -25,11 +28,11 @@ export async function BookingList({ items, perspective }: { items: BookingListIt
                 <div className="truncate text-xs text-slate-500">
                   <span className="tabular-nums">{b.code}</span> {t('en', 'in')} {b.comuna}{person && <span className="hidden sm:inline">, {person}</span>}
                 </div>
-                <div className="mt-1.5 sm:hidden"><StatusBadge status={b.status} paymentPending={b.payment_state === 'pending'} /></div>
+                <div className="mt-1.5 sm:hidden"><StatusBadge status={b.status} paymentPending={b.payment_state === 'pending'} payLater={isPayLater(b.starts_at, now, settings)} /></div>
               </div>
               <div className="flex shrink-0 items-center gap-4 self-start sm:self-auto">
                 <span className="text-right font-display text-lg font-bold tabular-nums sm:order-last sm:w-24">{formatCLP(perspective === 'cleaner' ? b.cleaner_pay + b.bonus : b.total)}</span>
-                <span className="hidden sm:block"><StatusBadge status={b.status} paymentPending={b.payment_state === 'pending'} /></span>
+                <span className="hidden sm:block"><StatusBadge status={b.status} paymentPending={b.payment_state === 'pending'} payLater={isPayLater(b.starts_at, now, settings)} /></span>
               </div>
             </Link>
           </li>

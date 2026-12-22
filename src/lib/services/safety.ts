@@ -7,7 +7,7 @@
  * time, before/after photos, checklist, chat) whether to suspend an account.
  */
 import { z } from 'zod';
-import { BANNABLE, CONDUCT_VERSION, DomainError, gradeQuiz, type CompensationBy, type Outcome, OUTCOMES, COMPENSATION_BY } from '@/core';
+import { BANNABLE, CONDUCT_VERSION, DomainError, damageCovered, gradeQuiz, type BookingMode, type CompensationBy, type Outcome, OUTCOMES, COMPENSATION_BY } from '@/core';
 import { asService } from '@/lib/db/sql';
 import { audit, staffIds, type BookingRow, type Deps } from './bookings';
 
@@ -148,7 +148,9 @@ export async function closeIncident(deps: Deps, staffId: string, id: number, raw
       [id, input.resolution, input.outcome, input.compensationClp || null, input.compensationBy ?? null, staffId],
     );
     if (!r) throw new DomainError('Reporte no encontrado o ya cerrado', 'invalid_state');
-    const [b] = await tx.query<{ client_id: string; cleaner_id: string | null; code: string }>('select client_id, cleaner_id, code from public.bookings where id = $1', [r.booking_id]);
+    const [b] = await tx.query<{ client_id: string; cleaner_id: string | null; code: string; mode: BookingMode }>('select client_id, cleaner_id, code, mode from public.bookings where id = $1', [r.booking_id]);
+    if (input.compensationBy === 'naki_guarantee' && !damageCovered(b.mode))
+      throw new DomainError('El cliente trajo a su propio limpiador: la Garantía Naki no cubre esta limpieza', 'invalid_input');
     const notify = (uid: string | null, text: string) =>
       uid ? tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [uid, r.booking_id, text]) : null;
 
@@ -171,12 +173,12 @@ export async function closeIncident(deps: Deps, staffId: string, id: number, raw
   });
 }
 
-/** Garantía Naki: what was set aside from completed bookings vs. what was paid out (last 12 months). */
+/** Garantía Naki: what was set aside from completed bookings (except with the host's own cleaner) vs. what was paid out (last 12 months). */
 export async function guaranteeSummary(deps: Deps, reservePct: number) {
   return asService(deps.sql, async (tx) => {
     const [g] = await tx.query<{ gmv: number; paid: number; claims: number; open: number }>(
       `select
-         (select coalesce(sum(total), 0)::bigint from public.bookings where status = 'completed' and starts_at > now() - interval '12 months')::float8 gmv,
+         (select coalesce(sum(total), 0)::bigint from public.bookings where status = 'completed' and mode <> 'byoc' and starts_at > now() - interval '12 months')::float8 gmv,
          (select coalesce(sum(compensation_clp), 0)::bigint from public.incident_reports where compensation_by = 'naki_guarantee' and closed_at > now() - interval '12 months')::float8 paid,
          (select count(*) from public.incident_reports where compensation_by = 'naki_guarantee' and closed_at > now() - interval '12 months')::int claims,
          (select count(*) from public.incident_reports where status = 'open' and kind in ('accidental_damage', 'property_damage', 'missing_item'))::int open`,

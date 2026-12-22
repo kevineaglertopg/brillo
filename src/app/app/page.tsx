@@ -3,7 +3,8 @@ import { BookingList } from '@/components/booking-list';
 import { Empty, Stat, Stars } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
-import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs } from '@/lib/queries';
+import { isPayLater } from '@/core/pay-later';
+import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs, platformSettings } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
 import { CalendarNotice } from './calendario/notice';
 
@@ -20,7 +21,11 @@ export default async function Dashboard() {
   if (me.role === 'client') {
     const all = await myBookings(me.id, 'client');
     const toReview = all.filter((b) => b.status === 'submitted');
-    const unpaid = all.filter((b) => b.payment_state === 'pending' && ['open', 'requested'].includes(b.status));
+    const settings = await platformSettings();
+    const now = new Date();
+    const pending = all.filter((b) => b.payment_state === 'pending' && ['open', 'requested'].includes(b.status)).reverse();
+    const scheduled = pending.filter((b) => isPayLater(b.starts_at, now, settings));
+    const unpaid = pending.filter((b) => !scheduled.includes(b));
     const upcoming = all.filter((b) => ['open', 'requested', 'accepted', 'in_progress'].includes(b.status) && b.payment_state !== 'pending').reverse();
     const spent = all.filter((b) => b.status === 'completed').reduce((s, b) => s + b.total, 0);
     return (
@@ -49,10 +54,17 @@ export default async function Dashboard() {
             <BookingList items={unpaid} perspective="client" />
           </section>
         )}
-        <section>
+        {(upcoming.length > 0 || scheduled.length === 0) && <section>
           <h2 className="mb-2 h2">{t('Próximas limpiezas', 'Upcoming cleanings')}</h2>
           {upcoming.length ? <BookingList items={upcoming} perspective="client" /> : <Empty title={t('No tienes limpiezas programadas', 'You have no cleanings scheduled')} href="/app/reservas/nueva" cta={t('Programar una', 'Schedule one')} />}
-        </section>
+        </section>}
+        {scheduled.length > 0 && (
+          <section>
+            <h2 className="h2">{t('Programadas, se pagan más adelante', 'Scheduled, paid later')}</h2>
+            <p className="muted mb-2 text-sm">{t(`Te pediremos el pago ${settings.authorizeDaysBefore} días antes de cada una. Los limpiadores las ven cuando están pagadas.`, `We'll ask for the payment ${settings.authorizeDaysBefore} days before each one. Cleaners see them once they are paid.`)}</p>
+            <BookingList items={scheduled} perspective="client" />
+          </section>
+        )}
       </div>
     );
   }

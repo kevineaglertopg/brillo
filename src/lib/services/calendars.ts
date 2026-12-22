@@ -4,7 +4,7 @@
  * A suggestion only becomes a booking through createBooking(), like any other.
  */
 import { z } from 'zod';
-import { DomainError, airbnbCalendarUrl, diffCheckouts, parseCheckouts, quote, type KnownTurnover, type TurnoverStatus } from '@/core';
+import { DomainError, airbnbCalendarUrl, diffCheckouts, isPayLater, parseCheckouts, quote, type KnownTurnover, type TurnoverStatus } from '@/core';
 import { asService, type Sql } from '@/lib/db/sql';
 import { createBooking, loadSettings, regularCleaner, type Deps } from './bookings';
 import { chileParts, chileToUtc } from './time';
@@ -326,9 +326,11 @@ export interface SuggestedTurnover {
   total: number;
   duration: number;
   urgent: boolean;
+  /** far enough ahead to schedule now and pay later */
+  payLater: boolean;
   /** code of another cleaning the host already has there that day */
   already: string | null;
-  booking: { id: string; code: string; unpaid: boolean; otherDate: boolean } | null;
+  booking: { id: string; code: string; unpaid: boolean; payLater: boolean; otherDate: boolean } | null;
 }
 
 /** Everything the host's calendar page needs. The link itself is never sent to the browser. Null: not available yet. */
@@ -373,8 +375,9 @@ export async function hostCalendar(deps: Deps, userId: string): Promise<{ proper
           total: price.total,
           duration: price.durationHours,
           urgent: price.urgent,
+          payLater: isPayLater(chileToUtc(r.checkout_date, r.checkout_time), now, settings),
           already: r.already_code ?? null,
-          booking: r.booking_id ? { id: r.booking_id, code: r.code, unpaid: r.payment_state === 'pending', otherDate: chileParts(new Date(r.starts_at)).date !== r.checkout_date } : null,
+          booking: r.booking_id ? { id: r.booking_id, code: r.code, unpaid: r.payment_state === 'pending', payLater: isPayLater(r.starts_at, now, settings), otherDate: chileParts(new Date(r.starts_at)).date !== r.checkout_date } : null,
         };
       });
       return { properties, turnovers };

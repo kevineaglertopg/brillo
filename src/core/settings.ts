@@ -29,8 +29,16 @@ export interface PlatformSettings {
   reassignBonusPct: number;
   /** cleaners may check in this many minutes before the start time */
   checkInEarlyMinutes: number;
-  /** PSP card authorizations expire; authorize at most this many days before the job */
+  /**
+   * PSP card holds expire after 7 days. Payment is requested this many days before the job,
+   * so that the hold also covers the cleaning, the review and the negotiation of a claim.
+   */
   authorizeDaysBefore: number;
+  /** a scheduled cleaning still unpaid this many hours before start: remind the client, then release it */
+  payReminderHours: number;
+  payDeadlineHours: number;
+  /** a hold this old that is not settled yet is charged, so it never expires while a case is open */
+  holdMaxDays: number;
 
   // ── retention: make staying on the platform worth more than leaving it ──
   /** cleaner commission tiers by track record (highest qualifying tier wins) */
@@ -49,6 +57,8 @@ export interface PlatformSettings {
   clientProTurns: number;
   clientLevelWindowDays: number;
   clientLevelKeepDays: number;
+  /** let clients pay by bank transfer (the money then sits in Naki's account). Off for the pilot: card only */
+  transferPayments: boolean;
   /** points off the client fee for accounts enabled by an admin that prepay by bank transfer (offices, property managers) */
   prepayFeeDiscountPct: number;
   /** replacement guarantee: a paid job with no cleaner this many hours before start (by client level) gets a bigger bonus and staff is alerted */
@@ -88,7 +98,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   hourRate: 7500,
   clientFeePct: 0.1,
   recurringFeePct: 0.08,
-  byocFeePct: 0.04,
+  byocFeePct: 0.08,
   cleanerCommissionPct: 0.1,
   urgencyPct: 0.2,
   urgentWithinHours: 24,
@@ -100,7 +110,10 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   lateCleanerCancelBonusPct: 0.1,
   reassignBonusPct: 0.15,
   checkInEarlyMinutes: 60,
-  authorizeDaysBefore: 5,
+  authorizeDaysBefore: 3,
+  payReminderHours: 48,
+  payDeadlineHours: 24,
+  holdMaxDays: 6,
 
   loyaltyTiers: [
     { key: 'inicial', label: 'Inicial', minJobs: 0, minReliabilityPct: null, minRating: null, commissionPct: 0.1 },
@@ -114,6 +127,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   clientProTurns: 10,
   clientLevelWindowDays: 30,
   clientLevelKeepDays: 60,
+  transferPayments: false,
   prepayFeeDiscountPct: 0.03,
   replacementBoostHours: 12,
   replacementBoostHoursPlus: 24,

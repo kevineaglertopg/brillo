@@ -1,4 +1,4 @@
-import { VETTING_STEPS, damagePolicy, cleanerPromise, type VettingKey } from '@/core';
+import { VETTING_STEPS, damagePolicy, cleanerPromise, ownCleanerNotice, type VettingKey } from '@/core';
 import { getI18n } from '@/lib/i18n/server';
 
 /** The checks every cleaner goes through. With `done`, shows each step's status (cleaner's own profile). */
@@ -57,10 +57,15 @@ export async function DamagePolicyTable({ capClp, forCleaner }: { capClp: number
           </tbody>
         </table>
       </div>
+      <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        {forCleaner
+          ? t('Si un cliente te invitó como su propio limpiador, en sus limpiezas la Garantía Naki no aplica: los daños los resuelven entre ustedes.', "If a client invited you as their own cleaner, the Naki guarantee doesn't apply to their cleanings: you sort out any damage between you.")
+          : <><b>{t('Si traes a tu propio limpiador:', 'If you bring your own cleaner:')}</b> {ownCleanerNotice(lang)}</>}
+      </p>
       <p className="text-xs text-slate-500">
         {t(
-          'El cliente siempre trata con Naki: no tiene que cobrarle a nadie. La Garantía Naki es un fondo propio de Naki; hoy no hay una póliza de seguro contratada. Ningún reporte castiga a nadie por sí solo: Soporte decide con las fotos, la hora de llegada, el checklist y el chat.',
-          'The client always deals with Naki and never has to chase anyone for payment. The Naki guarantee is Naki’s own fund; there is no insurance policy in place today. No report punishes anyone on its own: Support decides with the photos, the arrival time, the checklist and the chat.',
+          'Con un limpiador de Naki, el cliente siempre trata con Naki y no tiene que cobrarle a nadie. La Garantía Naki es un fondo propio de Naki; hoy no hay una póliza de seguro contratada. Ningún reporte castiga a nadie por sí solo: Soporte decide con las fotos, la hora de llegada, el checklist y el chat.',
+          'With a Naki cleaner, the client always deals with Naki and never has to chase anyone for payment. The Naki guarantee is Naki’s own fund; there is no insurance policy in place today. No report punishes anyone on its own: Support decides with the photos, the arrival time, the checklist and the chat.',
         )}
       </p>
     </div>

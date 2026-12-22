@@ -21,7 +21,7 @@ export default async function NewBooking({ searchParams }: { searchParams: Promi
       <h1 className="h1">{t('Programar una limpieza', 'Schedule a cleaning')}</h1>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
       {props.length ? (
-        <BookingForm properties={props} cleaners={cleaners} defaultDate={tomorrow} initialProperty={sp.propiedad} action={createBookingAction} fixedCleanerId={perks.fixedCleanerId ?? undefined} />
+        <BookingForm properties={props} cleaners={cleaners} defaultDate={tomorrow} initialProperty={sp.propiedad} action={createBookingAction} fixedCleanerId={perks.fixedCleanerId ?? undefined} payDaysBefore={perks.settings.authorizeDaysBefore} byocFeePct={Math.round(perks.settings.byocFeePct * 100)} />
       ) : (
         <Empty title={t('Primero agrega una propiedad', 'First add a property')} href="/app/propiedades" cta={t('Agregar propiedad', 'Add property')}>{t('Necesitamos su tamaño para calcular el precio exacto.', 'We need its size to calculate the exact price.')}</Empty>
       )}

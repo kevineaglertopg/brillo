@@ -13,6 +13,8 @@
  * - No insurance policy exists today: texts must not promise one.
  */
 
+import type { BookingMode } from './types';
+
 export type Outcome = 'accident' | 'hidden_damage' | 'pre_existing' | 'theft' | 'intentional' | 'not_proven' | 'false_claim' | 'other';
 export type CompensationBy = 'naki_guarantee' | 'insurance' | 'cleaner_agreement';
 
@@ -99,6 +101,16 @@ export function damagePolicy(lang: 'es' | 'en', capClp: number): PolicyRow[] {
       cleaner: 'Se libera el pago retenido y no se registra ninguna falta.',
     },
   ];
+}
+
+/** Naki only answers for cleaners it chose: not when the host brought their own (a replacement sent by Naki is covered). */
+export const damageCovered = (mode: BookingMode) => mode !== 'byoc';
+
+/** What a host who brings their own cleaner must know before booking. */
+export function ownCleanerNotice(lang: 'es' | 'en'): string {
+  return lang === 'en'
+    ? "With your own cleaner, Naki doesn't cover damage, losses or theft: you sort those out with them. You still get the held payment, the checklist, the photos and Support's help. If Naki sends a replacement, that cleaning is covered."
+    : 'Con tu propio limpiador, Naki no cubre daños, pérdidas ni robos: eso lo resuelves con esa persona. Sigues teniendo el pago retenido, el checklist, las fotos y la ayuda de Soporte. Si Naki envía un reemplazo, esa limpieza sí tiene cobertura.';
 }
 
 /** The promise to cleaners, in one line. */

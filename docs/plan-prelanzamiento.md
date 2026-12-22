@@ -147,6 +147,6 @@ Lanza cuando, durante 4 semanas seguidas en el piloto:
 
 - [ ] Supabase: URL del sitio para el correo de confirmación.
 - [ ] Mercado Pago: credenciales de prueba → pruebas → credenciales de producción.
-- [ ] Datos bancarios de la empresa para pago por transferencia.
+- [ ] Datos bancarios de la empresa, solo si se reactiva el pago por transferencia (el piloto es solo con tarjeta).
 - [ ] Planes recurrentes (hogares/oficinas): después de la revisión legal.
 - [ ] Verificación de identidad automática de limpiadores (puede financiarse con los fondos).

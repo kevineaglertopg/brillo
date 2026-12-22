@@ -5,7 +5,7 @@ import { requireMe } from '@/lib/auth';
 import { disputeQueue, openIncidentReports, recentIncidents } from '@/lib/queries';
 import { closeIncidentReportAction, excuseIncidentAction } from './actions';
 import { INCIDENT_KINDS, INCIDENT_KINDS_EN, guaranteeSummary, type IncidentKind } from '@/lib/services/safety';
-import { COMPENSATION_BY, OUTCOMES } from '@/core/damage-policy';
+import { COMPENSATION_BY, OUTCOMES, damageCovered } from '@/core/damage-policy';
 import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { loadSettings } from '@/lib/services/bookings';
@@ -34,7 +34,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       <section className="card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="h2">{t('Garantía Naki (últimos 12 meses)', 'Naki guarantee (last 12 months)')}</h2>
-          <span className="text-xs text-slate-500">{t(`Tope por evento ${formatCLP(settings.damageGuaranteeCapClp)} · se aparta el ${Math.round(settings.guaranteeReservePct * 1000) / 10}% de cada limpieza completada`, `Cap per event ${formatCLP(settings.damageGuaranteeCapClp)} · ${Math.round(settings.guaranteeReservePct * 1000) / 10}% of each completed cleaning is set aside`)}</span>
+          <span className="text-xs text-slate-500">{t(`Tope por evento ${formatCLP(settings.damageGuaranteeCapClp)} · se aparta el ${Math.round(settings.guaranteeReservePct * 1000) / 10}% de cada limpieza completada, salvo con limpiador propio`, `Cap per event ${formatCLP(settings.damageGuaranteeCapClp)} · ${Math.round(settings.guaranteeReservePct * 1000) / 10}% of each completed cleaning is set aside, except with the host's own cleaner`)}</span>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div><dt className="text-xs text-slate-500">{t('Apartado', 'Set aside')}</dt><dd className="text-lg font-bold tabular-nums">{formatCLP(g.reserved)}</dd></div>
@@ -57,6 +57,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
                   <span className="text-xs text-slate-500">{t('reporta', 'reported by')} {r.reporter_name} ({r.reporter_role === 'client' ? t('cliente', 'client') : t('limpiador', 'cleaner')}) · {r.client_name} → {r.cleaner_name ?? '—'} · {fmt(r.created_at)}</span>
                 </div>
                 <p className="mt-1 text-slate-700">{r.detail}</p>
+                {!damageCovered(r.mode) && <p className="mt-2 text-xs font-semibold text-amber-800">{t('El cliente trajo a su propio limpiador: sin cobertura de daños.', 'The client brought their own cleaner: no damage cover.')}</p>}
                 <details className="mt-2">
                   <summary className="cursor-pointer text-xs font-semibold text-brand-700">{t('Cerrar con resultado', 'Close with an outcome')}</summary>
                   <form action={closeIncidentReportAction} className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -72,7 +73,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
                       <label className="label">{t('La paga', 'Paid by')}
                         <select name="compensationBy" className="input" defaultValue="">
                           <option value="">—</option>
-                          {Object.entries(COMPENSATION_BY).map(([k, v]) => <option key={k} value={k}>{pick(v)}</option>)}
+                          {Object.entries(COMPENSATION_BY).filter(([k]) => k !== 'naki_guarantee' || damageCovered(r.mode)).map(([k, v]) => <option key={k} value={k}>{pick(v)}</option>)}
                         </select>
                       </label>
                     </div>

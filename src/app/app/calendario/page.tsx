@@ -28,7 +28,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
     <div className="space-y-6">
       <div>
         <h1 className="h1">{t('Calendario de Airbnb', 'Airbnb calendar')}</h1>
-        <p className="muted mt-1 text-sm">{t('Cuando un huésped se va, te proponemos la limpieza. Tú la confirmas con un clic.', 'When a guest leaves, we suggest the cleaning. You confirm it with one click.')}</p>
+        <p className="muted mt-1 text-sm">{t('Cuando un huésped se va, te proponemos la limpieza. Prográmala con un clic y págala 3 días antes.', 'When a guest leaves, we suggest the cleaning. Schedule it with one click and pay 3 days before.')}</p>
       </div>
       <Flash {...flash} />
       {!data && <Empty title={t('Muy pronto', 'Coming soon')}>{t('La conexión con tu calendario de Airbnb aún no está activa.', 'The Airbnb calendar connection is not active yet.')}</Empty>}
@@ -90,7 +90,7 @@ async function Suggestion({ x }: { x: SuggestedTurnover }) {
         <form action={approveTurnoverAction} className="flex items-end gap-2">
           <input type="hidden" name="id" value={x.id} />
           <label className="label">{t('Inicio', 'Start')}<input type="time" name="time" required defaultValue={x.time} className="input w-36" /></label>
-          <button className="btn-primary">{t('Confirmar y pagar', 'Confirm and pay')}</button>
+          <button className="btn-primary">{x.payLater ? t('Programar', 'Schedule') : t('Confirmar y pagar', 'Confirm and pay')}</button>
         </form>
         <form action={skipTurnoverAction}><input type="hidden" name="id" value={x.id} /><button className="btn">{t('No la necesito', "I don't need it")}</button></form>
       </div>
@@ -106,7 +106,7 @@ async function Scheduled({ x }: { x: SuggestedTurnover }) {
         <p className="first-letter:uppercase"><Day x={x} /> · {x.property_name}</p>
         {x.booking?.otherDate && <p className="text-amber-800">{t('El huésped cambió su salida y la limpieza sigue en otra fecha. Revísala.', 'The guest changed their checkout and the cleaning is still on another date. Please check it.')}</p>}
       </div>
-      {x.booking && <Link href={x.booking.unpaid ? `/app/reservas/${x.booking.id}/pagar` : `/app/reservas/${x.booking.id}`} className="btn btn-sm">{x.booking.unpaid ? t('Falta pagar', 'Payment due') : t('Ver limpieza', 'See cleaning')} {x.booking.code}</Link>}
+      {x.booking && <Link href={x.booking.unpaid && !x.booking.payLater ? `/app/reservas/${x.booking.id}/pagar` : `/app/reservas/${x.booking.id}`} className="btn btn-sm">{x.booking.unpaid && !x.booking.payLater ? t('Falta pagar', 'Payment due') : t('Ver limpieza', 'See cleaning')} {x.booking.code}</Link>}
     </div>
   );
 }

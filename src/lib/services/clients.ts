@@ -19,6 +19,7 @@ export async function setPrepay(deps: Deps, adminId: string, email: string, enab
     if (!u || u.role !== 'client') throw new DomainError('No hay un cliente con ese correo', 'invalid_input');
     if (u.prepay_enabled === enabled) return u.id;
     const settings = await loadSettings(tx);
+    if (enabled && !settings.transferPayments) throw new DomainError('Método de pago no disponible', 'invalid_input');
     await tx.query('update public.profiles set prepay_enabled = $2 where id = $1', [u.id, enabled]);
     if (enabled) {
       const pts = Math.round(settings.prepayFeeDiscountPct * 100);

@@ -35,13 +35,13 @@ export async function skipTurnoverAction(formData: FormData) {
   await act(() => skipTurnover(deps(), me.id, field(formData, 'id'), skip), PAGE, skip ? 'Sugerencia descartada' : 'Sugerencia recuperada');
 }
 
-/** Create the booking and go straight to payment. */
+/** Create the booking. Close dates go straight to payment; the rest stay scheduled and are paid later. */
 export async function approveTurnoverAction(formData: FormData) {
   const me = await requireMe('client');
   let target: string;
   try {
     const b = await approveTurnover(deps(), me.id, field(formData, 'id'), field(formData, 'time'));
-    target = `/app/reservas/${b.id}/pagar`;
+    target = b.payLater ? `${PAGE}?ok=${encodeURIComponent('Limpieza programada. Todavía no se cobra nada.')}` : `/app/reservas/${b.id}/pagar`;
   } catch (e) {
     target = `${PAGE}?error=${encodeURIComponent(userMessage(e))}`;
   }

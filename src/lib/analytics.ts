@@ -153,7 +153,7 @@ export async function metricsOverview(days = 30, lang: Lang = 'es'): Promise<Met
         { label: t('Se unieron a la lista de espera', 'Joined the waitlist'), value: f.waitlist, hint: t('Todas, aceptaran o no cookies', 'All of them, with or without cookies') },
         { label: t('Cuentas nuevas', 'New accounts'), value: f.signups, hint: t(`${f.clients} clientes · ${f.cleaners} limpiadores`, `${f.clients} clients · ${f.cleaners} cleaners`) },
         { label: t('Clientes que crearon una reserva', 'Clients who created a booking'), value: f.booked, hint: t('Distintos, en el periodo', 'Unique, in the period') },
-        { label: t('Clientes que pagaron', 'Clients who paid'), value: f.paid, hint: t('Pago retenido o transferencia confirmada', 'Payment held or transfer confirmed') },
+        { label: t('Clientes que pagaron', 'Clients who paid'), value: f.paid, hint: t('Pago retenido o cobrado', 'Payment held or charged') },
       ],
       waitlist: { total: wt.n, bySegment, byComuna, recent },
     };

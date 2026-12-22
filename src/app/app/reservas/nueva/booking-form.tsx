@@ -5,11 +5,18 @@ import { EXTRAS, extrasFor, type ExtraKey, type PriceSnapshot } from '@/core/typ
 import { formatCLP } from '@/core/pricing';
 import { Icon } from '@/components/icon';
 import { useI18n } from '@/lib/i18n/client';
+import { isPayLater } from '@/core/pay-later';
+import { ownCleanerNotice } from '@/core/damage-policy';
+import { chileToUtc } from '@/lib/services/time';
 
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
 interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null; record_checked?: boolean }
 
-export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty, fixedCleanerId }: {
+export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty, fixedCleanerId, payDaysBefore, byocFeePct }: {
+  /** cleanings further ahead than this are scheduled now and paid later */
+  payDaysBefore: number;
+  /** client fee, in %, when the host brings their own cleaner */
+  byocFeePct: number;
   /** frequent clients (Plus/Pro): their usual cleaner, proposed by default */
   fixedCleanerId?: string;
   properties: Prop[];
@@ -18,7 +25,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   initialProperty?: string;
   action: (f: FormData) => Promise<void>;
 }) {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const [propertyId, setPropertyId] = useState(initialProperty ?? properties[0]?.id ?? '');
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState('11:00');
@@ -38,6 +45,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   useEffect(() => setExtras((x) => x.filter((k) => extrasFor(usage).includes(k))), [usage]);
   const [equipmentBy, setEquipmentBy] = useState(prop?.equipment_by ?? 'cleaner');
   useEffect(() => setEquipmentBy(prop?.equipment_by ?? 'cleaner'), [prop?.equipment_by]);
+
+  const payLater = !!date && !!time && isPayLater(chileToUtc(date, time), new Date(), { authorizeDaysBefore: payDaysBefore });
 
   const eligible = cleaners.filter((c) => (mode === 'byoc' ? c.invited_by : !c.invited_by) && (!prop || c.comunas.includes(prop.comuna) || mode === 'byoc'));
 
@@ -120,7 +129,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             {([
               ['market', t('Cualquier verificado', 'Any verified cleaner'), t('Publicamos a limpiadores de la comuna.', 'We post it to cleaners in the area.')],
               ['direct', t('Uno en particular', 'A specific one'), t('Solicitud directa a quien elijas.', 'A direct request to whoever you choose.')],
-              ['byoc', t('Mi propio limpiador', 'My own cleaner'), t('Tarifa reducida (4%).', 'Reduced fee (4%).')],
+              ['byoc', t('Mi propio limpiador', 'My own cleaner'), t(`Tarifa reducida (${byocFeePct}%), sin cobertura de daños.`, `Reduced fee (${byocFeePct}%), no damage cover.`)],
             ] as const).map(([v, title, d]) => (
               <label key={v} className="flex cursor-pointer gap-2 rounded-lg border-2 border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => { setMode(v); setCleanerId(''); }} />
@@ -131,6 +140,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
           {fixed && mode === 'direct' && cleanerId === fixed.user_id && (
             <p className="rounded-xl bg-brand-50 p-3 text-xs text-brand-700">{t(`Se la pedimos primero a ${fixed.full_name}. Si no puede, la publicamos para otros limpiadores verificados con prioridad.`, `We ask ${fixed.full_name} first. If they can't, we post it to other verified cleaners with priority.`)}</p>
           )}
+          {mode === 'byoc' && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{ownCleanerNotice(lang)}</p>}
           {mode !== 'market' && (
             eligible.length ? (
               <label className="label">{t('Limpiador', 'Cleaner')}
@@ -157,7 +167,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <Line label={`${t('Tarifa de servicio Naki', 'Naki service fee')} (${Math.round(q.feePct * 100)}%)`} value={q.fee} />
             <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(q.total)}</span></div>
             <p className="flex gap-2 rounded-lg bg-hold-100 p-3 text-[13px] leading-snug">
-              <Icon name="lock" /> {t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
+              <Icon name="lock" /> {payLater ? t(`Prográmala sin pagar. Te pediremos el pago ${payDaysBefore} días antes y ahí la verán los limpiadores. Si no la pagas a tiempo, se libera sin costo.`, `Schedule it without paying. We'll ask for the payment ${payDaysBefore} days before, and cleaners will see it then. If you don't pay in time, it's released at no cost.`) : t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
             </p>
             <p className="text-xs text-slate-500">{t('Reemplazo garantizado: si tu limpiador cancela, enviamos otro verificado con el mismo checklist; si nadie puede, te devolvemos el 100%.', "Guaranteed replacement: if your cleaner cancels, we send another verified one with the same checklist; if nobody can, you get 100% back.")}</p>
           </>
@@ -165,7 +175,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
           <p className="muted text-sm">{t('Calculando…', 'Calculating…')}</p>
         )}
         <button className="btn-primary w-full py-3" disabled={pending || !q || (mode !== 'market' && !cleanerId)}>
-          {pending ? t('Creando…', 'Creating…') : t('Continuar al pago', 'Continue to payment')}
+          {pending ? t('Creando…', 'Creating…') : payLater ? t('Programar limpieza', 'Schedule cleaning') : t('Continuar al pago', 'Continue to payment')}
         </button>
       </aside>
     </form>

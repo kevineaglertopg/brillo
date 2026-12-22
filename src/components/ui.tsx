@@ -32,8 +32,9 @@ export function Badge({ children, className = 'bg-slate-100 text-slate-700' }: {
   return <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${className}`}>{children}</span>;
 }
 
-export async function StatusBadge({ status, paymentPending }: { status: BookingStatus; paymentPending?: boolean }) {
+export async function StatusBadge({ status, paymentPending, payLater }: { status: BookingStatus; paymentPending?: boolean; payLater?: boolean }) {
   const { t } = await getI18n();
+  if (paymentPending && payLater && (status === 'open' || status === 'requested')) return <Badge className="bg-brand-50 text-brand-700">{t('Programada', 'Scheduled')}</Badge>;
   if (paymentPending && (status === 'open' || status === 'requested')) return <Badge className="bg-orange-100 text-orange-800">{t('Falta pagar', 'Payment due')}</Badge>;
   const [es, en, cls] = STATUS[status];
   return <Badge className={cls}>{t(es, en)}</Badge>;

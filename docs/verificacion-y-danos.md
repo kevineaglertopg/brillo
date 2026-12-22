@@ -41,9 +41,11 @@ Principio: **el cliente siempre trata con Naki** (el art. 43 de la Ley 19.496 ha
 | Robo o daño intencional acreditado | Reembolso del servicio + compensación hasta el tope; registros a Carabineros/PDI/Fiscalía | Cuenta cerrada, RUT bloqueado; Naki puede cobrarle por vía judicial |
 | Sin pruebas o reclamo falso | Sin compensación; un reclamo falso acreditado puede cerrar la cuenta del cliente | Se libera el pago, sin falta |
 
+**Limpiador propio:** si el anfitrión trae a su limpiador (`mode = 'byoc'`), Naki no cubre daños, pérdidas ni robos y esa limpieza no aporta al fondo. Se avisa al elegir la opción, antes de reservar. Si Naki envía un reemplazo, esa limpieza sí tiene cobertura. Hay que validar con el abogado esta exclusión frente al art. 43.
+
 **Garantía Naki (propuesta, ajustable en `platform_settings`):**
 - Tope por evento: `damageGuaranteeCapClp` = $300.000.
-- Fondo: `guaranteeReservePct` = 2 % de cada limpieza completada. En Casos se ve lo apartado, lo pagado y el saldo de los últimos 12 meses. Es un cálculo para planificar, no una cuenta separada.
+- Fondo: `guaranteeReservePct` = 2 % de cada limpieza completada, salvo con limpiador propio. En Casos se ve lo apartado, lo pagado y el saldo de los últimos 12 meses. Es un cálculo para planificar, no una cuenta separada.
 - Sobre el tope: Naki revisa caso a caso. Cuando exista una póliza (fidelidad funcionaria para robo + responsabilidad civil para daños), se agrega como segundo nivel. Hoy no hay póliza, y la app no lo promete.
 
 ## 4. Cómo cierra Soporte un reporte

@@ -1,5 +1,6 @@
 import 'server-only';
-import type { BookingStatus, ClientLevel } from '@/core/types';
+import { cache } from 'react';
+import type { BookingMode, BookingStatus, ClientLevel } from '@/core/types';
 import { CONDUCT_VERSION } from '@/core/conduct';
 import { loadSettings, regularCleaner } from './services/bookings';
 import { getSql } from './db/postgres';
@@ -7,6 +8,9 @@ import { asService, asUser } from './db/sql';
 
 /** All reads run as the user, so Postgres RLS decides what they can see. */
 const userQuery = <T,>(uid: string, text: string, params: unknown[] = []) => asUser(getSql(), uid, (tx) => tx.query<T>(text, params));
+
+/** Business rules, read once per request. */
+export const platformSettings = cache(() => asService(getSql(), loadSettings));
 
 export interface BookingListItem {
   id: string;
@@ -259,10 +263,10 @@ export function bookingIncidents(uid: string, bookingId: string) {
 
 /** Open safety reports for Support, most serious first. */
 export function openIncidentReports(uid: string) {
-  return userQuery<IncidentReportRow & { booking_code: string; reporter_name: string; cleaner_name: string | null; client_name: string }>(
+  return userQuery<IncidentReportRow & { booking_code: string; mode: BookingMode; reporter_name: string; cleaner_name: string | null; client_name: string }>(
     uid,
     `select r.id, r.booking_id, r.reporter_role, r.kind, r.detail, r.status, r.resolution, r.created_at,
-            b.code booking_code, rp.full_name reporter_name, k.full_name cleaner_name, c.full_name client_name
+            b.code booking_code, b.mode, rp.full_name reporter_name, k.full_name cleaner_name, c.full_name client_name
        from public.incident_reports r join public.bookings b on b.id = r.booking_id
        join public.profiles rp on rp.id = r.reporter_id join public.profiles c on c.id = b.client_id
        left join public.profiles k on k.id = b.cleaner_id

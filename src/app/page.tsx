@@ -10,6 +10,7 @@ import { RevealOnScroll } from '@/components/reveal';
 import { PriceCalculator } from './price-calculator';
 import { TaskStrip } from './task-strip';
 import { getI18n } from '@/lib/i18n/server';
+import { verseOfTheDay } from '@/lib/verses';
 
 const example = quote({
   property: { sqm: 55, beds: 1, baths: 1 }, type: 'turnover', extras: [], equipmentBy: 'cleaner',
@@ -18,6 +19,7 @@ const example = quote({
 
 export default async function Landing() {
   const { t } = await getI18n();
+  const [refEs, verseEs, refEn, verseEn] = verseOfTheDay();
   const cleanerPct = Math.round((1 - S.cleanerCommissionPct) * 100);
   /** where the client's money is during each step */
   const money = [
@@ -169,6 +171,10 @@ export default async function Landing() {
           <Link className="hover:text-white hover:underline" href="/terminos">{t('Términos', 'Terms')}</Link>
           <Link className="hover:text-white hover:underline" href="/privacidad">{t('Privacidad', 'Privacy')}</Link>
         </div>
+        <figure aria-label={t('Versículo del día', 'Verse of the day')} className="ml-auto w-fit max-w-72 px-4 pb-4 text-right text-xs leading-snug text-forest-200">
+          <blockquote className="text-pretty">{t(verseEs, verseEn)}</blockquote>
+          <figcaption className="mt-0.5 font-semibold">{t(refEs, refEn)}</figcaption>
+        </figure>
       </footer>
     </main>
   );

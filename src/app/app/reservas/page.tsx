@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BookingList } from '@/components/booking-list';
 import { Icon } from '@/components/icon';
-import { Empty } from '@/components/ui';
+import { Empty, Flash, flashFrom } from '@/components/ui';
 import { requireMe } from '@/lib/auth';
 import { myBookings } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
@@ -17,7 +17,7 @@ const TABS = [
   ['canceladas', 'Canceladas', 'Cancelled', ['cancelled', 'refunded']],
 ] as const;
 
-export default async function Bookings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function Bookings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireMe();
   const { t } = await getI18n();
   const { tab = 'activas' } = await searchParams;
@@ -31,6 +31,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
         <h1 className="h1">{me.role === 'cleaner' ? t('Mi agenda', 'My schedule') : t('Reservas', 'Bookings')}</h1>
         {me.role === 'client' && <Link href="/app/reservas/nueva" className="btn-primary"><Icon name="plus" />{t('Nueva limpieza', 'New cleaning')}</Link>}
       </div>
+      <Flash {...await flashFrom(searchParams)} />
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {TABS.map(([k, es, en, states]) => (
           <Link key={k} href={`?tab=${k}`} aria-current={k === current[0] ? 'page' : undefined} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold transition-colors aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-white">

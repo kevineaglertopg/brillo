@@ -63,7 +63,7 @@
     accent-color: var(--color-brand-600);
   }
   /* Expandable rows: an arrow at the end that turns, instead of the browser's triangle */
-  details:not(.faq) > summary {
+  details:not(.faq) > summary:not(.btn-danger) {
     @apply flex min-h-9 cursor-pointer list-none items-center gap-2;
     &::-webkit-details-marker { display: none; }
     &::after {
@@ -78,7 +78,7 @@
       transition: rotate 250ms, margin 250ms;
     }
   }
-  details[open]:not(.faq) > summary::after {
+  details[open]:not(.faq) > summary:not(.btn-danger)::after {
     rotate: 225deg;
     margin-top: 0.25rem;
   }

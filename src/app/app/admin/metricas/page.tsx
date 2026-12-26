@@ -81,7 +81,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="h2">{t('Lista de espera', 'Waitlist')}</h2>
-          {m.waitlist.total > 0 && <Link href="/api/admin/waitlist.csv" className="btn btn-sm">{t('Descargar CSV', 'Download CSV')}</Link>}
+          {m.waitlist.total > 0 && <a href="/api/admin/waitlist.csv" className="btn btn-sm">{t('Descargar CSV', 'Download CSV')}</a>}
         </div>
         <p className="muted mt-1 text-xs">{t('Sirve como evidencia de demanda al postular a fondos (meta del plan: 100 personas, 50 anfitriones en 2–3 comunas, 30 limpiadores).', 'Useful as evidence of demand when applying for funding (plan goal: 100 people, 50 hosts in 2–3 comunas, 30 cleaners).')}</p>
         <div className="mt-3 grid gap-5 lg:grid-cols-3">

@@ -15,7 +15,7 @@ import { chileToUtc } from '@/lib/services/time';
 interface Prop { id: string; name: string; comuna: string; sqm: number; beds: number; baths: number; equipment_by: string; usage: 'short_rental' | 'home' | 'office' }
 interface Cleaner { user_id: string; full_name: string; rating_avg: string; jobs_completed: number; reliability_pct: number | null; comunas: string[]; invited_by: string | null; record_checked?: boolean }
 
-export function BookingForm({ properties, cleaners, defaultDate, action, initialProperty, fixedCleanerId, payDaysBefore, byocFeePct }: {
+export function BookingForm({ properties, cleaners, defaultDate, minDate, maxDate, action, initialProperty, fixedCleanerId, payDaysBefore, byocFeePct }: {
   /** cleanings further ahead than this are scheduled now and paid later */
   payDaysBefore: number;
   /** client fee, in %, when the host brings their own cleaner */
@@ -25,6 +25,9 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   properties: Prop[];
   cleaners: Cleaner[];
   defaultDate: string;
+  /** from today (at least 2 hours ahead) up to 120 days */
+  minDate: string;
+  maxDate: string;
   initialProperty?: string;
   action: (f: FormData) => Promise<void>;
 }) {
@@ -35,8 +38,9 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   const [type, setType] = useState<'turnover' | 'deep'>('turnover');
   const [extras, setExtras] = useState<ExtraKey[]>([]);
   const fixed = cleaners.find((c) => c.user_id === fixedCleanerId && !c.invited_by);
-  const [mode, setMode] = useState<'market' | 'direct' | 'byoc'>(fixed ? 'direct' : 'market');
-  const [cleanerId, setCleanerId] = useState(fixed?.user_id ?? '');
+  const fixedCovers = !!fixed?.comunas.includes(properties.find((p) => p.id === propertyId)?.comuna ?? '');
+  const [mode, setMode] = useState<'market' | 'direct' | 'byoc'>(fixedCovers ? 'direct' : 'market');
+  const [chosenId, setCleanerId] = useState(fixedCovers ? fixed!.user_id : '');
   const [q, setQ] = useState<PriceSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -53,6 +57,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   const payLater = !!date && !!time && isPayLater(chileToUtc(date, time), new Date(), { authorizeDaysBefore: payDaysBefore });
 
   const eligible = cleaners.filter((c) => (mode === 'byoc' ? c.invited_by : !c.invited_by) && (!prop || c.comunas.includes(prop.comuna) || mode === 'byoc'));
+  // the chosen cleaner may not work in the comuna of the property picked afterwards
+  const cleanerId = eligible.some((c) => c.user_id === chosenId) ? chosenId : '';
 
   useEffect(() => {
     if (!propertyId || !date || !time) return;
@@ -85,7 +91,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             </select>
           </label>
           <div className="grid gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3">
-            <label className="label">{t('Fecha', 'Date')}<input className="input" type="date" name="date" value={date} min={defaultDate} onChange={(e) => setDate(e.target.value)} required /></label>
+            <label className="label">{t('Fecha', 'Date')}<input className="input" type="date" name="date" value={date} min={minDate} max={maxDate} onChange={(e) => setDate(e.target.value)} required /></label>
             <label className="label">{t('Hora de inicio', 'Start time')}<input className="input" type="time" name="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} required /></label>
             <label className="label min-[360px]:col-span-2 sm:col-span-1">{t('Debe terminar antes de', 'Must finish by')}<input className="input" type="time" name="deadline" step={900} placeholder={usage === 'short_rental' ? t('Check-in del huésped', 'Guest check-in') : t('Opcional', 'Optional')} /></label>
           </div>
@@ -150,7 +156,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
               <label className="label">{t('Limpiador', 'Cleaner')}
                 <select className="input" name="cleanerId" value={cleanerId} onChange={(e) => setCleanerId(e.target.value)} required>
                   <option value="">{t('Elige…', 'Choose…')}</option>
-                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? t('⭐ Tu limpiadora fija: ', '⭐ Your regular cleaner: ') : ''}{c.full_name} · {Number(c.rating_avg).toFixed(1)}★ · {c.reliability_pct == null ? t('nuevo', 'new') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.jobs_completed} {t('trabajos', 'jobs')}{c.record_checked ? t(' · 🛡️ antecedentes verificados', ' · 🛡️ record checked') : ''}</option>)}
+                  {eligible.map((c) => <option key={c.user_id} value={c.user_id}>{c.user_id === fixed?.user_id ? t('⭐ Tu limpiadora fija: ', '⭐ Your regular cleaner: ') : ''}{c.full_name} · {Number(c.rating_avg) > 0 && `${Number(c.rating_avg).toFixed(1)}★ · `}{c.reliability_pct == null ? t('nuevo', 'new') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.jobs_completed} {t('trabajos', 'jobs')}{c.record_checked ? t(' · 🛡️ antecedentes verificados', ' · 🛡️ record checked') : ''}</option>)}
                 </select>
               </label>
             ) : (

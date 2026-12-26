@@ -115,8 +115,10 @@ export async function Stars({ value }: { value: number }) {
 }
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
-export async function flashFrom(searchParams: SP) {
+/** The message of the last action. `section`: only the message meant for that #section of the page. */
+export async function flashFrom(searchParams: SP, section?: string) {
   const sp = await searchParams;
+  if ((sp.en ?? undefined) !== section) return {};
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   return { ok: one(sp.ok), error: one(sp.error) };
 }

@@ -5,7 +5,7 @@ import { Empty, Stat, Stars } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { isPayLater } from '@/core/pay-later';
-import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs, platformSettings } from '@/lib/queries';
+import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs, platformSettings, settledTotal } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
 import { HomeHero } from '@/components/home-hero';
 import { CalendarNotice } from './calendario/notice';
@@ -29,7 +29,7 @@ export default async function Dashboard() {
     const scheduled = pending.filter((b) => isPayLater(b.starts_at, now, settings));
     const unpaid = pending.filter((b) => !scheduled.includes(b));
     const upcoming = all.filter((b) => ['open', 'requested', 'accepted', 'in_progress'].includes(b.status) && b.payment_state !== 'pending').reverse();
-    const spent = all.filter((b) => b.status === 'completed').reduce((s, b) => s + b.total, 0);
+    const spent = await settledTotal(me.id, 'client');
     return (
       <div className="space-y-7 sm:space-y-8">
         <HomeHero name={first} next={upcoming[0]}>
@@ -46,7 +46,7 @@ export default async function Dashboard() {
           <Stat label={t('Por aprobar', 'To approve')} value={toReview.length} />
           <Stat label={t('Próximas', 'Upcoming')} value={upcoming.length} />
           <Stat label={t('En revisión', 'Under review')} value={all.filter((b) => b.status === 'disputed').length} />
-          <Stat label={t('Pagado', 'Paid')} value={formatCLP(spent)} hint={t('Limpiezas completadas', 'Completed cleanings')} />
+          <Stat label={t('Pagado', 'Paid')} value={formatCLP(spent)} hint={t('Descontados los reembolsos', 'After refunds')} />
         </div>
         <CalendarNotice userId={me.id} />
         {unpaid.length > 0 && (
@@ -71,9 +71,8 @@ export default async function Dashboard() {
   }
 
   if (me.role === 'cleaner') {
-    const [profile, mine, requests, jobs] = await Promise.all([cleanerProfile(me.id), myBookings(me.id, 'cleaner'), myRequests(me.id), openJobs(me.id)]);
+    const [profile, mine, requests, jobs, earned] = await Promise.all([cleanerProfile(me.id), myBookings(me.id, 'cleaner'), myRequests(me.id), openJobs(me.id), settledTotal(me.id, 'cleaner')]);
     const verified = profile?.verification_status === 'verified';
-    const earned = mine.filter((b) => b.status === 'completed').reduce((s, b) => s + b.cleaner_pay + b.bonus, 0);
     const upcoming = mine.filter((b) => ['accepted', 'in_progress'].includes(b.status)).reverse();
     const awaiting = mine.filter((b) => ['submitted', 'disputed'].includes(b.status));
     return (
@@ -87,9 +86,9 @@ export default async function Dashboard() {
           </div>
         )}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-          <Stat label={t('Calificación', 'Rating')} value={<span className="flex items-center gap-2">{Number(profile?.rating_avg ?? 0).toFixed(1)} <span className="text-base"><Stars value={Number(profile?.rating_avg ?? 0)} /></span></span>} hint={`${profile?.rating_count ?? 0} ${t('reseñas', 'reviews')}`} />
+          <Stat label={t('Calificación', 'Rating')} value={!profile?.rating_count ? t('Nuevo', 'New') : <span className="flex items-center gap-2">{Number(profile?.rating_avg ?? 0).toFixed(1)} <span className="text-base"><Stars value={Number(profile?.rating_avg ?? 0)} /></span></span>} hint={`${profile?.rating_count ?? 0} ${t('reseñas', 'reviews')}`} />
           <Stat label={t('Cumplimiento', 'Reliability')} value={profile?.reliability_pct == null ? t('Nuevo', 'New') : `${profile.reliability_pct}%`} hint={`${profile?.jobs_completed ?? 0} ${t('trabajos completados', 'jobs completed')}`} />
-          <Stat label={t('Ganado', 'Earned')} value={formatCLP(earned)} />
+          <Stat label={t('Ganado', 'Earned')} value={formatCLP(earned)} hint={t('Con propinas', 'Including tips')} />
           <Stat label={t('Disponibles cerca', 'Available nearby')} value={jobs.length} />
         </div>
         {requests.length > 0 && (

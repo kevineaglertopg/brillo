@@ -50,7 +50,7 @@ export default async function Landing() {
     t('Precio fijo calculado por m², dormitorios y baños; sin cotizar por WhatsApp.', 'Fixed price based on m², bedrooms and bathrooms; no haggling over WhatsApp.'),
     t('Checklist por ambiente y fotos del antes y después en cada limpieza.', 'Room-by-room checklist and before-and-after photos on every cleaning.'),
     t('Códigos de acceso visibles solo para el limpiador asignado, solo cerca del servicio.', 'Access codes visible only to the assigned cleaner, and only close to the job.'),
-    t('Varias propiedades, solicitudes directas a tus limpiadores favoritos y reservas recurrentes.', 'Multiple properties, direct requests to your favorite cleaners and recurring bookings.'),
+    t('Varias propiedades, solicitudes directas a tus limpiadores favoritos y tu calendario de Airbnb conectado.', 'Multiple properties, direct requests to your favorite cleaners and your Airbnb calendar connected.'),
   ];
   const forHomes = [
     t('Limpieza regular o profunda de tu casa, departamento u oficina, cuando la necesites (también de tarde o fin de semana).', 'Regular or deep cleaning of your house, apartment or office, whenever you need it (evenings and weekends too).'),
@@ -92,7 +92,7 @@ export default async function Landing() {
             <div className="max-lg:contents">
               <h1 className="wipe-in max-lg:order-1 text-[clamp(2.75rem,14vw,3.4rem)] font-extrabold leading-[0.95] tracking-[-0.03em] sm:text-7xl lg:text-[5.4rem]">{t('Pagas cuando quedó limpio.', 'You pay once it’s clean.')}</h1>
               <p className="mt-4 max-lg:order-3 lg:mt-6 max-w-[34rem] text-lg leading-relaxed">
-                {t('Limpiadores verificados para tu Airbnb, tu hogar o tu oficina en Santiago. Cada ambiente tiene su checklist y sus fotos, y tu pago queda retenido hasta que apruebas el trabajo.', 'Verified cleaners for your Airbnb, home or office in Santiago. Every room gets its own checklist and photos, and your payment stays on hold until you approve the work.')}
+                {t('Limpiadores verificados para tu Airbnb, tu hogar o tu oficina en Chile. Cada ambiente tiene su checklist y sus fotos, y tu pago queda retenido hasta que apruebas el trabajo.', 'Verified cleaners for your Airbnb, home or office in Chile. Every room gets its own checklist and photos, and your payment stays on hold until you approve the work.')}
               </p>
               <div className="mt-6 grid gap-3 max-lg:order-3 sm:flex sm:flex-wrap lg:mt-8">
                 <Link href="/ingresar?registro=1&rol=client" data-track="reservar" className="btn-primary btn-lg pr-5">{t('Reservar una limpieza', 'Book a cleaning')}<DoorGlyph /></Link>

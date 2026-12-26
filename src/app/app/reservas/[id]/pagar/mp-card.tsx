@@ -52,7 +52,7 @@ export function MercadoPagoCard({ bookingId, amount, publicKey }: { bookingId: s
               setError(j.error ? tr(j.error) : t('El pago fue rechazado', 'The payment was declined'));
               throw new Error('rejected');
             }
-            router.push(`/app/reservas/${bookingId}?ok=${encodeURIComponent('Pago retenido en garantía.')}`);
+            router.push(`/app/reservas/${bookingId}?ok=${encodeURIComponent(j.state === 'authorized' || j.state === 'captured' ? 'Pago retenido en garantía.' : 'Tu banco está revisando el pago. Te avisaremos apenas se confirme.')}`);
           },
         },
       })

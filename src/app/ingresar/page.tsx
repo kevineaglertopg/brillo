@@ -5,7 +5,7 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { DEMO_EMAILS } from '@/lib/demo-users';
 import { devLogin, signIn, signUp } from './actions';
-import { ALL_ROOMS, ApartmentArt } from '@/components/apartment-art';
+import { SkyBand } from './band';
 import { Apartment } from '@/components/apartment';
 import { LangToggle } from '@/components/lang-toggle';
 import { getI18n } from '@/lib/i18n/server';
@@ -38,13 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:grid-rows-1 lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative h-52 overflow-hidden bg-hero lg:hidden">
-        <div className="relative z-10 flex items-center justify-between px-4 py-3">
-          <Link href="/"><Logo /></Link>
-          <LangToggle />
-        </div>
-        <ApartmentArt eager clean={ALL_ROOMS} sizes="420px" className="absolute! left-1/2 top-12 w-[25rem] -translate-x-1/2" />
-      </section>
+      <SkyBand className="lg:hidden" />
       <section className="hidden bg-hero p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
         <Link href="/"><Logo /></Link>
         <div className="my-8 max-w-xl"><Apartment /></div>
@@ -104,6 +98,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <label className="label">{t('Correo', 'Email')}<input className="input" name="email" type="email" required autoComplete="email" /></label>
               <label className="label">{t('Contraseña', 'Password')}<input className="input" name="password" type="password" required autoComplete="current-password" /></label>
               <button className="btn-primary mt-1 py-3">{t('Ingresar', 'Sign in')}</button>
+              <Link href="/ingresar/recuperar" className="link text-sm">{t('¿Olvidaste tu contraseña?', 'Forgot your password?')}</Link>
             </form>
           </>
         ))}

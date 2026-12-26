@@ -44,6 +44,7 @@ export default async function Terms() {
           <li>El Cliente puede cancelar sin costo hasta {S.freeCancelHours} horas antes del inicio, o en cualquier momento antes de que un Limpiador acepte. La retención se libera o el cobro se reembolsa al 100%.</li>
           <li>Si cancela con menos de {S.freeCancelHours} horas y ya hay un Limpiador asignado, se cobra el {pct(S.lateCancelPct)} del total, destinado principalmente a compensar al Limpiador.</li>
           <li>Si el Limpiador cancela, Naki busca un reemplazo sin costo adicional para el Cliente. El Limpiador puede cancelar sin consecuencias con al menos 24 horas de anticipación; las cancelaciones con menos anticipación o las inasistencias reducen su índice de cumplimiento, visible para los Clientes. Naki no aplica multas ni descuentos por este motivo, y Soporte puede justificar cancelaciones por fuerza mayor.</li>
+          <li>Si {S.noShowMinutes} minutos después de la hora de inicio el Limpiador no ha llegado, el Cliente puede pedir un reemplazo o cancelar con devolución del 100%. Si hizo check-in y no terminó el trabajo {S.unfinishedHours} horas después de lo previsto, el Cliente puede abrir un reclamo con el pago retenido.</li>
         </ul>
 
         <h2>5. Reclamos y reembolsos</h2>
@@ -98,6 +99,7 @@ function TermsEn() {
           <li>The Client can cancel at no cost up to {S.freeCancelHours} hours before the start, or at any time before a Cleaner accepts. The hold is released or the charge is refunded 100%.</li>
           <li>If the Client cancels with less than {S.freeCancelHours} hours’ notice and a Cleaner is already assigned, {pct(S.lateCancelPct)} of the total is charged, mainly to compensate the Cleaner.</li>
           <li>If the Cleaner cancels, Naki looks for a replacement at no extra cost to the Client. The Cleaner can cancel without consequences with at least 24 hours’ notice; cancellations with less notice or no-shows lower their reliability score, which Clients can see. Naki does not apply fines or deductions for this, and Support can excuse cancellations due to emergencies.</li>
+          <li>If the Cleaner has not arrived {S.noShowMinutes} minutes after the start time, the Client can ask for a replacement or cancel with a 100% refund. If the Cleaner checked in but has not finished {S.unfinishedHours} hours after the expected end, the Client can open a claim while the payment stays on hold.</li>
         </ul>
 
         <h2>5. Claims and refunds</h2>

@@ -261,3 +261,48 @@ describe('settlement invariant', () => {
     }
   });
 });
+
+describe('no-shows and unfinished cleanings', () => {
+  const accepted: [BookingAction, Actor, number][] = [[{ type: 'accept' }, cleaner, 1]];
+
+  it('the client can ask for another cleaner 30 min after the start, with a bonus and an incident', () => {
+    const { b } = run(booking(), accepted);
+    expectErr(() => transition(b, { type: 'report_no_show' }, client, at(72.4)), 'too_early');
+    expectErr(() => transition(b, { type: 'report_no_show' }, cleaner, at(73)), 'forbidden');
+    expectErr(() => transition(b, { type: 'report_no_show', arrived: true }, client, at(73)), 'invalid_state');
+    const r = transition(b, { type: 'report_no_show' }, client, at(72.5));
+    expect(r.next).toMatchObject({ status: 'open', cleanerId: null, payment: 'authorized' });
+    expect(r.next.bonus).toBeGreaterThan(0);
+    expect(r.effects.incident).toEqual({ cleanerId: 'k1', kind: 'no_show' });
+    expect(transition(r.next, { type: 'accept' }, cleaner2, at(74)).next.cleanerId).toBe('k2');
+    expect(dueSystemAction(r.next, at(72 + 12))).toEqual({ type: 'expire_unfilled' });
+  });
+
+  it('cancelling after a no-show is free; before that, or if the cleaner was there, the late fee applies', () => {
+    const { b } = run(booking(), accepted);
+    const free = transition(b, { type: 'cancel' }, client, at(72.5));
+    expect(free.next).toMatchObject({ status: 'cancelled', payment: 'voided' });
+    expect(free.effects.incident?.kind).toBe('no_show');
+    expect(transition(b, { type: 'cancel' }, client, at(72.4)).next.payment).toBe('partially_refunded');
+    expect(transition(b, { type: 'cancel', arrived: true }, client, at(73)).next.payment).toBe('partially_refunded');
+  });
+
+  it('a cleaning that is never submitted can be disputed 2 h after it should have ended', () => {
+    const { b } = run(booking(), [...accepted, [{ type: 'check_in' }, cleaner, 71.5]]);
+    const claim: BookingAction = { type: 'open_dispute', reason: 'late', detail: 'Se fue sin terminar', refundPct: 100 };
+    const end = 72 + b.price.durationHours;
+    expectErr(() => transition(b, claim, client, at(end + 1.9)), 'too_early');
+    const r = transition(b, claim, client, at(end + 2));
+    expect(r.next.status).toBe('disputed');
+    expect(transition(r.next, { type: 'accept_proposal' }, cleaner, at(end + 3)).next).toMatchObject({ status: 'refunded', payment: 'voided' });
+    // a replacement who arrived late gets their full time
+    expectErr(() => transition({ ...b, checkedInAt: at(80).toISOString() }, claim, client, at(end + 2)), 'too_early');
+  });
+
+  it('Support can cancel at any moment at no cost and the client is told', () => {
+    const { b } = run(booking(), accepted);
+    const r = transition(b, { type: 'cancel' }, support, at(71));
+    expect(r.next).toMatchObject({ status: 'cancelled', payment: 'voided' });
+    expect(r.effects.notify.map((n) => n.to).sort()).toEqual(['cleaner', 'client']);
+  });
+});

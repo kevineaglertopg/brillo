@@ -8,6 +8,8 @@ import { DEMO_EMAILS } from './demo-users';
 import { conductAccepted } from '@/core/conduct';
 
 export const DEV_COOKIE = 'brillo_dev_user';
+/** set while a password recovery is under way, so the email link leads to the new-password page */
+export const RESET_COOKIE = 'naki_reset';
 
 /**
  * Two ways to sign in, which can be enabled together:
@@ -56,7 +58,7 @@ export interface Me {
   unread: number;
 }
 
-export const getMe = cache(async (): Promise<Me | null> => {
+const loadAccount = cache(async (): Promise<(Me & { suspended: boolean }) | null> => {
   const id = await currentUserId();
   if (!id) return null;
   const [row] = await asService(getSql(), (tx) =>
@@ -68,13 +70,18 @@ export const getMe = cache(async (): Promise<Me | null> => {
       [id],
     ),
   );
-  if (!row || row.suspended) return null;
-  return { id, role: row.role, fullName: row.full_name, email: row.email, verification: row.verification_status, conductOk: conductAccepted(row.conduct_version), unread: row.unread };
+  if (!row) return null;
+  return { id, suspended: row.suspended, role: row.role, fullName: row.full_name, email: row.email, verification: row.verification_status, conductOk: conductAccepted(row.conduct_version), unread: row.unread };
 });
+
+export async function getMe(): Promise<Me | null> {
+  const me = await loadAccount();
+  return me?.suspended ? null : me;
+}
 
 export async function requireMe(...roles: Me['role'][]): Promise<Me> {
   const me = await getMe();
-  if (!me) redirect('/ingresar');
+  if (!me) redirect((await loadAccount())?.suspended ? `/ingresar?error=${encodeURIComponent('Tu cuenta está suspendida. Contacta a Soporte.')}` : '/ingresar');
   if (roles.length && !roles.includes(me.role)) redirect('/app');
   return me;
 }

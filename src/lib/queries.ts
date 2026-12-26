@@ -40,8 +40,8 @@ const LIST_SELECT = `
     left join public.profiles c on c.id = b.client_id`;
 
 export function myBookings(uid: string, role: string) {
-  const where = role === 'client' ? 'b.client_id = $1' : role === 'cleaner' ? 'b.cleaner_id = $1' : 'true or $1 is null';
-  return userQuery<BookingListItem>(uid, `${LIST_SELECT} where ${where} order by b.starts_at desc limit 200`, [uid]);
+  if (role !== 'client' && role !== 'cleaner') return userQuery<BookingListItem>(uid, `${LIST_SELECT} order by b.starts_at desc limit 200`);
+  return userQuery<BookingListItem>(uid, `${LIST_SELECT} where ${role === 'client' ? 'b.client_id' : 'b.cleaner_id'} = $1 order by b.starts_at desc limit 200`, [uid]);
 }
 
 export function openJobs(uid: string) {
@@ -51,8 +51,10 @@ export function openJobs(uid: string) {
             p.usage, p.name property_name, null cleaner_name, c.full_name client_name, p.sqm, p.beds, p.baths, b.extras,
             (b.price->>'durationHours')::float duration
        from public.bookings b join public.properties p on p.id = b.property_id left join public.profiles c on c.id = b.client_id
-      where b.status = 'open' and b.starts_at > now() - interval '12 hours'
+      where b.status = 'open' and b.starts_at > now() - case when b.bonus > 0 then interval '12 hours' else interval '0' end
+        and not exists (select 1 from public.cleaner_incidents i where i.booking_id = b.id and i.cleaner_id = $1 and not i.excused)
       order by (b.bonus > 0) desc, b.starts_at limit 100`,
+    [uid],
   );
 }
 
@@ -61,9 +63,10 @@ export function myRequests(uid: string) {
 }
 
 export function myProperties(uid: string) {
-  return userQuery<{ id: string; name: string; comuna: string; kind: string; usage: 'short_rental' | 'home' | 'office'; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number }>(
+  return userQuery<{ id: string; name: string; comuna: string; kind: string; usage: 'short_rental' | 'home' | 'office'; sqm: number; beds: number; baths: number; notes: string; equipment_by: string; address: string | null; instructions: string | null; bookings: number; active: number }>(
     uid,
-    `select p.*, a.address, a.instructions, (select count(*)::int from public.bookings b where b.property_id = p.id) bookings
+    `select p.*, a.address, a.instructions, (select count(*)::int from public.bookings b where b.property_id = p.id) bookings,
+            (select count(*)::int from public.bookings b where b.property_id = p.id and b.status not in ('completed', 'cancelled', 'refunded')) active
        from public.properties p left join public.property_access a on a.property_id = p.id
       where p.owner_id = $1 and not p.archived order by p.created_at`,
     [uid],
@@ -78,6 +81,21 @@ export function clientPerks(uid: string) {
     const fixedCleanerId = level === 'basic' ? null : await regularCleaner(tx, uid);
     return { level, prepayEnabled: p?.prepay_enabled ?? false, fixedCleanerId, settings: await loadSettings(tx) };
   });
+}
+
+/** Money already settled: what a client ended up paying, or what a cleaner earned (after refunds, with tips and compensations). */
+export async function settledTotal(uid: string, role: 'client' | 'cleaner') {
+  const [r] = await asService(getSql(), (tx) =>
+    tx.query<{ total: number }>(
+      role === 'client'
+        ? `select coalesce(sum(case l.type when 'client_charge' then l.amount when 'tip' then l.amount when 'client_refund' then -l.amount else 0 end), 0)::int total
+             from public.ledger_entries l join public.bookings b on b.id = l.booking_id where b.client_id = $1`
+        : `select coalesce(sum(l.amount), 0)::int total
+             from public.ledger_entries l join public.bookings b on b.id = l.booking_id where b.cleaner_id = $1 and l.type in ('cleaner_payout', 'tip')`,
+      [uid],
+    ),
+  );
+  return r?.total ?? 0;
 }
 
 /** A cleaner's track record and payouts on their way, for the loyalty card in their profile. */
@@ -171,7 +189,7 @@ export function adminOverview() {
        from public.bookings`);
     const [rev] = await tx.query<{ revenue: number; held: number }>(
       `select coalesce(sum(amount) filter (where type = 'platform_revenue'), 0)::int - coalesce(sum(amount) filter (where type = 'platform_bonus_cost'), 0)::int revenue,
-              (select coalesce(sum(total),0)::int from public.bookings where payment_state = 'authorized' and status not in ('cancelled','completed','refunded')) held
+              (select coalesce(sum(total),0)::int from public.bookings where payment_state in ('authorized', 'captured') and status not in ('cancelled','completed','refunded')) held
          from public.ledger_entries`);
     const payouts = await tx.query<{ id: string; amount: number; recipient_id: string; full_name: string; rut: string | null; booking_code: string; created_at: string }>(
       `select o.id, o.amount, o.recipient_id, p.full_name, pp.rut, b.code booking_code, o.created_at

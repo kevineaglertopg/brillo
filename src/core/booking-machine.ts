@@ -56,7 +56,9 @@ export type BookingAction =
   | { type: 'escalate' }
   | { type: 'resolve'; refundPct: number; note: string }
   | { type: 'reassign'; note: string }
-  | { type: 'cancel'; reason?: string }
+  /** arrived: there are photos taken at the property although nobody checked in */
+  | { type: 'report_no_show'; arrived?: boolean }
+  | { type: 'cancel'; reason?: string; arrived?: boolean }
   // replacement guarantee (system only)
   | { type: 'boost_replacement' }
   | { type: 'release_request' }
@@ -83,7 +85,16 @@ function forbid(cond: boolean, msg = 'No tienes permiso para esta acción'): ass
 }
 function requireStatus(b: BookingState, ...allowed: BookingState['status'][]) {
   if (!allowed.includes(b.status))
-    throw new DomainError(`Acción no permitida en estado "${b.status}"`, 'invalid_state');
+    throw new DomainError('Esta acción ya no está disponible porque la reserva cambió de estado. Revisa cómo está ahora.', 'invalid_state');
+}
+/** The cleaner accepted, the start time passed and there is no trace of them at the property. */
+export function isNoShow(b: Pick<BookingState, 'status' | 'startsAt'>, now: Date, s: Pick<PlatformSettings, 'noShowMinutes'> = DEFAULT_SETTINGS, arrived = false) {
+  return b.status === 'accepted' && !arrived && now.getTime() >= new Date(b.startsAt).getTime() + s.noShowMinutes * 60_000;
+}
+/** The cleaner checked in but never submitted the work, long after it should have ended. */
+export function isUnfinished(b: Pick<BookingState, 'status' | 'startsAt' | 'checkedInAt' | 'price'>, now: Date, s: Pick<PlatformSettings, 'unfinishedHours'> = DEFAULT_SETTINGS) {
+  const began = Math.max(new Date(b.startsAt).getTime(), b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0);
+  return b.status === 'in_progress' && now.getTime() >= began + (b.price.durationHours + s.unfinishedHours) * H;
 }
 function validPct(p: number) {
   if (!Number.isInteger(p) || p < 0 || p > 100)
@@ -282,8 +293,10 @@ export function transition(
     }
 
     case 'open_dispute': {
-      requireStatus(b, 'submitted');
+      requireStatus(b, 'submitted', 'in_progress');
       forbid(isClient(b, actor));
+      if (b.status === 'in_progress' && !isUnfinished(b, now, s))
+        throw new DomainError('La limpieza sigue en curso. Podrás abrir un reclamo si no la terminan a tiempo; si es urgente, repórtalo a Soporte.', 'too_early');
       if (b.reviewDeadline && t >= new Date(b.reviewDeadline).getTime())
         throw new DomainError('El plazo para reportar problemas ya venció', 'too_late');
       validPct(action.refundPct);
@@ -409,6 +422,26 @@ export function transition(
       break;
     }
 
+    case 'report_no_show': {
+      // the client keeps the slot: same treatment as when Support reassigns the job
+      requireStatus(b, 'accepted');
+      forbid(isClient(b, actor));
+      if (action.arrived)
+        throw new DomainError('Hay fotos que muestran que el limpiador llegó. Escríbele por el chat o repórtalo a Soporte.', 'invalid_state');
+      if (!isNoShow(b, now, s))
+        throw new DomainError(`Puedes avisar que no llegó desde ${s.noShowMinutes} minutos después de la hora de inicio`, 'too_early');
+      if (b.cleanerId) fx.incident = { cleanerId: b.cleanerId, kind: 'no_show' };
+      next.cleanerId = null;
+      next.status = 'open';
+      next.mode = 'market';
+      next.price = listPrice(b);
+      next.bonus = Math.max(b.bonus, Math.round(next.price.cleanerPay * s.reassignBonusPct));
+      fx.events.push('El cliente avisó que el limpiador no llegó; buscando reemplazo con prioridad');
+      fx.notify.push({ to: 'staff', text: `URGENTE: el limpiador no llegó a la reserva ${b.id}. Se publicó de nuevo con bono; ayuda a encontrar reemplazo.` });
+      if (b.cleanerId) fx.notify.push({ to: b.cleanerId, text: 'El cliente avisó que no llegaste a tu limpieza y la publicamos para otra persona. Si hubo un error o una emergencia, escribe a Soporte.' });
+      break;
+    }
+
     case 'cancel': {
       const hoursLeft = (startsAt - t) / H;
       if (isAssignedCleaner(b, actor)) {
@@ -427,7 +460,8 @@ export function transition(
       }
       forbid(isClient(b, actor) || isStaff(actor));
       requireStatus(b, 'requested', 'open', 'accepted');
-      if (b.status !== 'accepted' || hoursLeft >= s.freeCancelHours || isStaff(actor)) {
+      const noShow = isNoShow(b, now, s, action.arrived);
+      if (b.status !== 'accepted' || hoursLeft >= s.freeCancelHours || isStaff(actor) || noShow) {
         // free cancellation: release the hold entirely
         if (b.payment === 'authorized') {
           fx.payments.push({ kind: 'void' });
@@ -437,7 +471,12 @@ export function transition(
           next.payment = 'refunded';
         }
         next.status = 'cancelled';
-        fx.events.push('Reserva cancelada sin costo');
+        if (noShow && !isStaff(actor)) {
+          if (b.cleanerId) fx.incident = { cleanerId: b.cleanerId, kind: 'no_show' };
+          fx.events.push('Reserva cancelada sin costo: el limpiador no llegó');
+          fx.notify.push({ to: 'staff', text: `El cliente canceló la reserva ${b.id} porque el limpiador no llegó. Se le devolvió el 100%.` });
+        } else fx.events.push('Reserva cancelada sin costo');
+        if (isStaff(actor)) fx.notify.push({ to: 'client', text: b.payment === 'pending' ? 'Soporte canceló tu reserva. No se te cobró nada.' : 'Soporte canceló tu reserva y te devolvemos el 100%.' });
       } else {
         // late cancellation by the client: compensate the cleaner who reserved the slot
         const refundPct = Math.round((1 - s.lateCancelPct) * 100);
@@ -445,7 +484,8 @@ export function transition(
         fx.events.push(`Cancelación tardía: se cobra ${100 - refundPct}% para compensar al limpiador`);
       }
       // an unpaid direct request was never shown to the cleaner
-      if (b.cleanerId && b.payment !== 'pending') fx.notify.push({ to: 'cleaner', text: 'El cliente canceló la reserva.' });
+      if (b.cleanerId && b.payment !== 'pending')
+        fx.notify.push({ to: 'cleaner', text: isStaff(actor) ? 'Soporte canceló la reserva.' : fx.incident ? 'El cliente canceló porque no llegaste a tu limpieza. Si hubo un error o una emergencia, escribe a Soporte.' : 'El cliente canceló la reserva.' });
       break;
     }
 

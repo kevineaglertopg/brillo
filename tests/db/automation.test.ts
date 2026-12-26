@@ -243,6 +243,13 @@ describe('alerts', () => {
 });
 
 describe('support', () => {
+  it('tells staff at once when someone is waiting at a door', async () => {
+    await askSupport(deps, k[2], 'No me abren la puerta', 'es');
+    expect((await texts(support)).at(-1)).toBe('URGENTE: Diego espera respuesta de Soporte.');
+    expect((await ticketQueue(deps.sql))![0].topic).toBe('access');
+    await closeMyTicket(deps, k[2]);
+  });
+
   it('answers alone what it can and hands the rest to a person', async () => {
     expect(await askSupport(deps, k[0], '¿Cuándo me pagan?', 'es')).toEqual({ escalated: false });
     expect((await myTicket(deps.sql, k[0]))!.messages.map((m) => m.author)).toEqual(['user', 'bot']);

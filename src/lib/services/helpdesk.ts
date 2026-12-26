@@ -1,5 +1,6 @@
 /** Support conversations: the bot answers what has a fixed answer, people get the rest. */
-import { DomainError, supportReply } from '@/core';
+import { DomainError, URGENT_TOPICS, supportReply } from '@/core';
+import { COMUNAS } from '@/lib/comunas';
 import { asService, isMissingTable, type Sql } from '@/lib/db/sql';
 import { makeI18n, type Lang } from '@/lib/i18n';
 import { STATUS_TEXT } from '@/lib/status-text';
@@ -34,10 +35,10 @@ export async function askSupport(deps: Deps, userId: string, raw: string, lang: 
       if (t.status === 'answered') await tellStaff(false);
       return { escalated: true };
     }
-    const reply = supportReply(text, { role, lang, settings: await loadSettings(tx), ...(await facts(tx, userId, role, lang)) });
+    const reply = supportReply(text, { role, lang, settings: await loadSettings(tx), areas: COMUNAS, ...(await facts(tx, userId, role, lang)) });
     await say('bot', reply.text);
     await tx.query('update public.support_tickets set status = $2, topic = $3, updated_at = now() where id = $1', [t.id, reply.escalate ? 'open' : 'bot', reply.topic]);
-    if (reply.escalate) await tellStaff(reply.topic === 'safety');
+    if (reply.escalate) await tellStaff(URGENT_TOPICS.includes(reply.topic));
     return { escalated: reply.escalate };
   });
 }
@@ -80,7 +81,7 @@ export async function myTicket(sql: Sql, userId: string): Promise<Ticket | null 
 /** Conversations waiting for a person, safety first. Callers check the role. */
 export async function ticketQueue(sql: Sql): Promise<Ticket[] | undefined> {
   try {
-    return await asService(sql, async (tx) => withMessages(tx, await tx.query(`${TICKETS} where t.status = 'open' order by (t.topic = 'safety') desc, t.updated_at limit 50`)));
+    return await asService(sql, async (tx) => withMessages(tx, await tx.query(`${TICKETS} where t.status = 'open' order by (t.topic = any($1::text[])) desc, t.updated_at limit 50`, [[...URGENT_TOPICS]])));
   } catch (e) {
     if (isMissingTable(e)) return undefined;
     throw e;

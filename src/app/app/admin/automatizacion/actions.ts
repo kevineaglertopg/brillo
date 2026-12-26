@@ -14,11 +14,11 @@ const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 export async function approvePayoutsAction(formData: FormData) {
   const me = await requireMe('admin');
   const ids = formData.getAll('ops').flatMap((v) => String(v).split(',')).filter(isId);
-  let message = '';
   await act(async () => {
     const r = await approvePayouts(deps(), me.id, ids);
-    message = r.failed ? 'Pagos enviados. Uno o más fueron rechazados: revisa la lista.' : 'Pagos enviados y limpiadores notificados';
-  }, PAGE, () => message);
+    // the good ones are already paid; this only makes the rejected ones impossible to miss
+    if (r.failed) throw new DomainError(r.paid ? 'El banco rechazó uno o más pagos y volvieron a la lista. El resto sí se envió.' : 'El banco rechazó los pagos y volvieron a la lista.', 'invalid_state');
+  }, PAGE, 'Pagos enviados y limpiadores notificados');
 }
 
 export async function resolveTransferAction(formData: FormData) {

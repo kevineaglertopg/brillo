@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, alertLevel, chileanMobile, computeSettlement, maskAccount, nakiIncome, offerMinutes, quote, splitIva, supportReply, type SupportContext } from '..';
+import { DEFAULT_SETTINGS, URGENT_TOPICS, alertLevel, chileanMobile, computeSettlement, maskAccount, nakiIncome, offerMinutes, quote, splitIva, supportReply, type SupportContext } from '..';
 
 const price = quote({ property: { sqm: 55, beds: 1, baths: 1 }, type: 'turnover', extras: [], equipmentBy: 'client', mode: 'market', recurrence: 'none', startsAt: new Date(Date.now() + 90 * 3600e3), now: new Date() });
 
@@ -51,7 +51,25 @@ describe('support bot', () => {
     for (const q of ['Until when can I cancel for free?', 'When is my card charged?', 'When is my next cleaning?']) expect(supportReply(q, ctx({ lang: 'en' })).escalate).toBe(false);
     for (const q of ['When do I get paid?', 'What happens if I cancel a job?', 'Where do I change my bank account?']) expect(supportReply(q, ctx({ lang: 'en', role: 'cleaner' })).escalate).toBe(false);
   });
+  it('answers everyday questions without a person', () => {
+    const client: [string, string][] = [['¿Cómo agrego una propiedad?', 'add_property'], ['¿Limpian en Maipú?', 'areas'], ['¿Traen productos?', 'supplies'], ['¿Llevan robot aspiradora?', 'supplies'],
+      ['¿Puedo pedir el mismo limpiador siempre?', 'same_cleaner'], ['¿Qué incluye la limpieza?', 'included'], ['¿Los limpiadores están verificados?', 'trust'], ['¿Cómo apruebo la limpieza?', 'approve'],
+      ['Me rechazaron la tarjeta', 'card_declined'], ['Me falta pagar la limpieza del jueves', 'payment'], ['Mi limpieza quedó mal', 'refund'], ['ok gracias', 'greeting']];
+    for (const [q, key] of client) expect([q, topic(q)]).toEqual([q, key]);
+    const cleaner: [string, string][] = [['¿Cómo subo de nivel?', 'level'], ['No puedo ir mañana', 'cant_go'], ['Tengo una emergencia familiar', 'cant_go'], ['El cliente no aprueba', 'approve'],
+      ['¿Cómo acepto un trabajo?', 'accept_job'], ['¿Dónde veo la dirección?', 'address'], ['¿Puedo trabajar en otra comuna?', 'areas'], ['¿Qué productos llevo?', 'supplies']];
+    for (const [q, key] of cleaner) expect([q, topic(q, { role: 'cleaner' })]).toEqual([q, key]);
+    expect(supportReply('¿Limpian en Ñuñoa?', ctx({ areas: ['Providencia', 'Ñuñoa'] })).text).toContain('Providencia y Ñuñoa');
+  });
+  it('sends someone waiting at a door to a person as urgent', () => {
+    for (const q of ['No me abren la puerta', 'El código no funciona', "I can't get in"]) expect(topic(q, { role: 'cleaner' })).toBe('access!');
+    for (const q of ['El limpiador no ha llegado', 'My cleaner has not arrived']) expect(topic(q)).toBe('no_show!');
+    expect(URGENT_TOPICS).toEqual(expect.arrayContaining(['safety', 'access', 'no_show']));
+    expect(topic('No puedo entrar a mi cuenta')).toBe('unknown!');
+  });
   it('gives anything serious to a person', () => {
+    expect(topic('Se perdieron mis llaves')).toBe('theft_damage!');
+    expect(topic('Mi reserva tiene un error')).toBe('unknown!');
     expect(topic('Me robaron un reloj')).toBe('theft_damage!');
     expect(topic('Me falta un anillo')).toBe('theft_damage!');
     expect(topic('Se rompió el espejo, ¿lo cubre el seguro?')).toBe('theft_damage!');

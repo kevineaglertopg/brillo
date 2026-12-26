@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PendingButton } from '@/components/pending-button';
 import { Empty, Flash, flashFrom } from '@/components/ui';
 import { requireMe } from '@/lib/auth';
 import { markAllRead, notificationsFor } from '@/lib/queries';
@@ -26,11 +27,20 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       {prefs && (
         <form action={savePrefsAction} className="card space-y-3">
           <h2 className="h2">{t('Avisos fuera de la app', 'Alerts outside the app')}</h2>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="email" defaultChecked={prefs.email} className="mt-1" /><span><b>{t('Correo', 'Email')}</b><br /><span className="text-slate-600">{t('Todo lo que no hayas leído en la app.', "Everything you haven't read in the app.")}</span></span></label>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="whatsapp" defaultChecked={prefs.whatsapp} className="mt-1" /><span><b>WhatsApp</b><br /><span className="text-slate-600">{t('Solo lo urgente: pagos por vencer, cancelaciones y turnos. Acepto que Naki me escriba a este número.', 'Only what is urgent: payments due, cancellations and jobs. I agree to Naki messaging me on this number.')}</span></span></label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([
+              ['email', prefs.email, t('Correo', 'Email'), t('Todo lo que no hayas leído en la app.', "Everything you haven't read in the app.")],
+              ['whatsapp', prefs.whatsapp, 'WhatsApp', t('Solo lo urgente: pagos por vencer, cancelaciones y turnos. Acepto que Naki me escriba a este número.', 'Only what is urgent: payments due, cancellations and jobs. I agree to Naki messaging me on this number.')],
+            ] as const).map(([name, on, title, text]) => (
+              <label key={name} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm transition-colors has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <input type="checkbox" name={name} defaultChecked={on} className="mt-0.5 size-5 shrink-0" />
+                <span><b className="block">{title}</b><span className="text-slate-600">{text}</span></span>
+              </label>
+            ))}
+          </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="label flex-1">{t('Celular', 'Mobile')}<input name="phone" type="tel" className="input min-w-48" maxLength={30} defaultValue={prefs.phone ?? ''} placeholder="+56 9 1234 5678" /></label>
-            <button className="btn">{t('Guardar avisos', 'Save alerts')}</button>
+            <PendingButton className="btn w-full sm:w-auto" busy={t('Guardando…', 'Saving…')}>{t('Guardar avisos', 'Save alerts')}</PendingButton>
           </div>
           <p className="text-xs text-slate-500">{emailIsReal() ? t('Los correos se envían de verdad. WhatsApp todavía es simulado: no llega ningún mensaje.', 'Emails are really sent. WhatsApp is still simulated: no message arrives.') : t('Por ahora es una simulación: no llega ningún correo ni WhatsApp.', 'This is a simulation for now: no email or WhatsApp arrives.')}</p>
         </form>

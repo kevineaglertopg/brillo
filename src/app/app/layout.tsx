@@ -50,7 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       <header className="sticky top-0 z-40 border-b pt-[env(safe-area-inset-top)] border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-          <Link href="/app"><Logo className="h-9 sm:h-10" /></Link>
+          <Link href="/app"><Logo className="h-8 min-[360px]:h-9 sm:h-10" /></Link>
           <nav className="hidden flex-1 md:block">
             <NavLinks links={links} />
           </nav>
@@ -65,7 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <LangToggle />
           <form action={signOut}>
-            <button className="btn btn-sm">{t('Salir', 'Sign out')}</button>
+            <button className="btn btn-sm whitespace-nowrap max-[359px]:px-2">{t('Salir', 'Sign out')}</button>
           </form>
         </div>
       </header>

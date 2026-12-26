@@ -84,10 +84,10 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</option>)}
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3">
             <label className="label">{t('Fecha', 'Date')}<input className="input" type="date" name="date" value={date} min={defaultDate} onChange={(e) => setDate(e.target.value)} required /></label>
             <label className="label">{t('Hora de inicio', 'Start time')}<input className="input" type="time" name="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} required /></label>
-            <label className="label col-span-2 sm:col-span-1">{t('Debe terminar antes de', 'Must finish by')}<input className="input" type="time" name="deadline" step={900} placeholder={usage === 'short_rental' ? t('Check-in del huésped', 'Guest check-in') : t('Opcional', 'Optional')} /></label>
+            <label className="label min-[360px]:col-span-2 sm:col-span-1">{t('Debe terminar antes de', 'Must finish by')}<input className="input" type="time" name="deadline" step={900} placeholder={usage === 'short_rental' ? t('Check-in del huésped', 'Guest check-in') : t('Opcional', 'Optional')} /></label>
           </div>
         </section>
 

@@ -43,7 +43,8 @@ export async function BookingHero({ status, title, when, unpaid, payLater, tasks
                 <div className={`mb-1.5 h-2.5 overflow-hidden rounded-sm ${paid ? 'bg-white/20' : 'bg-white/70'}`}>
                   {on && <div className={`step-fill h-full ${paid ? 'bg-lamp' : 'bg-hold'}`} style={{ '--i': i } as React.CSSProperties} />}
                 </div>
-                {t(es, en)}
+                {/* very narrow phones only have room for the name of the current step */}
+                <span className={i === reached - 1 ? `max-[374px]:flex max-[374px]:whitespace-nowrap ${i > 2 ? 'max-[374px]:justify-end' : ''}` : 'max-[374px]:sr-only'}>{t(es, en)}</span>
               </li>
             );
           })}

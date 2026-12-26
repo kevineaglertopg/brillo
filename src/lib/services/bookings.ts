@@ -258,8 +258,9 @@ export async function notifyCleanersOfOpenJob(tx: Sql, b: BookingRow, text = `Nu
   const cleaners = await tx.query<{ user_id: string }>(
     `select c.user_id from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
       where c.verification_status = 'verified' and not p.suspended and $1 = any(c.comunas)
-        and (c.invited_by is null or c.invited_by = $2) and c.user_id is distinct from $3 limit 200`,
-    [b.comuna, b.client_id, b.cleaner_id],
+        and (c.invited_by is null or c.invited_by = $2) and c.user_id is distinct from $3
+        and not exists (select 1 from public.cleaner_incidents i where i.booking_id = $4 and i.cleaner_id = c.user_id and not i.excused) limit 200`,
+    [b.comuna, b.client_id, b.cleaner_id, b.id],
   );
   for (const c of cleaners)
     await tx.query('insert into public.notifications (user_id, booking_id, text) values ($1,$2,$3)', [c.user_id, b.id, text]);

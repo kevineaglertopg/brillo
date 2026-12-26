@@ -11,12 +11,13 @@ import { formatChile } from './time';
 
 const nowOf = (d: Deps) => (d.now ? d.now() : new Date());
 
-/** Same host first, then reliability and rating. Skips anyone already asked, busy, or the person who left. */
+/** Same host first, then reliability and rating. Skips anyone already asked, busy, or who left this job before. */
 const NEXT = `
   select c.user_id from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
    where c.verification_status = 'verified' and not p.suspended and c.conduct_version = $4 and $2 = any(c.comunas)
      and (c.invited_by is null or c.invited_by = $3)
      and not exists (select 1 from public.replacement_offers o where o.booking_id = $1 and o.cleaner_id = c.user_id)
+     and not exists (select 1 from public.cleaner_incidents i where i.booking_id = $1 and i.cleaner_id = c.user_id and not i.excused)
      and not exists (select 1 from public.bookings x join public.bookings b on b.id = $1
                       where x.cleaner_id = c.user_id and x.id <> b.id and x.status in ('accepted', 'in_progress')
                         and tstzrange(x.starts_at, coalesce(x.deadline_at, x.starts_at + make_interval(mins => ((x.price->>'durationHours')::numeric * 60)::int)))

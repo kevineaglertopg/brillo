@@ -205,6 +205,17 @@ describe('replacements', () => {
     expect((await q('select status, cleaner_id from public.bookings where id = $1', [b.id]))[0]).toEqual({ status: 'accepted', cleaner_id: k[1] });
   });
 
+  it('never offers a job to someone who left it with an incident', async () => {
+    const b = await paidJob(12);
+    await performAction(deps, k[2], b.id, { type: 'accept' });
+    await q(`insert into public.cleaner_incidents (cleaner_id, booking_id, kind) values ($1, $3, 'late_cancel'), ($2, $3, 'late_cancel')`, [k[0], k[1], b.id]);
+    const before = [await texts(k[0]), await texts(k[1])].map((x) => x.length);
+    await performAction(deps, k[2], b.id, { type: 'cancel' });
+    expect(await q(`select 1 from public.replacement_offers where booking_id = $1 and status = 'offered'`, [b.id])).toEqual([]);
+    expect([await texts(k[0]), await texts(k[1])].map((x) => x.length)).toEqual(before);
+    await q('delete from public.cleaner_incidents where booking_id = $1', [b.id]);
+  });
+
   it('records who took it, also when someone else was faster, and survives a second cancellation', async () => {
     const b = await paidJob(8);
     await performAction(deps, k[0], b.id, { type: 'accept' });

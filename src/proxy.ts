@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   const { pathname } = request.nextUrl;
-  const needsSession = pathname.startsWith('/app') || pathname.startsWith('/api') || pathname === '/ingresar';
+  const needsSession = pathname.startsWith('/app') || pathname.startsWith('/api') || pathname.startsWith('/ingresar');
   if (!needsSession || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {

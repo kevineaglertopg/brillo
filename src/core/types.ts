@@ -160,6 +160,7 @@ export interface BookingState {
   tip: number;
   submittedAt: string | null;
   reviewDeadline: string | null;
+  checkedInAt?: string | null;
   dispute: Dispute | null;
   /** the host's usage level when the booking was made (sets replacement priority) */
   clientLevel?: ClientLevel;

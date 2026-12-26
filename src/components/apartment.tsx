@@ -4,34 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { buildChecklist } from '@/core/checklist';
 import { formatCLP } from '@/core/pricing';
 import { useI18n } from '@/lib/i18n/client';
-import base from '@/assets/apartment/base.webp';
-import baseSmall from '@/assets/apartment/base-small.webp';
-import kitchen from '@/assets/apartment/kitchen.webp';
-import bath from '@/assets/apartment/bath.webp';
-import bedroom from '@/assets/apartment/bedroom.webp';
-import living from '@/assets/apartment/living.webp';
-import geometry from '@/assets/apartment/geometry.json';
+import { ALL_ROOMS, ApartmentArt, ROOMS } from './apartment-art';
 import { Icon } from './icon';
 
 /** The real checklist a cleaner completes in a 1-bed/1-bath short rental. */
 const TASKS = Object.groupBy(buildChecklist({ sqm: 55, beds: 1, baths: 1 }, 'turnover', []), (i) => i.zone);
 
-/**
- * The picture is a 3D model (design/apartment.py): the whole apartment messy, plus one cut-out per clean room
- * that is wiped over it. Rooms go back to front, so nearer ones cover the ones behind.
- */
-const ROOMS = [
-  { zone: 'Cocina', es: 'Cocina', en: 'Kitchen', img: kitchen, geo: geometry.kitchen, pin: [42, 29.5] },
-  { zone: 'Baño 1', es: 'Baño', en: 'Bath', img: bath, geo: geometry.bath, pin: [62, 36] },
-  { zone: 'Dormitorio 1', es: 'Dormitorio', en: 'Bedroom', img: bedroom, geo: geometry.bedroom, pin: [81, 54] },
-  { zone: 'Living', es: 'Living', en: 'Living room', img: living, geo: geometry.living, pin: [38, 62] },
-] as const;
-
 /** `total` turns on the interactive version with the payment strip; without it, it is a still picture. */
 export function Apartment({ total }: { total?: number }) {
   const { t, tr } = useI18n();
   const live = total !== undefined;
-  const [clean, setClean] = useState<Record<string, boolean>>(live ? {} : { 'Cocina': true, 'Baño 1': true, 'Dormitorio 1': true, 'Living': true });
+  const [clean, setClean] = useState<Record<string, boolean>>(live ? {} : Object.fromEntries(ALL_ROOMS.map((z) => [z, true])));
   const [active, setActive] = useState('Cocina');
   const [hint, setHint] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -71,25 +54,16 @@ export function Apartment({ total }: { total?: number }) {
   const left = ROOMS.filter((r) => !clean[r.zone]).length;
   const room = ROOMS.find((r) => r.zone === active)!;
 
+  // on phones the picture and the panel are placed separately by the page (order-*), so the outer box disappears
   return (
-    <div ref={box}>
-      <div className={`relative select-none ${live ? 'apt-in' : ''}`} style={{ aspectRatio: `${base.width} / ${base.height}` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={base.src}
-          srcSet={`${baseSmall.src} ${baseSmall.width}w, ${base.src} ${base.width}w`}
+    <div className={live ? 'max-lg:contents' : ''}>
+      <div ref={box} className={live ? 'apt-in max-lg:order-2 max-lg:-mx-2 max-lg:mt-3' : ''}>
+        <ApartmentArt
+          eager={live}
+          clean={ALL_ROOMS.filter((z) => clean[z])}
           sizes="(min-width: 1024px) 620px, 100vw"
-          width={base.width}
-          height={base.height}
-          fetchPriority={live ? 'high' : 'auto'}
           alt={live ? t('Departamento de un dormitorio visto desde arriba, con los ambientes desordenados', 'One-bedroom apartment seen from above, with messy rooms') : t('Departamento de un dormitorio visto desde arriba, limpio y ordenado', 'One-bedroom apartment seen from above, clean and tidy')}
-          className="absolute inset-0 size-full"
-          draggable={false}
-        />
-        {ROOMS.map((r) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={r.zone} src={r.img.src} alt="" data-clean={!!clean[r.zone]} className="apt-clean pointer-events-none absolute max-w-none" draggable={false} style={{ left: `${r.geo.box[0]}%`, top: `${r.geo.box[1]}%`, width: `${r.geo.box[2]}%`, height: `${r.geo.box[3]}%` }} />
-        ))}
+        >
         {live && (
           <>
             {/* the floors are clickable too; the labelled buttons below do the same for keyboards and screen readers */}
@@ -119,10 +93,11 @@ export function Apartment({ total }: { total?: number }) {
             })}
           </>
         )}
+        </ApartmentArt>
       </div>
 
       {live && (
-        <div className="mt-4 rounded-xl bg-white p-4 sm:p-5">
+        <div className="mt-4 rounded-xl max-lg:order-4 max-lg:mt-8 bg-white p-4 sm:p-5">
           <div className="min-h-18" aria-live="polite">
             <p className="font-display text-lg font-bold">{t(room.es, room.en)}</p>
             <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">

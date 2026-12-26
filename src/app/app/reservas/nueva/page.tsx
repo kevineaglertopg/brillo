@@ -15,13 +15,13 @@ export default async function NewBooking({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const { t } = await getI18n();
   const [props, cleaners, perks] = await Promise.all([myProperties(me.id), verifiedCleaners(me.id), clientPerks(me.id)]);
-  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date(Date.now() + 864e5));
+  const day = (n: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date(Date.now() + n * 864e5));
   return (
     <div className="space-y-5">
       <h1 className="h1">{t('Programar una limpieza', 'Schedule a cleaning')}</h1>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
       {props.length ? (
-        <BookingForm properties={props} cleaners={cleaners} defaultDate={tomorrow} initialProperty={sp.propiedad} action={createBookingAction} fixedCleanerId={perks.fixedCleanerId ?? undefined} payDaysBefore={perks.settings.authorizeDaysBefore} byocFeePct={Math.round(perks.settings.byocFeePct * 100)} />
+        <BookingForm properties={props} cleaners={cleaners} defaultDate={day(1)} minDate={day(0)} maxDate={day(120)} initialProperty={sp.propiedad} action={createBookingAction} fixedCleanerId={perks.fixedCleanerId ?? undefined} payDaysBefore={perks.settings.authorizeDaysBefore} byocFeePct={Math.round(perks.settings.byocFeePct * 100)} />
       ) : (
         <Empty title={t('Primero agrega una propiedad', 'First add a property')} href="/app/propiedades" cta={t('Agregar propiedad', 'Add property')}>{t('Necesitamos su tamaño para calcular el precio exacto.', 'We need its size to calculate the exact price.')}</Empty>
       )}

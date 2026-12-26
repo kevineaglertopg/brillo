@@ -1,8 +1,9 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireMe } from '@/lib/auth';
-import { act, deps, userMessage } from '@/lib/server';
+import { act, deps, userMessage, withParam } from '@/lib/server';
 import {
   authorizePayment,
   createBooking,
@@ -93,14 +94,26 @@ export async function bookingAction(formData: FormData) {
     escalate: 'Caso enviado a Soporte. El pago sigue retenido.',
     resolve: 'Caso resuelto y pago liquidado. Ambas partes fueron notificadas.',
     reassign: 'Reserva reasignada con bono de urgencia.',
+    report_no_show: 'Lamentamos lo ocurrido. Ya buscamos otro limpiador con prioridad; tu pago sigue retenido.',
   };
-  await act(() => performAction(deps(), me.id, id, action as UserAction), page(id), OK[type] ?? 'Listo');
+  if (me.role === 'cleaner' && type === 'cancel') OK.cancel = 'Avisamos al cliente y buscamos un reemplazo.';
+  // a job the cleaner no longer has may not be visible to them
+  const leaves = me.role === 'cleaner' && (type === 'cancel' || type === 'decline');
+  await act(() => performAction(deps(), me.id, id, action as UserAction), leaves ? '/app/reservas' : page(id), OK[type] ?? 'Listo');
 }
 
 export async function toggleTaskAction(formData: FormData) {
   const me = await requireMe('cleaner');
   const id = str(formData, 'bookingId');
-  await act(() => setTaskDone(deps(), me.id, id, str(formData, 'taskId'), str(formData, 'done') === '1'), page(id) + '#checklist', 'Checklist actualizado');
+  // no message when it works: the tick is the answer, and the page must not jump on every task
+  let error: string | null = null;
+  try {
+    await setTaskDone(deps(), me.id, id, str(formData, 'taskId'), str(formData, 'done') === '1');
+  } catch (e) {
+    error = userMessage(e);
+  }
+  if (error) redirect(withParam(page(id) + '#checklist', 'error', error));
+  revalidatePath(page(id));
 }
 
 export async function messageAction(formData: FormData) {

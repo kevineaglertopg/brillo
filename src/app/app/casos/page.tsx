@@ -37,10 +37,10 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           <span className="text-xs text-slate-500">{t(`Tope por evento ${formatCLP(settings.damageGuaranteeCapClp)} · se aparta el ${Math.round(settings.guaranteeReservePct * 1000) / 10}% de cada limpieza completada, salvo con limpiador propio`, `Cap per event ${formatCLP(settings.damageGuaranteeCapClp)} · ${Math.round(settings.guaranteeReservePct * 1000) / 10}% of each completed cleaning is set aside, except with the host's own cleaner`)}</span>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div><dt className="text-xs text-slate-500">{t('Apartado', 'Set aside')}</dt><dd className="text-lg font-bold tabular-nums">{formatCLP(g.reserved)}</dd></div>
-          <div><dt className="text-xs text-slate-500">{t('Pagado a clientes', 'Paid to clients')}</dt><dd className="text-lg font-bold tabular-nums">{formatCLP(g.paid)}</dd><dd className="text-xs text-slate-500">{g.claims} {t('casos', 'cases')}</dd></div>
-          <div><dt className="text-xs text-slate-500">{t('Saldo', 'Balance')}</dt><dd className={`text-lg font-bold tabular-nums ${g.balance < 0 ? 'text-red-700' : ''}`}>{formatCLP(g.balance)}</dd></div>
-          <div><dt className="text-xs text-slate-500">{t('Reportes de daño o pérdida abiertos', 'Open damage or loss reports')}</dt><dd className="text-lg font-bold tabular-nums">{g.open}</dd></div>
+          <div><dt className="text-xs text-slate-600">{t('Apartado', 'Set aside')}</dt><dd className="text-lg font-bold tabular-nums">{formatCLP(g.reserved)}</dd></div>
+          <div><dt className="text-xs text-slate-600">{t('Pagado a clientes', 'Paid to clients')}</dt><dd className="text-lg font-bold tabular-nums">{formatCLP(g.paid)}</dd><dd className="text-xs text-slate-500">{g.claims} {t('casos', 'cases')}</dd></div>
+          <div><dt className="text-xs text-slate-600">{t('Saldo', 'Balance')}</dt><dd className={`text-lg font-bold tabular-nums ${g.balance < 0 ? 'text-red-700' : ''}`}>{formatCLP(g.balance)}</dd></div>
+          <div><dt className="text-xs text-slate-600">{t('Reportes de daño o pérdida abiertos', 'Open damage or loss reports')}</dt><dd className="text-lg font-bold tabular-nums">{g.open}</dd></div>
         </dl>
         <p className="muted mt-2 text-xs">{t('Es un cálculo para planificar, no una cuenta bancaria separada. Si el saldo queda negativo, conviene subir el porcentaje o contratar un seguro.', 'This is a planning estimate, not a separate bank account. If the balance goes negative, raise the percentage or get insurance.')}</p>
       </section>
@@ -123,9 +123,9 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
                 {i.excused ? (
                   <Badge className="bg-green-100 text-green-800">{t('Justificada', 'Excused')}</Badge>
                 ) : (
-                  <form action={excuseIncidentAction} className="flex gap-2">
+                  <form action={excuseIncidentAction} className="flex w-full gap-2 sm:w-auto">
                     <input type="hidden" name="incidentId" value={i.id} />
-                    <input name="note" className="input w-56" placeholder={t('Motivo (ej. certificado médico)', 'Reason (e.g. medical certificate)')} required minLength={3} maxLength={500} />
+                    <input name="note" className="input min-w-0 flex-1 sm:w-56" placeholder={t('Motivo (ej. certificado médico)', 'Reason (e.g. medical certificate)')} required minLength={3} maxLength={500} />
                     <button className="btn btn-sm">{t('Justificar', 'Excuse')}</button>
                   </form>
                 )}

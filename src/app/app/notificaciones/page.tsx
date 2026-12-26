@@ -21,15 +21,18 @@ export default async function Notifications() {
       {items.length ? (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
           {items.map((n) => {
+            // a message that ends in a link (e.g. to pay a tip) opens that link
+            const link = n.text.match(/(?<=: )(https:\/\/|\/)\S+$/)?.[0];
+            const url = link?.startsWith('https://') ? link : undefined;
             const body = (
               <>
-                <p className={`text-sm ${n.read_at ? 'text-slate-600' : 'font-semibold'}`}>{tr(n.text)}</p>
+                <p className={`text-sm ${n.read_at ? 'text-slate-600' : 'font-semibold'}`}>{link ? tr(n.text).replace(`: ${link}`, '') : tr(n.text)}{url && <> <span className="link">{t('Abrir enlace', 'Open link')}</span></>}</p>
                 <p className="text-xs text-slate-400">{formatChile(n.created_at, undefined, locale)}</p>
               </>
             );
             return (
               <li key={n.id} className={n.read_at ? '' : 'bg-brand-50/50'}>
-                {n.booking_id ? <Link href={`/app/reservas/${n.booking_id}`} className="block px-4 py-3 hover:bg-slate-50">{body}</Link> : <div className="px-4 py-3">{body}</div>}
+                {url ? <a href={url} target="_blank" rel="noreferrer" className="block px-4 py-3 hover:bg-slate-50">{body}</a> : n.booking_id ? <Link href={`/app/reservas/${n.booking_id}`} className="block px-4 py-3 hover:bg-slate-50">{body}</Link> : <div className="px-4 py-3">{body}</div>}
               </li>
             );
           })}

@@ -33,16 +33,21 @@ export function NavLinks({ links }: { links: NavLink[] }) {
 /** Phone navigation, within thumb reach. */
 export function TabBar({ links }: { links: NavLink[] }) {
   const active = useActive(links);
+  const current = links.findIndex((l) => active(l.href));
   return (
-    <ul className="flex">
+    <ul className="relative flex">
+      {/* one marker that slides to the current screen */}
+      <li aria-hidden className={`absolute left-0 top-1.5 grid h-7 place-items-center transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none ${current < 0 ? 'opacity-0' : ''}`} style={{ width: `${100 / links.length}%`, translate: `${Math.max(0, current) * 100}%` }}>
+        <span className="h-7 w-13 rounded-full bg-brand-100" />
+      </li>
       {links.map((l) => (
-        <li key={l.href} className="flex-1">
+        <li key={l.href} className="min-w-0 flex-1">
           <Link
             href={l.href}
             aria-current={active(l.href) ? 'page' : undefined}
-            className="group flex flex-col items-center gap-0.5 pb-2 pt-1.5 text-xs font-semibold text-slate-500 aria-[current=page]:text-brand-700"
+            className="relative flex flex-col items-center gap-0.5 pb-2 pt-1.5 text-[11px] font-semibold tracking-tight text-slate-600 transition-[color,scale] active:scale-94 aria-[current=page]:text-brand-700"
           >
-            <span className="rounded-full px-4 py-1 group-aria-[current=page]:bg-brand-100"><Icon name={l.icon} /></span>
+            <span className="grid h-7 place-items-center"><Icon name={l.icon} /></span>
             {l.short}
           </Link>
         </li>

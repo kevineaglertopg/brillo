@@ -36,12 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: '#b5def5', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#b5def5', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang === 'en' ? 'en' : 'es-CL'} className={`${gabarito.variable} ${onest.variable}`}>
+    <html lang={lang === 'en' ? 'en' : 'es-CL'} data-scroll-behavior="smooth" className={`${gabarito.variable} ${onest.variable}`}>
       <body className="min-h-dvh">
         <LangProvider lang={lang}>
           {children}

@@ -70,6 +70,7 @@ export function rowToState(r: BookingRow): BookingState {
     tip: r.tip,
     submittedAt: iso(r.submitted_at),
     reviewDeadline: iso(r.review_deadline),
+    checkedInAt: iso(r.checked_in_at),
     dispute: r.dispute ?? null,
     clientLevel: r.client_level ?? 'basic',
   };
@@ -301,9 +302,9 @@ export type UserAction =
   | { type: 'escalate' }
   | { type: 'resolve'; refundPct: number; note: string }
   | { type: 'reassign'; note: string }
+  | { type: 'report_no_show' }
   | { type: 'cancel'; reason?: string };
 
-const ACTION_TYPES = ['accept', 'decline', 'check_in', 'submit', 'approve', 'open_dispute', 'propose', 'accept_proposal', 'withdraw_dispute', 'escalate', 'resolve', 'reassign', 'cancel'] as const;
 export const UserActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('accept') }),
   z.object({ type: z.literal('decline') }),
@@ -317,9 +318,9 @@ export const UserActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('escalate') }),
   z.object({ type: z.literal('resolve'), refundPct: z.number().int().min(0).max(100), note: z.string().min(10).max(2000) }),
   z.object({ type: z.literal('reassign'), note: z.string().min(3).max(2000) }),
+  z.object({ type: z.literal('report_no_show') }),
   z.object({ type: z.literal('cancel'), reason: z.string().max(500).optional() }),
 ]);
-void ACTION_TYPES;
 
 export async function performAction(deps: Deps, userId: string, bookingId: string, rawAction: UserAction) {
   const action = UserActionSchema.parse(rawAction) as UserAction;
@@ -346,6 +347,9 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
           if (!conductAccepted(cp?.conduct_version))
             throw new DomainError('Antes de tomar trabajos debes leer y aceptar el código de conducta (en Mi perfil).', 'forbidden');
         }
+        // leaving a job late adds a bonus to it: the same person can't come back for that bonus
+        const left = await tx.query('select 1 from public.cleaner_incidents where booking_id = $1 and cleaner_id = $2 and not excused limit 1', [bookingId, userId]);
+        if (left.length) throw new DomainError('Ya dejaste este trabajo, así que ahora lo puede tomar otra persona', 'forbidden');
         const loyalty = actor.role === 'cleaner' ? commissionFor(await trackRecord(tx, userId, row.client_id), settings) : null;
         const knownCleaner = actor.role === 'cleaner' && (actor.invitedBy === row.client_id || (await isKnownCleaner(tx, row.client_id, userId, settings)));
         domainAction = { type: 'accept', hasScheduleConflict: c.n > 0, commissionPct: loyalty?.pct, commissionReason: loyalty?.reason, knownCleaner };
@@ -365,6 +369,15 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
         domainAction = { type: 'check_in' };
         break;
       }
+      case 'report_no_show':
+      case 'cancel': {
+        // photos taken around the start prove that the cleaner was there even if they forgot to check in
+        const [ph] = await tx.query<{ n: number }>(
+          `select count(*)::int n from public.booking_photos where booking_id = $1 and uploaded_by = $2 and created_at >= $3::timestamptz - make_interval(mins => $4)`,
+          [bookingId, row.cleaner_id, row.starts_at, settings.checkInEarlyMinutes]);
+        domainAction = { ...action, arrived: ph.n > 0 };
+        break;
+      }
       case 'approve':
         domainAction = { type: 'approve', rating: action.rating, tip: action.tip };
         break;
@@ -380,7 +393,10 @@ export async function performAction(deps: Deps, userId: string, bookingId: strin
         bookingId, userId, row.cleaner_id, action.rating, action.comment ?? '',
       ]);
     await disputeThread(tx, row, action, actor);
-    if (['resolve', 'reassign'].includes(action.type)) await audit(tx, userId, `Soporte: ${action.type}`, `${row.code} ${JSON.stringify(action)}`);
+    // the job is open again: tell the other cleaners in the comuna
+    if (action.type === 'reassign' || action.type === 'report_no_show')
+      await notifyCleanersOfOpenJob(tx, row, `Turno urgente en ${row.comuna} (${row.code}) con bono de ${r.next.bonus.toLocaleString('es-CL')} CLP.`);
+    if (['resolve', 'reassign'].includes(action.type) || (action.type === 'cancel' && (actor.role === 'support' || actor.role === 'admin'))) await audit(tx, userId, `Soporte: ${action.type}`, `${row.code} ${JSON.stringify(action)}`);
     return r;
   }).catch((e) => {
     if (isVersionConflict(e)) throw new VersionConflictError();
@@ -484,7 +500,9 @@ async function persist(tx: Sql, row: BookingRow, r: TransitionResult, actor: Act
     const targets =
       n.to === 'client' ? [row.client_id] : n.to === 'cleaner' ? [next.cleanerId ?? row.cleaner_id] : n.to === 'staff' ? staff : [n.to];
     // priority support: staff see Pro clients' cases flagged
-    const text = n.to === 'staff' && row.client_level === 'pro' && !n.text.startsWith('[Cliente Pro]') ? `[Cliente Pro] ${n.text}` : n.text;
+    // people know bookings by their code, not by the internal id
+    const plain = n.text.replaceAll(row.id, row.code);
+    const text = n.to === 'staff' && row.client_level === 'pro' && !plain.startsWith('[Cliente Pro]') ? `[Cliente Pro] ${plain}` : plain;
     for (const t of targets) if (t && t !== actor.id) notes.push({ user_id: t, text });
   }
   // same-day payout promise, stated in the cleaner's release notification
@@ -634,7 +652,7 @@ export async function systemTick(deps: Deps) {
       [now.toISOString(), (await loadSettings(tx)).authorizeDaysBefore],
     ),
   );
-  out.expired = expired.length;
+  out.expired += expired.length;
 
   // transfers that never arrived: after 24 h, or 3 h before the job, release the slot
   // (unless there is still time to pay a cleaning scheduled ahead)

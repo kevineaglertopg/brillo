@@ -5,6 +5,7 @@ import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { DEMO_EMAILS } from '@/lib/demo-users';
 import { devLogin, signIn, signUp } from './actions';
+import { SkyBand } from './band';
 import { Apartment } from '@/components/apartment';
 import { LangToggle } from '@/components/lang-toggle';
 import { getI18n } from '@/lib/i18n/server';
@@ -36,7 +37,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : [];
 
   return (
-    <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.1fr_1fr]">
+    <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:grid-rows-1 lg:grid-cols-[1.1fr_1fr]">
+      <SkyBand className="lg:hidden" />
       <section className="hidden bg-hero p-10 lg:flex lg:flex-col lg:justify-between xl:p-14">
         <Link href="/"><Logo /></Link>
         <div className="my-8 max-w-xl"><Apartment /></div>
@@ -46,10 +48,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
-      <section className="mx-auto flex w-full min-w-0 max-w-md flex-col justify-center gap-5 px-4 py-10">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="lg:hidden"><Logo /></Link>
-          <span className="hidden lg:block" />
+      <section className="mx-auto flex w-full min-w-0 max-w-md flex-col gap-5 px-4 pb-10 pt-6 lg:justify-center lg:py-10">
+        <div className="hidden justify-end lg:flex">
           <LangToggle />
         </div>
         <Flash {...flash} />
@@ -98,6 +98,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <label className="label">{t('Correo', 'Email')}<input className="input" name="email" type="email" required autoComplete="email" /></label>
               <label className="label">{t('Contraseña', 'Password')}<input className="input" name="password" type="password" required autoComplete="current-password" /></label>
               <button className="btn-primary mt-1 py-3">{t('Ingresar', 'Sign in')}</button>
+              <Link href="/ingresar/recuperar" className="link text-sm">{t('¿Olvidaste tu contraseña?', 'Forgot your password?')}</Link>
             </form>
           </>
         ))}

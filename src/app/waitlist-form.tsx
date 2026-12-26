@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useState } from 'react';
-import { COMUNAS } from '@/lib/comunas';
+import { WAITLIST_COMUNAS } from '@/lib/comunas';
 import { useI18n } from '@/lib/i18n/client';
 import { joinWaitlistAction, type WaitlistState } from './waitlist-actions';
 
@@ -44,7 +44,7 @@ export function WaitlistForm() {
         <label className="label">Comuna
           <select name="comuna" className="input" defaultValue="">
             <option value="">—</option>
-            {COMUNAS.map((c) => <option key={c}>{c}</option>)}
+            {WAITLIST_COMUNAS.map((c) => <option key={c}>{c}</option>)}
             <option value="Otra">{t('Otra', 'Other')}</option>
           </select>
         </label>

@@ -25,32 +25,36 @@ export default async function Properties({ searchParams }: { searchParams: Promi
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
-        {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+        <div className="flex flex-wrap gap-2">
+          {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+          {/* on phones the form is below the whole list */}
+          {props.length > 0 && <a href="#formulario" className="btn lg:hidden">+ {t('Agregar propiedad', 'Add property')}</a>}
+        </div>
       </div>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
       <details className="card border-brand-200 bg-brand-50 text-sm">
-        <summary className="cursor-pointer font-semibold">🔒 {t('Cómo cuidar tu propiedad en cada limpieza', 'How to protect your property at every cleaning')}</summary>
+        <summary className="cursor-pointer font-semibold"><Icon name="lock" />{t('Cómo cuidar tu propiedad en cada limpieza', 'How to protect your property at every cleaning')}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
           {hostTips.map((tip) => <li key={tip}>{tip}</li>)}
           <li>{t('Cada limpiador verificó su identidad y referencias y aceptó nuestro', 'Every cleaner verified their identity and references and accepted our')} <Link href="/conducta" className="underline">{t('código de conducta', 'code of conduct')}</Link>.</li>
         </ul>
       </details>
-      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid content-start gap-3 sm:grid-cols-2">
           {props.map((p) => (
             <article key={p.id} className="card flex flex-col gap-2">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate font-semibold">{p.name}</h2>
-                  <p className="text-xs text-slate-500">{p.usage === 'home' ? t('Hogar', 'Home') : p.usage === 'office' ? t('Oficina', 'Office') : t('Arriendo corto', 'Short-term rental')} · {tr(p.kind)} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</p>
+                  <p className="text-xs text-slate-600">{p.usage === 'home' ? t('Hogar', 'Home') : p.usage === 'office' ? t('Oficina', 'Office') : t('Arriendo corto', 'Short-term rental')} · {tr(p.kind)} · {p.comuna} · {p.beds}{t('D', 'bd')}/{p.baths}{t('B', 'ba')} · {p.sqm} m²</p>
                 </div>
               </div>
               <p className="flex items-center gap-1.5 text-sm text-slate-600"><Icon name="pin" className="size-4" /> {p.address ?? t('Sin dirección', 'No address')}</p>
               <p className="text-xs text-slate-500">{p.bookings} {t('reservas', 'bookings')} · {t('productos', 'products')}: {p.equipment_by === 'client' ? t('en la propiedad', 'at the property') : t('los trae el limpiador', 'the cleaner brings them')}</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                <Link href={`/app/reservas/nueva?propiedad=${p.id}`} className="btn-primary btn-sm">{t('Programar limpieza', 'Schedule cleaning')}</Link>
-                <Link href={`?editar=${p.id}`} className="btn btn-sm">{t('Editar', 'Edit')}</Link>
-                {p.bookings === 0 && (
+                <Link href={`/app/reservas/nueva?propiedad=${p.id}`} className="btn-primary btn-sm flex-1 sm:flex-none">{t('Programar limpieza', 'Schedule cleaning')}</Link>
+                <Link href={`?editar=${p.id}#formulario`} className="btn btn-sm">{t('Editar', 'Edit')}</Link>
+                {p.active === 0 && (
                   <form action={archivePropertyAction}><input type="hidden" name="id" value={p.id} /><button className="btn btn-sm">{t('Archivar', 'Archive')}</button></form>
                 )}
               </div>
@@ -59,7 +63,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
           {!props.length && <p className="muted text-sm sm:col-span-2">{t('Agrega tu primera propiedad para poder programar limpiezas.', 'Add your first property to start scheduling cleanings.')}</p>}
         </div>
 
-        <form action={savePropertyAction} className="card space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
+        <form id="formulario" action={savePropertyAction} className="card scroll-mt-24 space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
           <h2 className="h2">{editing ? t('Editar propiedad', 'Edit property') : t('Agregar propiedad', 'Add property')}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <fieldset className="grid grid-cols-3 gap-2">

@@ -14,7 +14,7 @@ const Profile = z.object({
   bio: z.string().trim().max(1000),
   phone: z.string().trim().max(30),
   rut: z.string().trim().max(12),
-  comunas: z.array(z.enum(COMUNAS as [string, ...string[]])).max(15),
+  comunas: z.array(z.enum(COMUNAS as [string, ...string[]])).max(COMUNAS.length),
   equipment: z.array(z.string().max(40)).max(10),
 });
 

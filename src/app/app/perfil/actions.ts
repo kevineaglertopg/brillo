@@ -8,6 +8,7 @@ import { getSql } from '@/lib/db/postgres';
 import { asUser } from '@/lib/db/sql';
 import { validRut } from '@/lib/rut';
 import { act, deps } from '@/lib/server';
+import { savePayoutAccount, type PayoutAccountInput } from '@/lib/services/payouts';
 import { acceptConduct } from '@/lib/services/safety';
 
 const Profile = z.object({
@@ -41,6 +42,16 @@ export async function saveCleanerProfileAction(formData: FormData) {
       });
     });
   }, '/app/perfil', 'Perfil actualizado');
+}
+
+export async function savePayoutAccountAction(formData: FormData) {
+  const me = await requireMe('cleaner');
+  const f = (k: string) => String(formData.get(k) ?? '');
+  await act(
+    () => savePayoutAccount(deps(), me.id, { bank: f('bank'), accountType: f('accountType'), accountNumber: f('accountNumber') } as z.input<typeof PayoutAccountInput>),
+    '/app/perfil',
+    'Cuenta guardada',
+  );
 }
 
 export async function acceptConductAction(formData: FormData) {

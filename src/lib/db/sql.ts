@@ -34,3 +34,6 @@ export class VersionConflictError extends Error {
 }
 
 export const isVersionConflict = (e: unknown) => e instanceof Error && /version_conflict/.test(e.message);
+
+/** A feature's tables or columns may not exist yet: the code can be deployed before its migration. */
+export const isMissingTable = (e: unknown) => ['42P01', '42703'].includes((e as { code?: string } | null)?.code ?? '');

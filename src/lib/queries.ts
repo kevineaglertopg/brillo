@@ -87,7 +87,7 @@ export function cleanerEarnings(uid: string) {
       'select jobs_completed, reliability_pct, rating_avg, rating_count from public.cleaner_profiles where user_id = $1', [uid]);
     const pending = await tx.query<{ amount: number; created_at: string; booking_code: string }>(
       `select o.amount, o.created_at, b.code booking_code from public.payment_ops o join public.bookings b on b.id = o.booking_id
-        where o.op = 'payout' and o.status = 'pending' and o.recipient_id = $1 order by o.created_at`, [uid]);
+        where o.op = 'payout' and o.status in ('pending', 'sending') and o.recipient_id = $1 order by o.created_at`, [uid]);
     const [month] = await tx.query<{ saved: number }>(
       `select coalesce(sum(((b.price->>'listCommissionPct')::numeric - (b.price->>'commissionPct')::numeric) * (b.price->>'service')::numeric), 0)::int saved
          from public.bookings b where b.cleaner_id = $1 and b.status = 'completed' and b.updated_at > now() - interval '30 days'

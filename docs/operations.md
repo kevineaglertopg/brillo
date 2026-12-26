@@ -24,6 +24,8 @@ select status_code, created from net._http_response order by created desc limit 
 
 Reemplaza `TU-DOMINIO` y `CRON_SECRET` (el mismo valor configurado en Vercel).
 
+Después de esas tareas corre la automatización diaria (transferencias, reemplazos, avisos, boletas y resumen mensual): ver [automatizacion.md](automatizacion.md).
+
 ## Limpiadores: índice de cumplimiento
 
 - Cancelar con 24 h o más de anticipación: sin consecuencias.

@@ -6,6 +6,7 @@ import { requireMe } from '@/lib/auth';
 import { isPayLater } from '@/core/pay-later';
 import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs, platformSettings } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
+import { Offers } from '@/components/offers';
 import { CalendarNotice } from './calendario/notice';
 
 export async function generateMetadata() {
@@ -78,6 +79,7 @@ export default async function Dashboard() {
     return (
       <div className="space-y-8">
         <h1 className="h1">{t('Hola', 'Hi')}, {first}</h1>
+        <Offers cleanerId={me.id} />
         {!verified && (
           <div className="card border-hold bg-hold-100">
             <p className="font-semibold text-ink">{t('Completa tu verificación para empezar a recibir trabajos', 'Complete your verification to start getting jobs')}</p>

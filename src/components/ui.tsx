@@ -4,18 +4,19 @@ import { DoorLeaf } from './door';
 import { Icon } from './icon';
 import type { BookingStatus } from '@/core/types';
 import { getI18n } from '@/lib/i18n/server';
+import { STATUS_TEXT } from '@/lib/status-text';
 
 /** [Spanish, English, badge classes] */
 export const STATUS: Record<BookingStatus, [string, string, string]> = {
-  requested: ['Solicitud directa', 'Direct request', 'bg-amber-100 text-amber-800'],
-  open: ['Buscando limpiador', 'Finding a cleaner', 'bg-sky-100 text-sky-800'],
-  accepted: ['Confirmada', 'Confirmed', 'bg-brand-100 text-brand-700'],
-  in_progress: ['En curso', 'In progress', 'bg-brand-600 text-white'],
-  submitted: ['Por aprobar', 'To approve', 'bg-hold text-ink'],
-  disputed: ['En revisión', 'Under review', 'bg-red-100 text-red-800'],
-  completed: ['Completada', 'Completed', 'bg-forest-600 text-white'],
-  cancelled: ['Cancelada', 'Cancelled', 'bg-slate-200 text-slate-700'],
-  refunded: ['Reembolsada', 'Refunded', 'bg-slate-200 text-slate-700'],
+  requested: [...STATUS_TEXT.requested, 'bg-amber-100 text-amber-800'],
+  open: [...STATUS_TEXT.open, 'bg-sky-100 text-sky-800'],
+  accepted: [...STATUS_TEXT.accepted, 'bg-brand-100 text-brand-700'],
+  in_progress: [...STATUS_TEXT.in_progress, 'bg-brand-600 text-white'],
+  submitted: [...STATUS_TEXT.submitted, 'bg-hold text-ink'],
+  disputed: [...STATUS_TEXT.disputed, 'bg-red-100 text-red-800'],
+  completed: [...STATUS_TEXT.completed, 'bg-forest-600 text-white'],
+  cancelled: [...STATUS_TEXT.cancelled, 'bg-slate-200 text-slate-700'],
+  refunded: [...STATUS_TEXT.refunded, 'bg-slate-200 text-slate-700'],
 };
 
 /** [Spanish, English] */
@@ -76,7 +77,7 @@ export function Empty({ title, children, href, cta }: { title: string; children?
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
     <div className="border-t-2 border-ink pt-2.5">
       <div className="text-sm font-medium text-slate-600">{label}</div>

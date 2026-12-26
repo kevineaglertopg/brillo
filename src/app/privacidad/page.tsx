@@ -22,6 +22,9 @@ export default async function Privacy() {
         <ul className="list-disc pl-6">
           <li><b>Cuenta:</b> nombre, correo, teléfono. Para operar el servicio y comunicarnos contigo.</li>
           <li><b>Propiedades:</b> dirección, características e instrucciones de acceso. Para calcular el precio y permitir el servicio. El acceso se muestra solo al limpiador asignado, cerca de la fecha.</li>
+          <li><b>Cuenta bancaria de los limpiadores:</b> banco, tipo y número. Solo para transferirles sus pagos; la ven el limpiador (con el número oculto) y la administración de Naki.</li>
+          <li><b>Avisos:</b> te escribimos por correo sobre tus reservas y, solo si lo aceptas, por WhatsApp a tu celular. Puedes desactivarlos en Notificaciones.</li>
+          <li><b>Consultas a Soporte:</b> tus mensajes y las respuestas, incluidas las automáticas.</li>
           <li><b>Limpiadores:</b> RUT, cédula, selfie, referencias y, si deciden mostrarlo, certificado de antecedentes. De cada verificación se guarda solo el resultado y la fecha. Solo para verificar identidad e idoneidad (base: consentimiento y ejecución del contrato). Se conservan el tiempo mínimo necesario.</li>
           <li><b>Evidencias:</b> fotos del antes y después, checklist y mensajes. Para acreditar el servicio y resolver reclamos. Se recomienda no fotografiar personas ni documentos.</li>
           <li><b>Lista de espera:</b> correo, nombre, comuna y tipo de cliente. Solo para avisarte del lanzamiento en tu comuna (base: consentimiento). Puedes pedir que te borremos en cualquier momento.</li>
@@ -59,6 +62,9 @@ function PrivacyEn() {
         <ul className="list-disc pl-6">
           <li><b>Account:</b> name, email, phone. To run the service and contact you.</li>
           <li><b>Properties:</b> address, features and access instructions. To calculate the price and make the service possible. Access details are only shown to the assigned cleaner, close to the date.</li>
+          <li><b>Cleaners’ bank account:</b> bank, type and number. Only to transfer their payouts; seen by the cleaner (with the number hidden) and by Naki’s administration.</li>
+          <li><b>Alerts:</b> we email you about your bookings and, only if you agree, message your mobile on WhatsApp. You can turn them off under Notifications.</li>
+          <li><b>Support questions:</b> your messages and the replies, including automatic ones.</li>
           <li><b>Cleaners:</b> RUT (tax ID), ID card, selfie, references and, if they choose to show it, background check certificate. For each check only the result and the date are kept. Only to verify identity and suitability (basis: consent and performance of the contract). Kept for the minimum time needed.</li>
           <li><b>Evidence:</b> before and after photos, checklist and messages. To prove the service and resolve claims. We recommend not photographing people or documents.</li>
           <li><b>Waitlist:</b> email, name, district and type of client. Only to tell you when we launch in your district (basis: consent). You can ask us to delete it at any time.</li>

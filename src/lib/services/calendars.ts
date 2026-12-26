@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { DomainError, airbnbCalendarUrl, diffCheckouts, isPayLater, parseCheckouts, quote, type KnownTurnover, type TurnoverStatus } from '@/core';
-import { asService, type Sql } from '@/lib/db/sql';
+import { asService, isMissingTable, type Sql } from '@/lib/db/sql';
 import { createBooking, isKnownCleaner, loadSettings, regularCleaner, type Deps } from './bookings';
 import { chileParts, chileToUtc } from './time';
 
@@ -28,9 +28,6 @@ export const DEMO_CALENDAR_URL = 'https://www.airbnb.com/calendar/ical/demo.ics'
 const nowOf = (d: Deps) => (d.now ? d.now() : new Date());
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const dayMonth = (date: string) => `${date.slice(8)}-${date.slice(5, 7)}`;
-
-/** The feature's tables may not exist yet: the code can be deployed before the migration. */
-export const isMissingTable = (e: unknown) => (e as { code?: string } | null)?.code === '42P01';
 
 // ───────────────────────── download ─────────────────────────
 

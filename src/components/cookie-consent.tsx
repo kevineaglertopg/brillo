@@ -83,9 +83,17 @@ export function CookieConsent() {
     send(yes ? 'consent_given' : 'consent_denied', location.pathname);
   }, []);
 
+  // leave room below the page, so the banner never covers its last buttons on a phone
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || !box.current) return;
+    document.body.style.paddingBottom = `${box.current.offsetHeight + 24}px`;
+    return () => void (document.body.style.paddingBottom = '');
+  }, [open, custom]);
+
   if (!open || consent === undefined) return null;
   return (
-    <div role="dialog" aria-modal="false" aria-labelledby="cookie-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-xl sm:inset-x-auto sm:right-4">
+    <div ref={box} role="dialog" aria-modal="false" aria-labelledby="cookie-title" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-xl sm:inset-x-auto sm:right-4">
       <h2 id="cookie-title" className="h2">{t('Cookies en Naki', 'Cookies on Naki')}</h2>
       <p className="mt-1 text-slate-600">
         {t('Usamos cookies necesarias para que puedas ingresar y reservar. Con tu permiso, también usamos cookies de métricas para saber qué páginas se visitan y mejorar el servicio. No las usamos para publicidad ni las compartimos.', 'We use necessary cookies so you can sign in and book. With your permission, we also use analytics cookies to learn which pages are visited and improve the service. We do not use them for advertising or share them.')}{' '}

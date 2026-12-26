@@ -25,7 +25,11 @@ export default async function Properties({ searchParams }: { searchParams: Promi
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">{t('Propiedades', 'Properties')}</h1>
-        {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+        <div className="flex flex-wrap gap-2">
+          {props.some((p) => p.usage === 'short_rental') && <Link href="/app/calendario" className="btn">{t('Conectar calendario de Airbnb', 'Connect Airbnb calendar')}</Link>}
+          {/* on phones the form is below the whole list */}
+          {props.length > 0 && <a href="#formulario" className="btn lg:hidden">+ {t('Agregar propiedad', 'Add property')}</a>}
+        </div>
       </div>
       <Flash {...await flashFrom(Promise.resolve(sp))} />
       <details className="card border-brand-200 bg-brand-50 text-sm">
@@ -49,8 +53,8 @@ export default async function Properties({ searchParams }: { searchParams: Promi
               <p className="text-xs text-slate-500">{p.bookings} {t('reservas', 'bookings')} · {t('productos', 'products')}: {p.equipment_by === 'client' ? t('en la propiedad', 'at the property') : t('los trae el limpiador', 'the cleaner brings them')}</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
                 <Link href={`/app/reservas/nueva?propiedad=${p.id}`} className="btn-primary btn-sm">{t('Programar limpieza', 'Schedule cleaning')}</Link>
-                <Link href={`?editar=${p.id}`} className="btn btn-sm">{t('Editar', 'Edit')}</Link>
-                {p.bookings === 0 && (
+                <Link href={`?editar=${p.id}#formulario`} className="btn btn-sm">{t('Editar', 'Edit')}</Link>
+                {p.active === 0 && (
                   <form action={archivePropertyAction}><input type="hidden" name="id" value={p.id} /><button className="btn btn-sm">{t('Archivar', 'Archive')}</button></form>
                 )}
               </div>
@@ -59,7 +63,7 @@ export default async function Properties({ searchParams }: { searchParams: Promi
           {!props.length && <p className="muted text-sm sm:col-span-2">{t('Agrega tu primera propiedad para poder programar limpiezas.', 'Add your first property to start scheduling cleanings.')}</p>}
         </div>
 
-        <form action={savePropertyAction} className="card space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
+        <form id="formulario" action={savePropertyAction} className="card scroll-mt-24 space-y-3 self-start lg:sticky lg:top-24" key={editing?.id ?? 'new'}>
           <h2 className="h2">{editing ? t('Editar propiedad', 'Edit property') : t('Agregar propiedad', 'Add property')}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <fieldset className="grid grid-cols-3 gap-2">

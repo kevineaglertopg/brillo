@@ -34,6 +34,10 @@ export interface PlatformSettings {
   reassignBonusPct: number;
   /** cleaners may check in this many minutes before the start time */
   checkInEarlyMinutes: number;
+  /** with no check-in this many minutes after the start, the client can report a no-show or cancel for free */
+  noShowMinutes: number;
+  /** a cleaning still not submitted this many hours after it should have ended: the client can open a claim */
+  unfinishedHours: number;
   /**
    * PSP card holds expire after 7 days. Payment is requested this many days before the job,
    * so that the hold also covers the cleaning, the review and the negotiation of a claim.
@@ -118,6 +122,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   lateCleanerCancelBonusPct: 0.1,
   reassignBonusPct: 0.15,
   checkInEarlyMinutes: 60,
+  noShowMinutes: 30,
+  unfinishedHours: 2,
   authorizeDaysBefore: 3,
   payReminderHours: 48,
   payDeadlineHours: 24,

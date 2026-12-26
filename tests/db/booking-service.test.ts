@@ -284,3 +284,24 @@ describe('booking lifecycle with escrow', () => {
     expect(zones).toContain('Puestos de trabajo');
   });
 });
+
+describe('no-show', () => {
+  it('reopens the job, tells other cleaners and staff, and names the booking by its code', async () => {
+    setClockTo(new Date());
+    const b = await createBooking(deps, host, { propertyId: propId, date: inDays(3), time: '15:00', type: 'turnover' });
+    await authorizePayment(deps, host, b.id);
+    await performAction(deps, cleaner, b.id, { type: 'accept' });
+    setClockTo(new Date(chileToUtc(inDays(3), '15:00').getTime() + 31 * 60e3));
+    await performAction(deps, host, b.id, { type: 'report_no_show' });
+    expect(await booking(b.id)).toMatchObject({ status: 'open', cleaner_id: null, payment_state: 'authorized' });
+    const notes = await q<{ user_id: string; text: string }>('select user_id, text from public.notifications where booking_id = $1', [b.id]);
+    expect(notes.some((n) => n.user_id === cleaner2 && n.text.startsWith('Turno urgente'))).toBe(true);
+    expect(notes.some((n) => n.user_id === support && n.text.includes(b.code))).toBe(true);
+    expect(notes.every((n) => !n.text.includes(b.id))).toBe(true);
+    expect(await q('select kind from public.cleaner_incidents where booking_id = $1', [b.id])).toEqual([{ kind: 'no_show' }]);
+    // no coming back for the bonus
+    await expect(performAction(deps, cleaner, b.id, { type: 'accept' })).rejects.toThrow(/Ya dejaste/);
+    await performAction(deps, cleaner2, b.id, { type: 'accept' });
+    await q('update public.cleaner_incidents set excused = true where booking_id = $1', [b.id]);
+  });
+});

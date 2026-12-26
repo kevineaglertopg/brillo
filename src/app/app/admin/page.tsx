@@ -15,6 +15,8 @@ export async function generateMetadata() {
   return { title: t('Administración', 'Admin') };
 }
 
+const VERIFICATION: Record<string, [string, string]> = { pending: ['Pendiente', 'Pending'], in_review: ['En revisión', 'In review'], verified: ['Verificado', 'Verified'], rejected: ['Rechazado', 'Rejected'] };
+
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireMe('admin');
   const { t, tr, lang, locale } = await getI18n();
@@ -99,7 +101,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="h2">{t('Pagos a limpiadores pendientes', 'Pending cleaner payouts')}</h2>
-          {o.payouts.length > 0 && <Link href="/api/admin/payouts.csv" className="btn btn-sm">{t('Descargar CSV para el banco', 'Download CSV for the bank')}</Link>}
+          {o.payouts.length > 0 && <a href="/api/admin/payouts.csv" className="btn btn-sm">{t('Descargar CSV para el banco', 'Download CSV for the bank')}</a>}
         </div>
         <p className="muted mt-1 text-xs">{t(`Se generan cuando se libera un pago. Compromiso: lo liberado antes de las ${settings.payoutCutoffHour}:00 se transfiere el mismo día; lo posterior, al día siguiente antes de las 12:00. Transfiere y registra el número de operación.`, `Created when a payment is released. Promise: anything released before ${settings.payoutCutoffHour}:00 is transferred the same day; later releases, the next day before 12:00. Transfer and record the operation number.`)}</p>
         {byCleaner.length ? (
@@ -176,7 +178,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                 <tr key={c.user_id} className="border-t border-slate-100 align-top">
                   <td className="py-2"><b>{c.full_name || '—'}</b><br /><span className="text-xs text-slate-500">{c.email}</span></td>
                   <td>
-                    <Badge className={c.verification_status === 'verified' ? 'bg-green-100 text-green-800' : c.verification_status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{c.verification_status}</Badge>
+                    <Badge className={c.verification_status === 'verified' ? 'bg-green-100 text-green-800' : c.verification_status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}>{VERIFICATION[c.verification_status] ? t(...VERIFICATION[c.verification_status]) : c.verification_status}</Badge>
                     {c.suspended && <Badge className="ml-1 bg-red-100 text-red-800">{t('suspendido', 'suspended')}</Badge>}
                     <div className="mt-1 text-[11px] text-slate-500">{c.conduct_ok ? t('✅ Compromiso y prueba', '✅ Commitment and quiz') : t('⬜ Falta el compromiso y la prueba', '⬜ Commitment and quiz pending')}</div>
                   </td>
@@ -187,7 +189,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                         <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={c[k]} />{l}</label>
                       ))}
                       <label className="flex items-center gap-1" title={t('Fecha en que revisaste el certificado (vence en 12 meses). No se guarda el documento.', 'Date you checked the certificate (expires in 12 months). The document is not kept.')}>{t('revisado el', 'checked on')}<input type="date" name="background_checked_at" defaultValue={c.background_checked_at ?? ''} className="input w-auto py-0.5 text-xs" /></label>
-                      <span className="text-slate-500">· {c.jobs_completed} {t('trabajos', 'jobs')} · {c.reliability_pct == null ? t('sin historial', 'no history') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.incidents} {t('incidencias', 'incidents')} · {Number(c.rating_avg).toFixed(1)}★</span>
+                      <span className="text-slate-500">· {c.jobs_completed} {t('trabajos', 'jobs')} · {c.reliability_pct == null ? t('sin historial', 'no history') : `${c.reliability_pct}% ${t('cumplimiento', 'reliability')}`} · {c.incidents} {t('incidencias', 'incidents')} · {Number(c.rating_avg) > 0 ? `${Number(c.rating_avg).toFixed(1)}★` : t('sin calificaciones', 'no ratings')}</span>
                       {c.faults > 0 && <Badge className="bg-red-100 text-red-800">{t(`${c.faults} falta(s) por daños o robo`, `${c.faults} damage/theft fault(s)`)}</Badge>}
                       <select name="decision" className="input w-auto py-1 text-xs" defaultValue="">
                         <option value="">{t('Guardar checks', 'Save checks')}</option>

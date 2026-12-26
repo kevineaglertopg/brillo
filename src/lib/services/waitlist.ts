@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COMUNAS } from '@/lib/comunas';
+import { WAITLIST_COMUNAS } from '@/lib/comunas';
 import { asService, type Sql } from '@/lib/db/sql';
 
 export const SEGMENTS = {
@@ -22,7 +22,7 @@ export const WaitlistInput = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   name: z.string().trim().max(120).default(''),
   segment: z.enum(Object.keys(SEGMENTS) as [keyof typeof SEGMENTS, ...(keyof typeof SEGMENTS)[]]),
-  comuna: z.union([z.enum(COMUNAS as [string, ...string[]]), z.literal('Otra'), z.literal('')]).default(''),
+  comuna: z.union([z.enum(WAITLIST_COMUNAS as [string, ...string[]]), z.literal('Otra'), z.literal('')]).default(''),
   properties: z.coerce.number().int().min(0).max(1000).optional(),
   source: z.string().trim().max(80).optional(),
 });

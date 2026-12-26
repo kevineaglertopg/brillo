@@ -98,6 +98,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <label className="label">{t('Correo', 'Email')}<input className="input" name="email" type="email" required autoComplete="email" /></label>
               <label className="label">{t('Contraseña', 'Password')}<input className="input" name="password" type="password" required autoComplete="current-password" /></label>
               <button className="btn-primary mt-1 py-3">{t('Ingresar', 'Sign in')}</button>
+              <Link href="/ingresar/recuperar" className="link text-sm">{t('¿Olvidaste tu contraseña?', 'Forgot your password?')}</Link>
             </form>
           </>
         ))}

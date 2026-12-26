@@ -15,7 +15,7 @@ export function LangToggle({ dark = false }: { dark?: boolean }) {
     document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
     start(() => router.refresh());
   };
-  const base = 'rounded-md px-2 py-1 text-xs font-bold transition';
+  const base = 'min-h-9 min-w-9 cursor-pointer rounded-md px-2 text-xs font-bold transition';
   const on = dark ? 'bg-white text-ink' : 'bg-ink text-white';
   const off = dark ? 'text-white/70 hover:text-white' : 'text-slate-500 hover:text-ink';
   return (

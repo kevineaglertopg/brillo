@@ -48,13 +48,13 @@ export async function Flash({ ok, error }: { ok?: string; error?: string }) {
   const { tr } = await getI18n();
   if (error)
     return (
-      <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+      <div role="alert" className="flash-in mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
         {tr(error)}
       </div>
     );
   if (ok)
     return (
-      <div role="status" className="mb-4 flex items-center gap-2.5 rounded-xl border border-forest-200 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-600">
+      <div role="status" className="flash-in mb-4 flex items-center gap-2.5 rounded-xl border border-forest-200 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-600">
         <Icon name="check" className="tick-draw size-5 stroke-[3]" />
         {tr(ok)}
       </div>
@@ -64,7 +64,8 @@ export async function Flash({ ok, error }: { ok?: string; error?: string }) {
 
 export function Empty({ title, children, href, cta }: { title: string; children?: React.ReactNode; href?: string; cta?: string }) {
   return (
-    <div className="card py-10 text-center">
+    <div className="card py-8 text-center">
+      <svg aria-hidden viewBox="9 8 24 42" className="mx-auto mb-4 h-16 w-auto"><path d="M11 42V20a9.500 9.500 0 0 1 19 0V42Z" className="fill-lamp" /><DoorLeaf className="empty-door fill-hero" knob="fill-brand-900" /></svg>
       <p className="h2">{title}</p>
       {children && <p className="muted mt-1 text-sm">{children}</p>}
       {href && cta && (
@@ -78,9 +79,9 @@ export function Empty({ title, children, href, cta }: { title: string; children?
 
 export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="border-t-2 border-ink pt-2.5">
+    <div className="min-w-0 rounded-xl bg-white px-4 py-3">
       <div className="text-sm font-medium text-slate-600">{label}</div>
-      <div className="mt-0.5 font-display text-3xl font-bold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-0.5 font-display text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</div>
       {hint && <div className="muted mt-0.5 text-xs">{hint}</div>}
     </div>
   );

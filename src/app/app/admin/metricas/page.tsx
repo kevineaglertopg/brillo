@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from '@/components/icon';
 import { Stat } from '@/components/ui';
 import { requireMe } from '@/lib/auth';
 import { metricsOverview } from '@/lib/analytics';
@@ -28,7 +29,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <Link href="/app/admin" className="text-sm text-slate-500 hover:underline">← {t('Administración', 'Admin')}</Link>
+          <Link href="/app/admin" className="inline-flex min-h-9 items-center gap-1 text-sm text-slate-600 hover:underline"><Icon name="back" className="size-4" />{t('Administración', 'Admin')}</Link>
           <h1 className="h1">{t('Métricas', 'Analytics')}</h1>
         </div>
         <nav className="flex gap-1" aria-label={t('Periodo', 'Period')}>
@@ -39,7 +40,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
       </div>
       <p className="muted text-xs">{t('Las visitas cuentan solo a quienes aceptaron cookies de métricas', 'Visits only count people who accepted analytics cookies')}{consentRate != null && t(` (${consentRate}% de quienes respondieron el aviso)`, ` (${consentRate}% of those who answered the banner)`)}. {t('Las cuentas, reservas y la lista de espera cuentan a todos.', 'Accounts, bookings and the waitlist count everyone.')}</p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <Stat label={t('Visitantes', 'Visitors')} value={m.visitors} hint={t(`Últimos ${days} días`, `Last ${days} days`)} />
         <Stat label={t('Páginas vistas', 'Page views')} value={m.pageViews} hint={m.visitors ? t(`${(m.pageViews / m.visitors).toFixed(1)} por visitante`, `${(m.pageViews / m.visitors).toFixed(1)} per visitor`) : undefined} />
         <Stat label={t('Lista de espera', 'Waitlist')} value={m.waitlist.total} hint={t('Total histórico', 'All-time total')} />
@@ -52,7 +53,7 @@ export default async function Metrics({ searchParams }: { searchParams: Promise<
           {m.funnel.map((f) => (
             <li key={f.label} className="text-sm">
               <div className="flex justify-between gap-2"><span>{f.label}</span><b className="tabular-nums">{f.value}</b></div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-600" style={{ width: `${Math.min(100, (100 * f.value) / top)}%` }} /></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="step-fill h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (100 * f.value) / top)}%` }} /></div>
               <div className="text-[11px] text-slate-500">{f.hint}</div>
             </li>
           ))}

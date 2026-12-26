@@ -10,6 +10,7 @@ import { feeLabel } from '@/components/fee';
 import { formatChile } from '@/lib/services/time';
 import { payMockAction, payTransferAction } from '../../actions';
 import { MercadoPagoCard } from './mp-card';
+import { SubmitButton } from '@/components/submit-button';
 import { Icon } from '@/components/icon';
 import { getI18n } from '@/lib/i18n/server';
 
@@ -39,15 +40,15 @@ export default async function PayPage({ params, searchParams }: { params: Promis
 
   return (
     <div className="mx-auto max-w-lg space-y-5">
-      <Link href={`/app/reservas/${id}`} className="text-sm text-slate-500 hover:underline">← {t('Volver a la reserva', 'Back to the booking')}</Link>
+      <Link href={`/app/reservas/${id}`} className="inline-flex min-h-9 items-center gap-1 text-sm text-slate-600 hover:underline"><Icon name="back" className="size-4" />{t('Volver a la reserva', 'Back to the booking')}</Link>
       <h1 className="h1">{t('Garantizar el pago', 'Secure the payment')}</h1>
       <Flash {...await flashFrom(searchParams)} />
       <section className="card space-y-2 text-sm">
-        <div className="flex justify-between"><span className="text-slate-500">{t('Reserva', 'Booking')}</span><span>{b.code} · {b.property_name}</span></div>
-        <div className="flex justify-between"><span className="text-slate-500">{t('Fecha', 'Date')}</span><span>{formatChile(b.starts_at, undefined, locale)}</span></div>
-        <div className="flex justify-between"><span className="text-slate-500">{t('Servicio', 'Service')}</span><span>{formatCLP(card.service)}</span></div>
-        <div className="flex justify-between"><span className="text-slate-500">{feeLabel(card, t)}</span><span>{formatCLP(card.fee)}</span></div>
-        <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{formatCLP(cardTotal)}</span></div>
+        <div className="flex justify-between gap-4 *:last:text-right"><span className="text-slate-500">{t('Reserva', 'Booking')}</span><span>{b.code} · {b.property_name}</span></div>
+        <div className="flex justify-between gap-4 *:last:text-right"><span className="text-slate-500">{t('Fecha', 'Date')}</span><span>{formatChile(b.starts_at, undefined, locale)}</span></div>
+        <div className="flex justify-between gap-4 *:last:text-right"><span className="text-slate-500">{t('Servicio', 'Service')}</span><span>{formatCLP(card.service)}</span></div>
+        <div className="flex justify-between gap-4 *:last:text-right"><span className="text-slate-500">{feeLabel(card, t)}</span><span>{formatCLP(card.fee)}</span></div>
+        <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(cardTotal)}</span></div>
       </section>
       <section className="card space-y-2 bg-brand-50/60 text-sm text-slate-700">
         <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="lock" /> {t('Cómo funciona la garantía', 'How the guarantee works')}</p>
@@ -66,7 +67,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
           <form action={payMockAction} className="card space-y-3">
             <input type="hidden" name="bookingId" value={id} />
             <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{t('Entorno de prueba: el pago es simulado (no se usa ninguna tarjeta real).', 'Test environment: the payment is simulated (no real card is used).')}</p>
-            <button className="btn-primary w-full py-3">{t('Autorizar', 'Authorize')} {formatCLP(cardTotal)} {t('(simulado)', '(simulated)')}</button>
+            <SubmitButton className="btn-primary btn-lg w-full">{t('Autorizar', 'Authorize')} {formatCLP(cardTotal)} {t('(simulado)', '(simulated)')}</SubmitButton>
           </form>
         )}
         <p className="text-xs text-slate-500">{t('La reserva se publica al instante.', 'The booking is published instantly.')}</p>

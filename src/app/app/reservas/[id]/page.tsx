@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Flash, PAYMENT, Reliability, StatusBadge, Stars, flashFrom } from '@/components/ui';
-import { DEFAULT_SETTINGS, computeSettlement, formatCLP, isPayLater, payLaterDates, type BookingStatus } from '@/core';
+import { Badge, Flash, PAYMENT, Reliability, Stars, flashFrom } from '@/components/ui';
+import { DEFAULT_SETTINGS, computeSettlement, formatCLP, isPayLater, payLaterDates } from '@/core';
 import { requireMe, type Me } from '@/lib/auth';
 import { bookingDetail, pendingTransfer } from '@/lib/queries';
 import { feeLabel } from '@/components/fee';
@@ -13,6 +13,9 @@ import { photoUrls } from '@/lib/storage';
 import { getSql } from '@/lib/db/postgres';
 import { asService } from '@/lib/db/sql';
 import { bookingAction, disputeMessageAction, messageAction, toggleTaskAction } from '../actions';
+import { BookingHero } from '@/components/booking-hero';
+import { StarPicker, TipPicker } from '@/components/pickers';
+import { SubmitButton } from '@/components/submit-button';
 import { Icon, Tick } from '@/components/icon';
 import { PhotoUpload } from './photo-upload';
 import { ConductReminder } from '@/components/conduct';
@@ -39,14 +42,6 @@ const REASONS: Record<string, [string, string]> = {
   late: ['Llegó tarde / no terminó a tiempo', "Late / didn't finish on time"],
   other: ['Otro', 'Other'],
 };
-const STEPS: [string, string, BookingStatus[]][] = [
-  ['Pagada', 'Paid', ['open', 'requested', 'accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
-  ['Confirmada', 'Confirmed', ['accepted', 'in_progress', 'submitted', 'disputed', 'completed']],
-  ['En curso', 'In progress', ['in_progress', 'submitted', 'disputed', 'completed']],
-  ['Revisión', 'Review', ['submitted', 'disputed', 'completed']],
-  ['Pago liberado', 'Paid out', ['completed']],
-];
-
 type Detail = NonNullable<Awaited<ReturnType<typeof bookingDetail>>>;
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -72,40 +67,20 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="space-y-5">
-      <div>
-        <Link href="/app/reservas" className="text-sm text-slate-500 hover:underline">← {t('Reservas', 'Bookings')}</Link>
-        <div className="mt-2 flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="h1">{b.property_name}</h1>
-            <p className="muted text-sm">
-              {b.code} · {fmt(b.starts_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-              {b.deadline_at && ` · ${t('terminar antes de las', 'finish by')} ${fmt(b.deadline_at, { hour: '2-digit', minute: '2-digit' })}`}
-            </p>
-          </div>
-          <StatusBadge status={b.status} paymentPending={unpaid} payLater={payLater} />
-        </div>
-      </div>
+      <BookingHero
+        status={b.status}
+        title={b.property_name}
+        when={<>{b.code}, {fmt(b.starts_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{b.deadline_at && `, ${t('terminar antes de las', 'finish by')} ${fmt(b.deadline_at, { hour: '2-digit', minute: '2-digit' })}`}</>}
+        unpaid={unpaid}
+        payLater={payLater}
+        tasks={d.tasks}
+      />
       <Flash {...flash} />
 
-      {!['cancelled', 'refunded'].includes(b.status) && (
-        <ol className="grid grid-cols-5 gap-1 text-xs font-semibold leading-tight text-slate-500 sm:text-sm">
-          {STEPS.map(([es, en, states]) => {
-            const on = !unpaid && states.includes(b.status);
-            return (
-              <li key={es} className={on ? 'text-ink' : ''}>
-                <div className={`mb-1.5 h-2.5 rounded-sm ${!on ? 'bg-slate-200' : b.status === 'completed' ? 'bg-forest-600' : 'bg-hold'}`} />
-                {t(es, en)}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-5">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-5">
           {transfer && <TransferPanel id={b.id} code={b.code} amount={transfer.amount} />}
           <ActionPanel transferPending={!!transfer} payDates={payLater ? payLaterDates(b.starts_at, settings) : null} d={d} me={me} isClient={isClient} isCleaner={isCleaner} isStaff={isStaff} reviewHours={settings.reviewHours} freeCancelHours={settings.freeCancelHours} lateCancelPct={settings.lateCancelPct} minBeforePhotos={settings.minBeforePhotos} />
-          <IncidentPanel b={b} isClient={isClient} isCleaner={isCleaner} incidents={incidents} />
 
           {d.access && (isCleaner || isClient || isStaff) && (
             <section className="card border-brand-200 bg-brand-50">
@@ -129,26 +104,27 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <h2 className="h2">Checklist</h2>
               <span className="text-sm text-slate-500">{done}/{d.tasks.length} · {progress}%</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-forest-500 transition-[width] duration-700" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="step-fill h-full rounded-full bg-forest-500 transition-[width] duration-700" style={{ width: `${progress}%`, '--i': 0 } as React.CSSProperties} /></div>
             <div className="mt-3 space-y-2">
               {Object.entries(Object.groupBy(d.tasks, (t) => t.zone)).map(([zone, tasks]) => (
                 <details key={zone} open={isCleaner && b.status === 'in_progress'} className="rounded-xl border border-slate-200">
-                  <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
+                  <summary className="px-3 py-2 text-sm font-semibold">
+                    {tasks!.every((x) => x.done) && <Icon name="check" className="size-4 stroke-[3] text-forest-500" />}
                     <span className="flex-1">{tr(zone)}</span>
                     <span className="text-xs text-slate-500">{tasks!.filter((t) => t.done).length}/{tasks!.length}</span>
                   </summary>
                   <ul className="px-3 pb-2">
                     {tasks!.map((task) => (
-                      <li key={task.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-sm">
+                      <li key={task.id} className="flex items-center gap-3 border-t border-slate-100 py-2 text-sm">
                         {isCleaner && b.status === 'in_progress' ? (
                           <form action={toggleTaskAction} className="contents">
                             <input type="hidden" name="bookingId" value={b.id} />
                             <input type="hidden" name="taskId" value={task.id} />
                             <input type="hidden" name="done" value={task.done ? '0' : '1'} />
-                            <button aria-pressed={task.done} className={`grid size-6 shrink-0 place-items-center rounded-md border ${task.done ? 'border-forest-600 bg-forest-600 text-white' : 'border-slate-300'}`} aria-label={`${task.done ? t('Desmarcar', 'Untick') : t('Marcar', 'Tick')}: ${tr(task.label)}`}>{task.done ? '✓' : ''}</button>
+                            <button aria-pressed={task.done} className={`relative grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition-[background-color,scale] after:absolute after:-inset-2 active:scale-90 ${task.done ? 'border-forest-600 bg-forest-600 text-white' : 'border-slate-300'}`} aria-label={`${task.done ? t('Desmarcar', 'Untick') : t('Marcar', 'Tick')}: ${tr(task.label)}`}>{task.done && <Icon name="check" className="tick-draw size-5 stroke-[3]" />}</button>
                           </form>
                         ) : (
-                          <span className={`grid size-5 shrink-0 place-items-center rounded text-xs ${task.done ? 'bg-forest-600 text-white' : 'border border-slate-300'}`}>{task.done ? '✓' : ''}</span>
+                          <Tick done={task.done} />
                         )}
                         <span className={task.done ? 'text-slate-400 line-through' : ''}>{tr(task.label)}</span>
                       </li>
@@ -216,8 +192,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <h2 className="h2">{t('Mensajes', 'Messages')}</h2>
               <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto rounded-xl bg-slate-50 p-2">
                 {d.messages.length ? d.messages.map((m) => (
-                  <div key={m.id} className={`max-w-[85%] rounded-xl border px-3 py-1.5 text-sm ${m.author_id === me.id ? 'self-end border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'}`}>
-                    <div className="text-[10px] text-slate-500">{m.author} · {fmt(m.created_at, { hour: '2-digit', minute: '2-digit' })}</div>
+                  <div key={m.id} className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${m.author_id === me.id ? 'self-end rounded-br-sm bg-brand-600 text-white' : 'rounded-bl-sm border border-slate-200 bg-white'}`}>
+                    <div className={`text-[11px] ${m.author_id === me.id ? 'text-brand-100' : 'text-slate-500'}`}>{m.author} · {fmt(m.created_at, { hour: '2-digit', minute: '2-digit' })}</div>
                     {m.body}
                   </div>
                 )) : <p className="muted p-2 text-sm">{t('Sin mensajes.', 'No messages.')}</p>}
@@ -232,6 +208,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               )}
             </section>
           )}
+          <IncidentPanel b={b} isClient={isClient} isCleaner={isCleaner} incidents={incidents} />
         </div>
 
         <aside className="space-y-5 lg:sticky lg:top-24">
@@ -380,20 +357,10 @@ async function ActionPanel({ transferPending, payDates, d, me, isClient, isClean
           <p className="text-sm">{t(`Mira el checklist y las fotos. Tienes ${reviewHours} h desde el envío para aprobar o reportar un problema.`, `Check the checklist and photos. You have ${reviewHours} h from submission to approve or report a problem.`)}</p>
           <form action={bookingAction} className="mt-3 space-y-3">
             <Hidden id={b.id} type="approve" />
-            <label className="label">{t('Calificación', 'Rating')}
-              <select name="rating" className="input" defaultValue="5">
-                {[[5, t('Excelente', 'Excellent')], [4, t('Muy bien', 'Very good')], [3, t('Correcto', 'OK')], [2, t('Regular', 'Fair')], [1, t('Mal', 'Bad')]].map(([n, label]) => (
-                  <option key={n} value={n}>{'★'.repeat(n as number)} · {label}</option>
-                ))}
-              </select>
-            </label>
+            <StarPicker />
             <label className="label">{t('Comentario (opcional)', 'Comment (optional)')}<input name="comment" className="input" maxLength={1000} /></label>
-            <label className="label">{t('Propina (100% para el limpiador)', 'Tip (100% goes to the cleaner)')}
-              <select name="tip" className="input" defaultValue="0">
-                {[0, 1000, 2000, 3000, 5000].map((x) => <option key={x} value={x}>{x ? formatCLP(x) : t('Sin propina', 'No tip')}</option>)}
-              </select>
-            </label>
-            <button className="btn-primary w-full">{t('Aprobar y liberar pago', 'Approve and release payment')}</button>
+            <TipPicker amounts={[0, 1000, 2000, 3000, 5000]} />
+            <SubmitButton className="btn-primary btn-lg w-full">{t('Aprobar y liberar pago', 'Approve and release payment')}</SubmitButton>
           </form>
           <details className="mt-4 rounded-xl border border-red-200 p-3">
             <summary className="cursor-pointer text-sm font-semibold text-red-700">{t('Reportar un problema', 'Report a problem')}</summary>
@@ -417,7 +384,7 @@ async function ActionPanel({ transferPending, payDates, d, me, isClient, isClean
     if (['open', 'requested', 'accepted'].includes(b.status) && !transferPending) {
       const late = b.status === 'accepted' && hoursLeft < freeCancelHours;
       panels.push(
-        <Panel key="cancel" title={t('Cancelar', 'Cancel')}>
+        <Panel key="cancel" title={t('Cancelar', 'Cancel')} last>
           <p className="text-sm text-slate-600">
             {late
               ? (() => {
@@ -453,7 +420,7 @@ async function ActionPanel({ transferPending, payDates, d, me, isClient, isClean
       panels.push(
         <Panel key="checkin" title={t('Cuando llegues', 'When you arrive')} tone="brand">
           <p className="text-sm">{t('Apenas entres, saca fotos del', 'As soon as you get in, take')} <b>{t('antes', 'before')}</b> {t('(en la sección Fotos) y luego haz check-in para empezar el checklist (disponible desde 60 min antes). Las fotos muestran cómo encontraste la propiedad y te protegen si después hay un reclamo.', 'photos (in the Photos section), then check in to start the checklist (available from 60 min before). The photos show how you found the property and protect you if there is a claim later.')}</p>
-          <p className="mt-1 text-xs">{befores >= minBeforePhotos ? '✅' : '⬜'} {t('Fotos del antes', 'Before photos')}: {befores}{minBeforePhotos > 0 && ` ${t('de', 'of')} ${minBeforePhotos} ${t('mínimo', 'minimum')}`}</p>
+          <p className="mt-3 flex items-center gap-2 text-sm font-semibold"><Tick done={befores >= minBeforePhotos} /> {t('Fotos del antes', 'Before photos')}: {befores}{minBeforePhotos > 0 && ` ${t('de', 'of')} ${minBeforePhotos} ${t('mínimo', 'minimum')}`}</p>
           <ConductReminder />
           <div className="mt-3 flex flex-wrap gap-2">
             <form action={bookingAction}><Hidden id={b.id} type="check_in" /><button className="btn-primary" disabled={befores < minBeforePhotos}>{t('Hacer check-in', 'Check in')}</button></form>
@@ -551,10 +518,11 @@ async function ActionPanel({ transferPending, payDates, d, me, isClient, isClean
   return panels.length ? <>{panels}</> : null;
 }
 
-function Panel({ title, tone, children }: { title: string; tone?: 'brand' | 'amber' | 'red'; children: React.ReactNode }) {
+/** `last` puts it at the end of the column, for things people rarely need */
+function Panel({ title, tone, last, children }: { title: string; tone?: 'brand' | 'amber' | 'red'; last?: boolean; children: React.ReactNode }) {
   const cls = tone === 'brand' ? 'border-brand-500/40 bg-brand-50/60' : tone === 'amber' ? 'border-amber-300 bg-amber-50' : tone === 'red' ? 'border-red-200 bg-red-50/50' : '';
   return (
-    <section className={`card ${cls}`}>
+    <section className={`card ${cls} ${last ? 'order-last' : ''}`}>
       <h2 className="h2 mb-1">{title}</h2>
       {children}
     </section>

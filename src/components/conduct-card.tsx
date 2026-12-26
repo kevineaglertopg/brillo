@@ -14,7 +14,7 @@ export async function ConductCard({ accepted, at, back }: { accepted: boolean; a
   if (accepted)
     return (
       <details className="card">
-        <summary className="cursor-pointer text-sm font-semibold"><Icon name="check" className="inline size-4 stroke-[2.6] text-forest-500" /> {t('Compromiso aceptado', 'Commitment accepted')}{at && ` ${t('el', 'on')} ${new Date(at).toLocaleDateString(locale)}`} · {t('ver reglas y política de daños', 'see rules and damage policy')}</summary>
+        <summary className="text-sm font-semibold"><Icon name="check" className="size-4 stroke-[2.6] text-forest-500" /><span>{t('Compromiso aceptado', 'Commitment accepted')}{at && ` ${t('el', 'on')} ${new Date(at).toLocaleDateString(locale)}`} · {t('ver reglas y política de daños', 'see rules and damage policy')}</span></summary>
         <div className="mt-4 space-y-5">
           <ConductRules />
           <div>

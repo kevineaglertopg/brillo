@@ -8,6 +8,7 @@ import { ConductCard } from '@/components/conduct-card';
 import { openJobs } from '@/lib/queries';
 import { formatChile } from '@/lib/services/time';
 import { bookingAction } from '../reservas/actions';
+import { SubmitButton } from '@/components/submit-button';
 import { getI18n } from '@/lib/i18n/server';
 
 export async function generateMetadata() {
@@ -49,12 +50,12 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
               </p>
               <p className="text-xs text-slate-500">{t('La dirección exacta se muestra al aceptar.', 'The exact address is shown once you accept.')}</p>
               <div className="mt-auto flex gap-2 pt-2">
-                <form action={bookingAction}>
+                <form action={bookingAction} className="flex-1">
                   <input type="hidden" name="bookingId" value={j.id} />
                   <input type="hidden" name="type" value="accept" />
-                  <button className="btn-primary">{t('Aceptar', 'Accept')}</button>
+                  <SubmitButton className="btn-primary w-full">{t('Aceptar', 'Accept')}</SubmitButton>
                 </form>
-                <Link href={`/app/reservas/${j.id}`} className="btn">{t('Ver detalle', 'View details')}</Link>
+                <Link href={`/app/reservas/${j.id}`} className="btn flex-1">{t('Ver detalle', 'View details')}</Link>
               </div>
             </article>
           ))}

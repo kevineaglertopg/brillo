@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Badge, Empty, Flash, flashFrom } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { SubmitButton } from '@/components/submit-button';
 import { formatCLP } from '@/core/pricing';
 import { devAuth, requireMe } from '@/lib/auth';
 import { getI18n } from '@/lib/i18n/server';
@@ -90,7 +92,7 @@ async function Suggestion({ x }: { x: SuggestedTurnover }) {
         <form action={approveTurnoverAction} className="flex items-end gap-2">
           <input type="hidden" name="id" value={x.id} />
           <label className="label">{t('Inicio', 'Start')}<input type="time" name="time" required defaultValue={x.time} className="input w-36" /></label>
-          <button className="btn-primary">{x.payLater ? t('Programar', 'Schedule') : t('Confirmar y pagar', 'Confirm and pay')}</button>
+          <SubmitButton>{x.payLater ? t('Programar', 'Schedule') : t('Confirmar y pagar', 'Confirm and pay')}</SubmitButton>
         </form>
         <form action={skipTurnoverAction}><input type="hidden" name="id" value={x.id} /><button className="btn">{t('No la necesito', "I don't need it")}</button></form>
       </div>
@@ -153,7 +155,7 @@ async function Connection({ p }: { p: CalendarProperty }) {
             </ol>
           </details>
           {form}
-          <p className="text-xs text-slate-500">🔒 {t('Solo leemos las fechas. El enlace no se muestra a los limpiadores.', 'We only read the dates. Cleaners never see the link.')}</p>
+          <p className="flex gap-1.5 text-xs text-slate-500"><Icon name="lock" className="size-4" /> {t('Solo leemos las fechas. El enlace no se muestra a los limpiadores.', 'We only read the dates. Cleaners never see the link.')}</p>
         </>
       )}
     </article>

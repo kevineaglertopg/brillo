@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EXTRAS, extrasFor, type ExtraKey, type PriceSnapshot } from '@/core/types';
 import { formatCLP, withKnownCleaner } from '@/core/pricing';
 import { feeLabel } from '@/components/fee';
+import { RollingPrice } from '@/components/rolling-price';
+import { TotalBar } from './total-bar';
 import { Icon } from '@/components/icon';
 import { useI18n } from '@/lib/i18n/client';
 import { isPayLater } from '@/core/pay-later';
@@ -38,6 +40,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   const [q, setQ] = useState<PriceSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const summary = useRef<HTMLElement>(null);
   const prop = properties.find((p) => p.id === propertyId);
   const usage = prop?.usage ?? 'short_rental';
   const home = usage === 'home';
@@ -72,7 +75,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
   }, [propertyId, date, time, type, extras, equipmentBy, mode, cleanerId, t, tr]);
 
   return (
-    <form action={async (f) => { setPending(true); await action(f); setPending(false); }} className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+    <form action={async (f) => { setPending(true); await action(f); setPending(false); }} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
         <section className="card space-y-4">
           <h2 className="h2">{t('¿Dónde y cuándo?', 'Where and when?')}</h2>
@@ -105,7 +108,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             <legend className="label mb-2">Extras</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {(Object.entries(EXTRAS) as [ExtraKey, { label: string; price: number }][]).filter(([k]) => allowedExtras.includes(k)).map(([k, e]) => (
-                <label key={k} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <label key={k} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2 text-sm transition-colors has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                   <input type="checkbox" name="extras" value={k} checked={extras.includes(k)} onChange={(ev) => setExtras((x) => (ev.target.checked ? [...x, k] : x.filter((y) => y !== k)))} />
                   <span className="flex-1">{tr(e.label)}</span>
                   <span className="text-slate-500">+{formatCLP(e.price)}</span>
@@ -157,7 +160,8 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
         </section>
       </div>
 
-      <aside className="card space-y-2 lg:sticky lg:top-24">
+      <TotalBar total={q?.total} summary={summary} />
+      <aside ref={summary} className="card space-y-2 lg:sticky lg:top-24">
         <h2 className="h2">{t('Resumen', 'Summary')}</h2>
         {err && <p className="text-sm text-red-700">{err}</p>}
         {q ? (
@@ -167,7 +171,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
             {q.urgent && <Line label={t('Recargo por urgencia (< 24 h)', 'Urgency surcharge (< 24 h)')} value={q.urgency} />}
             <Line label={feeLabel(q, t)} value={q.fee} />
             {q.newPair && <FirstCleaningsNote q={q} open={mode === 'market'} />}
-            <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><span>{formatCLP(q.total)}</span></div>
+            <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-display text-2xl font-bold tabular-nums"><span>Total</span><RollingPrice value={q.total} /></div>
             <p className="flex gap-2 rounded-lg bg-hold-100 p-3 text-[13px] leading-snug">
               <Icon name="lock" /> {payLater ? t(`Prográmala sin pagar. Te pediremos el pago ${payDaysBefore} días antes y ahí la verán los limpiadores. Si no la pagas a tiempo, se libera sin costo.`, `Schedule it without paying. We'll ask for the payment ${payDaysBefore} days before, and cleaners will see it then. If you don't pay in time, it's released at no cost.`) : t(`No cobramos ahora: el proveedor de pagos retiene ${formatCLP(q.total)} y solo se cobra cuando apruebas la limpieza (o a las 24 h si no respondes). Cancelación gratis hasta 24 h antes.`, `We don't charge now: the payment provider holds ${formatCLP(q.total)} and it's only charged when you approve the cleaning (or after 24 h if you don't respond). Free cancellation up to 24 h before.`)}
             </p>
@@ -176,7 +180,7 @@ export function BookingForm({ properties, cleaners, defaultDate, action, initial
         ) : (
           <p className="muted text-sm">{t('Calculando…', 'Calculating…')}</p>
         )}
-        <button className="btn-primary w-full py-3" disabled={pending || !q || (mode !== 'market' && !cleanerId)}>
+        <button className="btn-primary btn-lg w-full" disabled={pending || !q || (mode !== 'market' && !cleanerId)}>
           {pending ? t('Creando…', 'Creating…') : payLater ? t('Programar limpieza', 'Schedule cleaning') : t('Continuar al pago', 'Continue to payment')}
         </button>
       </aside>

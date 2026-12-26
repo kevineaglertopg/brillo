@@ -93,7 +93,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <legend className="label mb-1">{t('Comunas donde trabajas', 'Areas where you work')}</legend>
             <div className="flex flex-wrap gap-2">
               {COMUNAS.map((c) => (
-                <label key={c} className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <label key={c} className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-slate-200 px-3.5 text-[13px] font-semibold transition-colors sm:min-h-8 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                   <input type="checkbox" name="comunas" value={c} defaultChecked={p?.comunas?.includes(c)} className="sr-only" />{c}
                 </label>
               ))}
@@ -103,7 +103,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <legend className="label mb-1">{t('Equipo propio', 'Your own equipment')}</legend>
             <div className="flex flex-wrap gap-2">
               {EQUIPMENT.map((c) => (
-                <label key={c} className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <label key={c} className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-slate-200 px-3.5 text-[13px] font-semibold transition-colors sm:min-h-8 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                   <input type="checkbox" name="equipment" value={c} defaultChecked={p?.equipment?.includes(c)} className="sr-only" />{tr(c)}
                 </label>
               ))}

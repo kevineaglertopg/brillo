@@ -1,4 +1,5 @@
 import { VETTING_STEPS, damagePolicy, cleanerPromise, ownCleanerNotice, type VettingKey } from '@/core';
+import { Icon } from './icon';
 import { getI18n } from '@/lib/i18n/server';
 
 /** The checks every cleaner goes through. With `done`, shows each step's status (cleaner's own profile). */
@@ -21,7 +22,7 @@ export async function VettingSteps({ done, expired, compact }: { done?: Partial<
                 {s.key === 'background' && done && ok && <span className="ml-2"><RecordBadge /></span>}
               </p>
               {!compact && <p className="text-sm text-slate-600">{x.detail}</p>}
-              <p className="text-xs text-slate-500">🔒 {x.keeps}</p>
+              <p className="mt-0.5 flex gap-1.5 text-xs text-slate-500"><Icon name="lock" className="size-4" />{x.keeps}</p>
             </div>
           </li>
         );
@@ -36,10 +37,20 @@ export async function DamagePolicyTable({ capClp, forCleaner }: { capClp: number
   const rows = damagePolicy(lang, capClp);
   return (
     <div className="space-y-3">
-      {forCleaner && <p className="rounded-xl bg-green-50 p-3 text-sm font-medium text-green-900">🤝 {cleanerPromise(lang)}</p>}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-slate-500">
+      {forCleaner && <p className="rounded-xl bg-green-50 p-3 text-sm font-medium text-green-900">{cleanerPromise(lang)}</p>}
+      {/* on phones each situation is its own block */}
+      <dl className="divide-y divide-slate-200 border-y border-slate-200 text-sm sm:hidden">
+        {rows.map((r) => (
+          <div key={r.situation} className="space-y-2 py-4">
+            <dt className="text-base font-semibold">{r.situation}</dt>
+            <dd className="text-slate-700"><b className="block text-xs text-slate-500">{t('Para el cliente', 'For the client')}</b>{r.client}</dd>
+            <dd className="text-slate-700"><b className="block text-xs text-slate-500">{t('Para el limpiador', 'For the cleaner')}</b>{r.cleaner}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="hidden sm:block">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-slate-500">
             <tr>
               <th className="py-2 pr-3 font-semibold">{t('Situación', 'Situation')}</th>
               <th className="py-2 pr-3 font-semibold">{t('Para el cliente', 'For the client')}</th>
@@ -75,5 +86,5 @@ export async function DamagePolicyTable({ capClp, forCleaner }: { capClp: number
 /** Shown to clients next to a cleaner who shared a valid criminal record certificate. */
 export async function RecordBadge() {
   const { t } = await getI18n();
-  return <span title={t('Mostró un certificado de antecedentes vigente (validado por Naki)', 'Showed a valid criminal record certificate (checked by Naki)')} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">🛡️ {t('Antecedentes verificados', 'Record checked')}</span>;
+  return <span title={t('Mostró un certificado de antecedentes vigente (validado por Naki)', 'Showed a valid criminal record certificate (checked by Naki)')} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"><Icon name="shield" className="size-3.5 stroke-[2.4]" />{t('Antecedentes verificados', 'Record checked')}</span>;
 }

@@ -62,6 +62,26 @@
   input[type="radio"], input[type="checkbox"] {
     accent-color: var(--color-brand-600);
   }
+  /* Expandable rows: an arrow at the end that turns, instead of the browser's triangle */
+  details:not(.faq) > summary {
+    @apply flex min-h-9 cursor-pointer list-none items-center gap-2;
+    &::-webkit-details-marker { display: none; }
+    &::after {
+      content: "";
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      margin: -0.25rem 0.25rem 0 auto;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+      transition: rotate 250ms, margin 250ms;
+    }
+  }
+  details[open]:not(.faq) > summary::after {
+    rotate: 225deg;
+    margin-top: 0.25rem;
+  }
   ::selection {
     background: var(--color-hero);
     color: var(--color-ink);
@@ -110,11 +130,18 @@
       border-color: var(--color-red-300);
     }
   }
+/* While a form is being sent (src/components/submit-button.tsx) */
+@utility btn-busy {
+    background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.22) 0 10px, transparent 10px 25.400px);
+    background-size: 28px 100%;
+    background-repeat: repeat;
+    @apply disabled:opacity-100;
+  }
 @utility btn-lg {
     @apply min-h-15 gap-3 rounded-2xl px-6 py-3 text-lg;
     }
 @utility btn-sm {
-    @apply min-h-9 px-3 py-1 text-[13px];
+    @apply min-h-10 px-3 py-1 text-[13px] sm:min-h-9;
   }
 @utility input {
     @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-ink outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/30 sm:text-sm;
@@ -159,17 +186,17 @@
   transform: scaleX(0.42);
 }
 
-/* ── FAQ: answers open smoothly where the browser supports it ── */
+/* ── FAQ and other expandable parts open smoothly where the browser supports it ── */
 @supports (interpolate-size: allow-keywords) {
-  details.faq {
+  details {
     interpolate-size: allow-keywords;
   }
-  details.faq::details-content {
+  details::details-content {
     height: 0;
     overflow: clip;
     transition: height 320ms cubic-bezier(0.3, 0, 0.1, 1), content-visibility 320ms allow-discrete;
   }
-  details.faq[open]::details-content {
+  details[open]::details-content {
     height: auto;
   }
 }
@@ -188,6 +215,23 @@
   .screen-in {
     animation: fade-in 260ms ease-out both;
   }
+  .skeleton > * {
+    animation: breathe 1.2s 200ms ease-in-out infinite alternate;
+  }
+  .btn-busy {
+    animation: stripes 700ms linear infinite;
+  }
+  /* The steps of a booking fill in up to where it is now */
+  .step-fill {
+    animation: fill 300ms calc(200ms + var(--i) * 220ms) linear both;
+    transform-origin: left;
+  }
+  .flash-in {
+    animation: flash 420ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  }
+  .empty-door {
+    animation: door-open 700ms 350ms cubic-bezier(0.34, 1.4, 0.5, 1) both;
+  }
   .tick-draw path {
     stroke-dasharray: 1;
     animation: draw 420ms 160ms ease-out both;
@@ -199,18 +243,15 @@
   [data-reveal] {
     --step: 110ms;
   }
-  [data-reveal="ticks"] > li, [data-reveal="money"] > li {
+  [data-reveal="ticks"] > li {
     --i: 0;
     transition: opacity 450ms calc(var(--i) * var(--step));
-  }
-  [data-reveal="money"] {
-    --step: 480ms;
   }
   [data-reveal] > li:nth-child(2) { --i: 1; }
   [data-reveal] > li:nth-child(3) { --i: 2; }
   [data-reveal] > li:nth-child(4) { --i: 3; }
   [data-reveal] > li:nth-child(5) { --i: 4; }
-  [data-reveal="ticks"]:not([data-seen]) > li, [data-reveal="money"]:not([data-seen]) > li {
+  [data-reveal="ticks"]:not([data-seen]) > li {
     opacity: 0;
   }
   [data-reveal="ticks"] svg path {
@@ -220,13 +261,32 @@
   [data-reveal="ticks"]:not([data-seen]) svg path {
     stroke-dashoffset: 1;
   }
+  /* How it works: on wide screens the four steps play one after another; on phones each one plays when swiped to. */
+  [data-reveal="step"] {
+    --at: calc(var(--i) * 850ms);
+    @media (width < 64rem) { --at: 0ms; }
+  }
   .money-bar {
-    transition: clip-path 520ms calc(var(--i) * var(--step)) cubic-bezier(0.5, 0, 0.3, 1);
+    transition: clip-path 850ms var(--at) linear;
     clip-path: inset(0 0 0 0 round 0);
   }
   [data-reveal]:not([data-seen]) .money-bar {
     clip-path: inset(0 100% 0 0);
   }
+  .act {
+    transition: opacity 260ms calc(var(--at) + 300ms + var(--n) * 260ms), translate 380ms calc(var(--at) + 300ms + var(--n) * 260ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  [data-reveal]:not([data-seen]) .act { opacity: 0; translate: 0 8px; }
+  .act-tick { transition: scale 260ms calc(var(--at) + 700ms + var(--n) * 380ms) cubic-bezier(0.34, 1.5, 0.5, 1); }
+  [data-reveal]:not([data-seen]) .act-tick { scale: 0; }
+  [data-reveal="step"] .apt-clean { transition-delay: calc(var(--at) + 500ms); }
+  [data-seen] .act-press { animation: press 420ms calc(var(--at) + 900ms) ease-in-out both; }
+  .act-sheet { transition: translate 520ms calc(var(--at) + 1350ms) cubic-bezier(0.2, 0.9, 0.25, 1); }
+  [data-reveal]:not([data-seen]) .act-sheet { translate: 0 110%; }
+  .act-sheet .door-leaf { transition: transform 800ms calc(var(--at) + 1850ms) cubic-bezier(0.34, 1.4, 0.5, 1); }
+  [data-seen] .act-sheet .door-leaf { transform: scaleX(0.42); }
+  [data-reveal]:not([data-seen]) .apt-clean { mask-position: 100% 0; }
+  [data-reveal="room"] .apt-clean { transition-duration: 1800ms; transition-delay: 200ms; }
   .share-bar {
     transition: scale 1100ms 200ms cubic-bezier(0.3, 0, 0.1, 1);
     transform-origin: left;
@@ -239,6 +299,24 @@
 @keyframes wipe-in {
   from { clip-path: inset(-0.1em 100% -0.2em 0); }
   to { clip-path: inset(-0.1em -0.1em -0.2em 0); }
+}
+@keyframes breathe {
+  to { opacity: 0.55; }
+}
+@keyframes stripes {
+  to { background-position: 28px 0; }
+}
+@keyframes fill {
+  from { scale: 0 1; }
+}
+@keyframes flash {
+  from { opacity: 0; translate: 0 -10px; }
+}
+@keyframes door-open {
+  to { transform: scaleX(0.42); }
+}
+@keyframes press {
+  50% { scale: 0.94; background: var(--color-forest-600); }
 }
 @keyframes draw {
   from { stroke-dashoffset: 1; }
@@ -253,4 +331,24 @@
 @keyframes hint {
   0%, 100% { opacity: 0; }
   50% { opacity: 0.4; }
+}
+
+/* ── Landing header: a line appears under it once the page has been scrolled ── */
+@supports (animation-timeline: scroll()) {
+  .landing-header {
+    animation: header-line linear both;
+    animation-timeline: scroll();
+    animation-range: 0 60px;
+  }
+}
+@keyframes header-line {
+  to { box-shadow: 0 1px 0 rgb(14 28 68 / 0.14); }
+}
+
+/* ── How it works on phones: swiped sideways, without a scrollbar ── */
+.steps {
+  scrollbar-width: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }

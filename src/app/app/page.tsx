@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { BookingList } from '@/components/booking-list';
+import { Icon } from '@/components/icon';
 import { Empty, Stat, Stars } from '@/components/ui';
 import { formatCLP } from '@/core/pricing';
 import { requireMe } from '@/lib/auth';
 import { isPayLater } from '@/core/pay-later';
 import { adminOverview, cleanerProfile, disputeQueue, myBookings, myRequests, openJobs, platformSettings } from '@/lib/queries';
 import { getI18n } from '@/lib/i18n/server';
+import { HomeHero } from '@/components/home-hero';
 import { CalendarNotice } from './calendario/notice';
 
 export async function generateMetadata() {
@@ -29,19 +31,18 @@ export default async function Dashboard() {
     const upcoming = all.filter((b) => ['open', 'requested', 'accepted', 'in_progress'].includes(b.status) && b.payment_state !== 'pending').reverse();
     const spent = all.filter((b) => b.status === 'completed').reduce((s, b) => s + b.total, 0);
     return (
-      <div className="space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="h1">{t('Hola', 'Hi')}, {first}</h1>
-          <Link href="/app/reservas/nueva" className="btn-primary">+ {t('Nueva limpieza', 'New cleaning')}</Link>
-        </div>
+      <div className="space-y-7 sm:space-y-8">
+        <HomeHero name={first} next={upcoming[0]}>
+          <Link href="/app/reservas/nueva" className="btn-primary max-sm:w-full"><Icon name="plus" />{t('Nueva limpieza', 'New cleaning')}</Link>
+        </HomeHero>
         {toReview.length > 0 && (
-          <section className="rounded-xl bg-hold p-4 sm:p-5">
-            <h2 className="h1">{t('Necesitan tu aprobación', 'Need your approval')}</h2>
+          <section className="rounded-2xl bg-hold p-4 sm:p-5">
+            <h2 className="h1 text-2xl sm:text-3xl">{t('Necesitan tu aprobación', 'Need your approval')}</h2>
             <p className="mb-4 mt-1">{t('Revisa las fotos y aprueba para liberar el pago.', 'Check the photos and approve to release the payment.')}</p>
             <BookingList items={toReview} perspective="client" />
           </section>
         )}
-        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           <Stat label={t('Por aprobar', 'To approve')} value={toReview.length} />
           <Stat label={t('Próximas', 'Upcoming')} value={upcoming.length} />
           <Stat label={t('En revisión', 'Under review')} value={all.filter((b) => b.status === 'disputed').length} />
@@ -76,8 +77,8 @@ export default async function Dashboard() {
     const upcoming = mine.filter((b) => ['accepted', 'in_progress'].includes(b.status)).reverse();
     const awaiting = mine.filter((b) => ['submitted', 'disputed'].includes(b.status));
     return (
-      <div className="space-y-8">
-        <h1 className="h1">{t('Hola', 'Hi')}, {first}</h1>
+      <div className="space-y-7 sm:space-y-8">
+        <HomeHero name={first} next={upcoming[0]} dark />
         {!verified && (
           <div className="card border-hold bg-hold-100">
             <p className="font-semibold text-ink">{t('Completa tu verificación para empezar a recibir trabajos', 'Complete your verification to start getting jobs')}</p>
@@ -85,7 +86,7 @@ export default async function Dashboard() {
             <Link href="/app/perfil" className="btn mt-3">{t('Ver mi verificación', 'See my verification')}</Link>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           <Stat label={t('Calificación', 'Rating')} value={<span className="flex items-center gap-2">{Number(profile?.rating_avg ?? 0).toFixed(1)} <span className="text-base"><Stars value={Number(profile?.rating_avg ?? 0)} /></span></span>} hint={`${profile?.rating_count ?? 0} ${t('reseñas', 'reviews')}`} />
           <Stat label={t('Cumplimiento', 'Reliability')} value={profile?.reliability_pct == null ? t('Nuevo', 'New') : `${profile.reliability_pct}%`} hint={`${profile?.jobs_completed ?? 0} ${t('trabajos completados', 'jobs completed')}`} />
           <Stat label={t('Ganado', 'Earned')} value={formatCLP(earned)} />
@@ -117,7 +118,7 @@ export default async function Dashboard() {
   return (
     <div className="space-y-8">
       <h1 className="h1">{t('Panel de operación', 'Operations dashboard')}</h1>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <Stat label={t('Casos abiertos', 'Open cases')} value={k.disputes} hint={`${cases.filter((c) => c.dispute?.escalated).length} ${t('escalados a Soporte', 'escalated to Support')}`} />
         <Stat label={t('Buscando limpiador', 'Finding a cleaner')} value={k.open_jobs} />
         <Stat label={t('En garantía ahora', 'In escrow now')} value={formatCLP(overview.rev.held)} hint={t('Retenido por el proveedor de pagos', 'Held by the payment provider')} />

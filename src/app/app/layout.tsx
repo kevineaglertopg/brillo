@@ -48,16 +48,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {t('Demostración: datos de prueba y pagos simulados. No ingreses información real.', 'Demo: test data and simulated payments. Don’t enter real information.')}
         </div>
       )}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-          <Link href="/app"><Logo /></Link>
+      <header className="sticky top-0 z-40 border-b pt-[env(safe-area-inset-top)] border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
+          <Link href="/app"><Logo className="h-9 sm:h-10" /></Link>
           <nav className="hidden flex-1 md:block">
             <NavLinks links={links} />
           </nav>
           <span className="flex-1 md:hidden" />
-          <Link href="/app/notificaciones" className="relative rounded-full p-2 hover:bg-slate-100" aria-label={t(`Notificaciones (${me.unread} sin leer)`, `Notifications (${me.unread} unread)`)}>
+          <Link href="/app/notificaciones" className="relative grid size-10 shrink-0 place-items-center rounded-full hover:bg-slate-100" aria-label={t(`Notificaciones (${me.unread} sin leer)`, `Notifications (${me.unread} unread)`)}>
             <Icon name="bell" />
-            {me.unread > 0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-brand-600 px-1.5 text-[11px] font-bold text-white">{me.unread > 99 ? '99+' : me.unread}</span>}
+            {me.unread > 0 && <span className="absolute right-0 top-0 rounded-full bg-brand-600 px-1.5 text-[11px] font-bold text-white">{me.unread > 99 ? '99+' : me.unread}</span>}
           </Link>
           <div className="hidden text-right text-xs sm:block">
             <div className="font-semibold">{me.fullName || me.email}</div>
